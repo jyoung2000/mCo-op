@@ -569,3 +569,15 @@ the game's Java (`m2b`), member packets during the last checkpoint (`m2 resume`)
 
 Not run: `-Online` suites (real e4mc relay, Modrinth mod pack), `perf`; two real PCs; a production jar in a normal 1.21.1
 launcher (only the dev runs and the jar check).
+
+### Re-test of `port/1.21.1` at `bb6d1c5`: 2026-11-28
+
+| Check | Result |
+|---|---|
+| `./gradlew build` (JDK 25) | exit 0, BUILD SUCCESSFUL |
+| `./gradlew :core:test :mc:test --rerun-tasks` | exit 0; core 211 tests, 0 failures, 1 skipped; mc 6 tests, 0 failures |
+| `scripts/jarcheck.ps1` | exit 0, 12 PASS, 0 FAIL |
+| `selftest.ps1 -Suite all` | 56 of 57 PASS. `stale-warning` failed: A's `publishServer` returned false ("Could not open co-op world to LAN"), so A announced with no LAN address and B never joined. The LAN port is picked free by the script and bound by the game about 40 s later; another socket took it in between (port collision in the harness, not a port bug) |
+| `-Suite m4 -Only stale-warning` | PASS (53.5 s) |
+
+No code changes.
