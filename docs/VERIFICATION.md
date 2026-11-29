@@ -653,3 +653,43 @@ iroh-java (0.1.0 to 0.1.2) is Java 17 class files (major 61) with `java.lang.Rec
 `netty-incubator-codec-classes-quic` 0.0.74 references 11 Netty classes that Forge's `netty-all` 4.1.9.Final lacks
 (`jdeps -verbose:class`). The owner chose to keep Cleanroom as the 1.12.2 build. The release notes say it does not load
 on regular Forge. Still not run: the release jar in a real Cleanroom install, `-Online`, `perf`, two real PCs.
+
+## Port to regular Forge 1.12.2 (Java 8, branch `port/1.12.2-forge`): 2026-11-29
+
+The owner chose to support regular Forge after all (2026-11-29). They chose: downgrade iroh-java at build time,
+patch netty-quic, bundle Mixin, downgrade our code with JvmDowngrader (DESIGN §3 rows 17 and 18).
+
+Jar: `build/libs/MCo-op-0.1.0+mc1.12.2-forge.jar`, SHA-256
+`75b3446f30d54c5119d7bb9a63dff05d8ebb40a218f1a0a69556217af368b9fa`. Built against Forge 14.23.5.2847 (RetroFuturaGradle
+2.0.6). Gradle ran on JDK 25 and the game on JDK 8u512.
+
+| Check | Result |
+|---|---|
+| `./gradlew build --rerun-tasks` (JDK 25) | exit 0 |
+| unit tests (counted from the test XML) | core 219 tests, 0 failures, 0 errors, 1 skipped (`RealRelayOnlineTest`); forge 6 tests, 0 failures |
+| `scripts/jarcheck.ps1` | 25 PASS, 0 FAIL. New checks: SLF4J, Bouncy Castle and JvmDowngrader stubs relocated; `SwapHelper` uses only JDK classes; `pack.mcmeta` format 3 |
+| link check of the jar against Forge's libraries (Netty 4.1.9, Gson 2.8.0, Guava 21, log4j 2.8.1) and Java 8 `rt.jar`/`jce.jar` | clean; one false positive (`MethodHandle.invokeExact`, signature-polymorphic) |
+| Java 8 crypto (Bouncy Castle subset) | Ed25519 RFC 8032 test vector true; ChaCha20-Poly1305 round trip and tamper rejection true |
+| `selftest.ps1 -Suite all` (dev clients on JDK 8, built from the downgraded mod jar) | 50 of 52 PASS on the last full run. `mod-join.forge`: JVM crash of role b2 in `OpenAL64.dll` during sound startup (native, outside our code). `stale-warning`: step "the block of A's second session is not in it" timed out once, cause not found. Each passed 2 of 2 alone afterwards |
+| release jar in a real Forge client (RFG `runObfClient`: LaunchWrapper, obfuscated 1.12.2, the jar alone in `mods/`) | reached the title screen. Log: MixinTweaker loaded from our jar (Mixin 0.8.7, MixinExtras 0.5.5 relocated), "Forge Mod Loader has successfully loaded 5 mods", our "file drops are not available" line, no mixin errors, no crash report. The remaining ERROR lines are FML dev-environment noise (Maven folder, missing signatures). A screenshot could not be taken (the GL window does not capture), so the menu was not seen |
+
+Found and fixed on the way (details in `session-notes.md`):
+- one merged JvmDowngrader pass over all our classes (separate passes gave each output a cut-down copy of the stubs:
+  `NoSuchMethodError` in `J_U_Set`);
+- `pack.mcmeta` with format 3 (without it Forge wraps the mod pack for format 2, which asks for `en_US.lang`, and
+  every translation was missing);
+- `dropin.core.io.Streams` (JvmDowngrader's `readNBytes` stub returns null at end of stream: NPE in
+  `SyncServerSession.sendMod`), with unit tests;
+- `SwapHelper.currentPid`/`isRunning` instead of `ProcessHandle` (its stub needs WMIC, gone from Windows 11);
+- `HostLostScreen` reads the rendezvous record before the status ping (a clean quit and reopen within 2 s looked like
+  a crash, because Windows takes 1-2 s to refuse a localhost connection);
+- `NetworkManagerFlushMixin`: vanilla `flushOutboundQueue` polls under the read lock without a null check; two
+  threads flushing gave "NullPointerException: Ticking screen" (merge-clean). Same loop, stopping at null;
+- dev clients capped at 2 GB heap (native `OutOfMemoryError` for render buffers in lan-join with RFG's 6 GB default).
+
+Not run:
+- `-Online` suites (they name Fabric mods of later versions);
+- `perf`;
+- two real PCs;
+- the jar in a real launcher install (official launcher or a Forge installer profile); only RFG's obfuscated run;
+- together with other Mixin loaders (MixinBooter, UniMixins): we bundle Mixin 0.8.7, which may clash with them.

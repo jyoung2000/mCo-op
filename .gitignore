@@ -20,3 +20,6 @@ classes/
 build-logs/
 run/
 runs/
+
+# JvmDowngrader API cache
+.jvmdg/
