@@ -627,6 +627,8 @@ final class UiScenarios {
                     var server = mc.getSingleplayerServer();
                     server.execute(() -> {
                         ServerPlayer other = server.getPlayerList().getPlayer(UUID.fromString(b[0]));
+                        // The world is on peaceful, which heals 1 every 20 ticks: B could miss the exact 7.0.
+                        server.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_NATURAL_REGENERATION).set(false, server);
                         other.setHealth(7.0f);
                         other.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.MOVEMENT_SPEED, 1200));
                         stamp(ctx, "t-status", "");

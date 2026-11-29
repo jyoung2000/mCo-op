@@ -607,6 +607,11 @@ Two full runs on this machine: one in the `mcoop-port-1201` worktree, one in a s
 | `-Only admin-online` | PASS (53.2 s). In the full run, the join preview listed B as `Anonymous Player` (nil UUID). In vanilla 1.20.1, `ServerPlayer.allowsListing` stays false until the client's options packet arrives (`ServerPlayer.java:200`, `:1282`); `MinecraftServer.buildPlayerStatus` sends `ANONYMOUS_PLAYER_PROFILE` for such players (`:841`) and caches the status for 5 s (`:803`). 1.20.1 has no configuration phase, so a status built right after B joins can hide B's name for up to 5 s. Real behaviour of the port, timing-dependent; not fixed here |
 | `-Only realtime` | 4 PASS (45.7 to 52.7 s) in the detached worktree, including one on the game folders left by the full run; 2 FAIL in `mcoop-port-1201` while the machine was short of memory |
 
-`realtime` failed in all three full runs (both worktrees). Both sides time out at "health and effect": block (36 ms) and item (92 ms) arrive, B never writes `o-status`. B's check needs health of exactly 7.0 after the host's `setHealth(7.0f)`. In this scenario the world is on peaceful (`Scenarios.java:176`), so the server heals players every 20 ticks. A heal in the same tick as the set, or a client too busy to see 7.0 before the next heal, means B never sees 7.0 (inferred; not logged in a failing run). No port bug found. The test was not changed; this needs a decision.
+`realtime` failed in all three full runs (both worktrees). Both sides time out at "health and effect": block (36 ms) and item (92 ms) arrive, B never writes `o-status`. B's check needs health of exactly 7.0 after the host's `setHealth(7.0f)`. In this scenario the world is on peaceful (`Scenarios.java:176`), so the server heals players every 20 ticks. A heal in the same tick as the set, or a client too busy to see 7.0 before the next heal, means B never sees 7.0 (inferred; not logged in a failing run). No port bug found.
 
-No code changes.
+Fix (user's decision: turn off regeneration): the realtime host action sets `naturalRegeneration` to false right before
+`setHealth(7.0f)`. Peaceful healing (`Player.java:479`) and food healing (`FoodData.java:46`) both check that rule. The
+check itself is unchanged (still exactly 7.0 plus the effect). Full `-Suite all` with the fix: 55 of 57 PASS, `realtime`
+PASS (39.5 s). The two failures passed alone: `status-ping` (the host's game process exited with -1, no crash report;
+PASS alone in 31.0 s) and `integrity` (A's member-list save hit `AccessDeniedException` on its rename on Windows, then A
+handed the world to C instead of B; PASS alone in 76.1 s).
