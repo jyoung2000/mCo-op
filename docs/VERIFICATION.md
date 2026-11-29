@@ -622,3 +622,16 @@ Not run:
 - two real PCs;
 - the production jar in a real Cleanroom install (none on this machine). Only the dev runs and the jar check, whose
   `mixin-reobf` check covers the reobfuscation risk statically.
+
+### Re-test of `port/1.12.2` at `2df3226`: 2026-11-28
+
+Run in a separate worktree detached at `2df3226` (the same worktree had just built the 1.20.1 port).
+
+| Check | Result |
+|---|---|
+| `./gradlew build` (JDK 25) | exit 0, BUILD SUCCESSFUL |
+| `./gradlew :core:test :cleanroom:test --rerun-tasks` | exit 0; core 213 tests, 0 failures, 1 skipped (`RealRelayOnlineTest`); cleanroom 6 tests, 0 failures |
+| `scripts/jarcheck.ps1` | first run exit 1: `one-jar` failed because the 1.20.1 jar from the earlier build was still in `build/libs`. After moving that stale jar out: exit 0, 14 PASS, 0 FAIL |
+| `selftest.ps1 -Suite all` | exit 0, 52 of 52 PASS |
+
+No code changes.
