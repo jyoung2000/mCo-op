@@ -591,3 +591,22 @@ integrity fingerprint and the max-health clamp in its setup (`integrity`).
 Not run: `-Online` suites (real e4mc relay, Modrinth mods), `perf`; two real PCs; a production jar in a normal 1.20.1 Forge or
 Fabric launcher (only the dev runs and the jar check). The m2b test mods are dev-named jars; a real SRG-named Forge mod in a dev
 run was not tried.
+
+### Re-test of `port/1.20.1` at `b22ebcc`: 2026-11-28
+
+Two full runs on this machine: one in the `mcoop-port-1201` worktree, one in a separate worktree detached at the same commit.
+
+| Check | Result |
+|---|---|
+| `./gradlew build` (JDK 25) | exit 0 in both worktrees |
+| `./gradlew :core:test :mc:test --rerun-tasks` | exit 0; core 212 tests, 0 failures, 1 skipped; mc 6 tests, 0 failures |
+| `scripts/jarcheck.ps1` | exit 0, 12 PASS, 0 FAIL |
+| `selftest.ps1 -Suite all`, run 1 (`mcoop-port-1201`) | 55 of 57 PASS. `mod-decline`: client A's JVM died with "paging file is too small" (two QEMU VMs held about 13 GB of commit), so the failure came from the machine, not the port; PASS alone. `realtime`: see below |
+| `selftest.ps1 -Suite all`, run 2 (detached worktree) | 54 of 57 PASS. `admin-online`, `realtime`, `merge-clean` failed; the reruns are below |
+| `-Only merge-clean` | PASS (78.3 s). The full-run failure was "Could not open co-op world to LAN", followed by `lan=''`. That is the same harness port race as 1.21.1 `stale-warning`: the script picks a free port, and the game binds it about 40 s later |
+| `-Only admin-online` | PASS (53.2 s). In the full run, the join preview listed B as `Anonymous Player` (nil UUID). In vanilla 1.20.1, `ServerPlayer.allowsListing` stays false until the client's options packet arrives (`ServerPlayer.java:200`, `:1282`); `MinecraftServer.buildPlayerStatus` sends `ANONYMOUS_PLAYER_PROFILE` for such players (`:841`) and caches the status for 5 s (`:803`). 1.20.1 has no configuration phase, so a status built right after B joins can hide B's name for up to 5 s. Real behaviour of the port, timing-dependent; not fixed here |
+| `-Only realtime` | 4 PASS (45.7 to 52.7 s) in the detached worktree, including one on the game folders left by the full run; 2 FAIL in `mcoop-port-1201` while the machine was short of memory |
+
+`realtime` failed in all three full runs (both worktrees). Both sides time out at "health and effect": block (36 ms) and item (92 ms) arrive, B never writes `o-status`. B's check needs health of exactly 7.0 after the host's `setHealth(7.0f)`. In this scenario the world is on peaceful (`Scenarios.java:176`), so the server heals players every 20 ticks. A heal in the same tick as the set, or a client too busy to see 7.0 before the next heal, means B never sees 7.0 (inferred; not logged in a failing run). No port bug found. The test was not changed; this needs a decision.
+
+No code changes.
