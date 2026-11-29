@@ -635,3 +635,21 @@ Run in a separate worktree detached at `2df3226` (the same worktree had just bui
 | `selftest.ps1 -Suite all` | exit 0, 52 of 52 PASS |
 
 No code changes.
+
+### Release build of `port/1.12.2` at `b6e0c13`: 2026-11-29
+
+Built for the GitHub pre-release `v0.1.0-mc1.12.2-cleanroom` (asset `MCo-op-0.1.0+mc1.12.2.jar`, SHA-256
+`f84c854f59dd839850961866214f7075697c2d0d6fa9d81fc26f42de85df934e`, the same digest GitHub reports for the asset).
+
+| Check | Result |
+|---|---|
+| `./gradlew build` (JDK 25) | exit 0, BUILD SUCCESSFUL |
+| unit tests (counted from the test XML) | core 213 tests, 0 failures, 1 skipped (`RealRelayOnlineTest`); cleanroom 6 tests, 0 failures |
+| `scripts/jarcheck.ps1` | 14 PASS, 0 FAIL |
+| `selftest.ps1 -Suite all` | not rerun; the 52 of 52 pass above (2026-11-28) is on the same code |
+
+A Forge 1.12.2 (Java 8) build was looked at first and is not possible without changing DESIGN: every published
+iroh-java (0.1.0 to 0.1.2) is Java 17 class files (major 61) with `java.lang.Record` subclasses, and
+`netty-incubator-codec-classes-quic` 0.0.74 references 11 Netty classes that Forge's `netty-all` 4.1.9.Final lacks
+(`jdeps -verbose:class`). The owner chose to keep Cleanroom as the 1.12.2 build. The release notes say it does not load
+on regular Forge. Still not run: the release jar in a real Cleanroom install, `-Online`, `perf`, two real PCs.
