@@ -3,7 +3,7 @@ package dropin.tunnel;
 import java.nio.file.Path;
 
 /**
- * Loader-specific answers, resolved at runtime (26.x: one jar for Fabric and NeoForge; 1.12.2: Cleanroom).
+ * Loader-specific answers, resolved at runtime (26.x: one jar for Fabric and NeoForge; 1.12.2: Forge).
  * (Upstream resolved this at build time with Architectury's {@code @ExpectPlatform}.)
  */
 public class Agnos {
@@ -22,12 +22,12 @@ public class Agnos {
     private static final Platform PLATFORM = detect();
 
     private static Platform detect() {
-        // 1.12.2 port: Cleanroom (a Forge 1.12.2 fork) is the only loader.
+        // 1.12.2 Forge port: Forge is the only loader.
         String impl;
         if (classExists("net.minecraftforge.fml.common.Loader")) {
-            impl = "dropin.cleanroom.CleanroomPlatform";
+            impl = "dropin.forge.ForgePlatform";
         } else {
-            throw new IllegalStateException("Unsupported mod loader: Cleanroom (Forge 1.12.2) was not found");
+            throw new IllegalStateException("Unsupported mod loader: Forge 1.12.2 was not found");
         }
         try {
             return (Platform) Class.forName(impl, true, Agnos.class.getClassLoader()).getDeclaredConstructor().newInstance();

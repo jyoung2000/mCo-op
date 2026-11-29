@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
-/** Import (DESIGN 4.4): pick a world from saves/, or drop a world folder or .zip on the screen. */
+/** Import (DESIGN 4.4): pick a world from saves/ (Forge 1.12.2 has no window file drops; the hint says to unzip into saves/). */
 public class ImportScreen extends DScreen {
     private static final String K = "text.dropin_coop.";
     private static final int ROW_HEIGHT = 22;

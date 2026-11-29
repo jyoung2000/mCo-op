@@ -4,7 +4,7 @@
   "text.dropin_coop.badge": "[Co-op]",
   "text.dropin_coop.looking": "Looking for your friends…",
   "text.dropin_coop.empty": "No co-op worlds yet. Import one of your worlds, or join with an invite.",
-  "text.dropin_coop.drop_hint": "You can also drop a world folder or .zip here.",
+  "text.dropin_coop.drop_hint": "To import a world from elsewhere, unzip it into your saves folder first.",
   "text.dropin_coop.list_failed": "The co-op world list could not be read. See the log.",
   "text.dropin_coop.first_join_needs_host": "Nobody is playing this world right now. Your first join needs a friend to be online, because there is no copy on this PC yet.",
   "text.dropin_coop.status.looking": "Looking…",

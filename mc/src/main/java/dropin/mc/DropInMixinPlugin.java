@@ -24,7 +24,10 @@ public class DropInMixinPlugin implements IMixinConfigPlugin {
     }
 
     @Override
-    public void onLoad(String mixinPackage) {}
+    public void onLoad(String mixinPackage) {
+        // Forge 1.12.2: the jar bundles MixinExtras (relocated, DESIGN §3 row 18); it must start before the first mixin
+        com.llamalad7.mixinextras.MixinExtrasBootstrap.init();
+    }
 
     @Override
     public String getRefMapperConfig() {

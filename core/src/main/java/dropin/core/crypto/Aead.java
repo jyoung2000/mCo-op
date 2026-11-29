@@ -1,11 +1,20 @@
 package dropin.core.crypto;
 
-import javax.crypto.Cipher;
-import javax.crypto.spec.IvParameterSpec;
-import javax.crypto.spec.SecretKeySpec;
-import java.security.GeneralSecurityException;
+import org.bouncycastle.crypto.InvalidCipherTextException;
+import org.bouncycastle.crypto.modes.ChaCha20Poly1305;
+import org.bouncycastle.crypto.params.AEADParameters;
+import org.bouncycastle.crypto.params.KeyParameter;
 
-/** ChaCha20-Poly1305 from the JDK. Key 32 bytes, nonce 12 bytes, tag 16 bytes appended to the ciphertext. */
+import javax.crypto.AEADBadTagException;
+import java.security.GeneralSecurityException;
+import java.util.Arrays;
+
+/**
+ * ChaCha20-Poly1305 (RFC 8439). Key 32 bytes, nonce 12 bytes, tag 16 bytes appended to the ciphertext.
+ *
+ * <p>Forge 1.12.2 runs on Java 8, which has no ChaCha20-Poly1305 in the JDK (Java 11+), so this uses Bouncy Castle's
+ * lightweight API (bundled, relocated, DESIGN §3 row 17); the bytes are the same as the JDK cipher's.
+ */
 public final class Aead {
     public static final int KEY_LEN = 32;
     public static final int NONCE_LEN = 12;
@@ -16,8 +25,8 @@ public final class Aead {
 
     public static byte[] seal(byte[] key, byte[] nonce, byte[] aad, byte[] plaintext) {
         try {
-            return cipher(Cipher.ENCRYPT_MODE, key, nonce, aad).doFinal(plaintext);
-        } catch (GeneralSecurityException e) {
+            return run(true, key, nonce, aad, plaintext);
+        } catch (InvalidCipherTextException e) {
             throw new IllegalStateException(e);
         }
     }
@@ -27,18 +36,26 @@ public final class Aead {
         if (ciphertext.length < TAG_LEN) {
             throw new GeneralSecurityException("ciphertext shorter than the tag");
         }
-        return cipher(Cipher.DECRYPT_MODE, key, nonce, aad).doFinal(ciphertext);
+        try {
+            return run(false, key, nonce, aad, ciphertext);
+        } catch (InvalidCipherTextException e) {
+            AEADBadTagException bad = new AEADBadTagException("tag mismatch");
+            bad.initCause(e);
+            throw bad;
+        }
     }
 
-    private static Cipher cipher(int mode, byte[] key, byte[] nonce, byte[] aad) throws GeneralSecurityException {
+    private static byte[] run(boolean encrypt, byte[] key, byte[] nonce, byte[] aad, byte[] input)
+            throws InvalidCipherTextException {
         if (key.length != KEY_LEN || nonce.length != NONCE_LEN) {
             throw new IllegalArgumentException("key must be 32 bytes and nonce 12 bytes");
         }
-        Cipher cipher = Cipher.getInstance("ChaCha20-Poly1305");
-        cipher.init(mode, new SecretKeySpec(key, "ChaCha20"), new IvParameterSpec(nonce));
-        if (aad != null && aad.length > 0) {
-            cipher.updateAAD(aad);
-        }
-        return cipher;
+        ChaCha20Poly1305 cipher = new ChaCha20Poly1305();
+        cipher.init(encrypt, new AEADParameters(new KeyParameter(key), TAG_LEN * 8, nonce,
+                aad != null && aad.length > 0 ? aad : null));
+        byte[] out = new byte[cipher.getOutputSize(input.length)];
+        int n = cipher.processBytes(input, 0, input.length, out, 0);
+        n += cipher.doFinal(out, n);
+        return n == out.length ? out : Arrays.copyOf(out, n);
     }
 }

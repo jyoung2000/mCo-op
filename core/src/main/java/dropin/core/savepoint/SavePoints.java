@@ -171,7 +171,7 @@ public final class SavePoints {
             throw new IOException("not a record hash: " + hash);
         }
         try (InputStream in = new InflaterInputStream(Files.newInputStream(object(hash)))) {
-            return in.readAllBytes();
+            return dropin.core.io.Streams.readAll(in);
         }
     }
 
@@ -294,7 +294,7 @@ public final class SavePoints {
             throw new IOException(name + " is too large");
         }
         try (InputStream in = zip.getInputStream(entry)) {
-            byte[] bytes = in.readNBytes((int) Math.min(Integer.MAX_VALUE - 8, MAX_RECORD_BYTES + 1));
+            byte[] bytes = dropin.core.io.Streams.readUpTo(in, (int) Math.min(Integer.MAX_VALUE - 8, MAX_RECORD_BYTES + 1));
             if (bytes.length > MAX_RECORD_BYTES) {
                 throw new IOException(name + " is too large");
             }
@@ -336,7 +336,7 @@ public final class SavePoints {
     }
 
     private static Point parse(String text) {
-        JsonObject json = JsonParser.parseString(text).getAsJsonObject();
+        JsonObject json = new JsonParser().parse(text).getAsJsonObject();
         Point point = new Point(json.get("id").getAsString(), json.get("name").getAsString(), json.get("created").getAsLong(),
                 json.get("seq").getAsLong(), json.get("root").getAsString(), json.get("records").getAsInt(),
                 json.get("auto").getAsBoolean());

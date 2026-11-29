@@ -149,7 +149,7 @@ public record RendezvousRecord(int v, String st, String addr, String lan, String
     /** @throws IllegalArgumentException if the text is not a version-1 record */
     public static RendezvousRecord fromJson(String text) {
         try {
-            JsonObject json = JsonParser.parseString(text).getAsJsonObject();
+            JsonObject json = new JsonParser().parse(text).getAsJsonObject();
             int version = json.get("v").getAsInt();
             if (version != VERSION) {
                 throw new IllegalArgumentException("rendezvous record version " + version + " is not supported");

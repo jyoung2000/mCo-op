@@ -880,3 +880,17 @@ Not run: -Online suites (need a 1.12.2 Forge mod list), perf, two PCs, productio
 Follow-ups: 26.3 and 1.21.1 sync-extras still sum both connections (passes only while B is idle); the hang watcher
 (`jstack` of a game whose log is silent 120 s) lived in a scratch script, worth a `-HangDump` switch in selftest.ps1;
 the integrity watchdog (1200 s) outlives the orchestrator's kill, so a hang there leaves no dump.
+
+## Port to regular Forge 1.12.2 (branch port/1.12.2-forge, 2026-11-29, IN PROGRESS, WIP commit)
+State: jar builds (`./gradlew modJar`), jarcheck 24/24 PASS (before pack-format check was added), link check vs Forge's
+Netty 4.1.9 / Gson 2.8.0 / Guava 21 / log4j 2.8.1 / Java 8 rt.jar clean, Ed25519/AEAD checked on Java 8.
+Self-tests: last full `-Suite all` 43/52 before the fixes below; after them, singly PASS: lan-join, menu, mod-join, pvp,
+merge-clean (once), m4 all PASS, merge-conflict/too-old PASS; merge-clean then FAILED once more in the m5 run (no result
+from a and b: not yet investigated, check build/selftest-logs/merge-clean-*.log and run/*/crash-reports).
+Fixes this session: SwapHelper on Java 8 API (+currentPid/isRunning, no WMIC); one merged dev downgrade (stub copies
+conflicted); pack.mcmeta pack_format 3 (Forge wrapped the pack in LegacyV2Adapter, no translations); core/io/Streams
+(jvmdg readNBytes stub returns null at EOF -> NPE in SyncServerSession.sendMod); HostLostScreen reads the rendezvous
+record before the slow ping (clean quit seen as crash when the host reopened within 2 s); dev client heap 2G (unrun).
+Next: rerun `-Suite all`, investigate merge-clean, full unit tests (:core:test, :forge:test) counts, jarcheck,
+production smoke test of the release jar in a real Forge client, VERIFICATION.md section, commit, push to mcoop,
+pre-release v0.1.0-mc1.12.2-forge. DESIGN row 17, CLAUDE.md commands, jarcheck already updated.

@@ -1,7 +1,7 @@
 {
   "required": true,
   "package": "dropin.mixin",
-  "compatibilityLevel": "JAVA_25",
+  "compatibilityLevel": "JAVA_8",
   "minVersion": "0.8",
   "refmap": "dropin.refmap.json",
   "mixins": [
@@ -9,6 +9,7 @@
     "mc.AnvilChunkLoaderMixin",
     "mc.LoginSuccessOrderMixin",
     "mc.MinecraftServerStopMixin",
+    "mc.NBTTagLongArrayAccess",
     "mc.NetworkSystemAccess",
     "mc.PlayerListAccess",
     "mc.PlayerListBanMixin",
@@ -16,7 +17,6 @@
     "mc.RegionFileAccess",
     "tunnel.ClientboundHelloPacketMixin",
     "tunnel.ConnectionMixin",
-    "tunnel.DirsUtilMixin",
     "tunnel.ServerboundKeyPacketMixin",
     "tunnel.ServerConnectionListenerMixin",
     "tunnel.ServerLoginAuthenticatorMixin",

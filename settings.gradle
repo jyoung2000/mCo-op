@@ -1,6 +1,7 @@
 pluginManagement {
     repositories {
-        maven { url = 'https://maven.cleanroommc.com' }
+        // RetroFuturaGradle (GTNewHorizons): the Forge 1.12.2 toolchain CleanroomMC's TemplateDevEnv uses on Gradle 9
+        maven { name = 'GTNH Maven'; url = 'https://nexus.gtnewhorizons.com/repository/public/' }
         gradlePluginPortal()
         mavenCentral()
     }
@@ -8,14 +9,12 @@ pluginManagement {
 
 plugins {
     id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
-    // Adds Cleanroom's and Mojang's repositories to every project (CleanroomGradle, the official Cleanroom toolchain).
-    id 'com.cleanroommc.cleanroomgradle.settings' version '0.22.0'
 }
 
 // This should match the folder name of the project, or else IDEA may complain (see https://youtrack.jetbrains.com/issue/IDEA-317606)
 rootProject.name = 'dropin-coop'
 includeBuild('build-logic')
 include('core')
-// The one loader of the 1.12.2 port: Cleanroom (a Forge 1.12.2 fork on Java 25 with Mixin built in). It compiles the
+// The one loader of this port: regular Minecraft Forge 1.12.2 on Java 8 (DESIGN §3 rows 17 and 18). It compiles the
 // sources of tunnel/ and mc/ together with its own entry point; tunnel/ and mc/ are source folders, not projects.
-include('cleanroom')
+include('forge')

@@ -161,7 +161,7 @@ public final class WorldPolicy {
         Path file = CONFIG.resolve(KEEP_FILE);
         if (Files.isRegularFile(file)) {
             try {
-                JsonObject json = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
+                JsonObject json = new JsonParser().parse(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
                 for (JsonElement name : json.getAsJsonArray("keep")) {
                     names.add(name.getAsString());
                 }

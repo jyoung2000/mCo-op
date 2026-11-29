@@ -28,7 +28,7 @@ public record SyncState(String head, long syncedThrough, boolean complete, int h
     /** {@link #EMPTY} if the file is missing or unreadable. */
     public static SyncState load(Path file) {
         try {
-            JsonObject json = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
+            JsonObject json = new JsonParser().parse(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
             return new SyncState(json.get("head").getAsString(), json.get("syncedThrough").getAsLong(),
                     json.get("complete").getAsBoolean(), json.has("have") ? json.get("have").getAsInt() : 0,
                     json.has("total") ? json.get("total").getAsInt() : 0);

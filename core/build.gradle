@@ -14,6 +14,9 @@ repositories {
 dependencies {
     // Gson ships with Minecraft, so the mod does not bundle it; core only compiles against it.
     compileOnly 'com.google.code.gson:gson:2.11.0'
+    // Forge 1.12.2 (Java 8): Ed25519 and ChaCha20-Poly1305, which the JDK has only from Java 15 / 11 (DESIGN §3 row 17).
+    // The mod jar carries the classes these reach, relocated.
+    implementation "org.bouncycastle:bcprov-jdk18on:${bouncycastle_version}"
     testImplementation 'com.google.code.gson:gson:2.11.0'
     testImplementation platform('org.junit:junit-bom:5.11.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'

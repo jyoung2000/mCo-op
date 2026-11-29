@@ -479,9 +479,9 @@ public final class SyncServerSession {
             return;
         }
         try (java.io.InputStream in = java.nio.file.Files.newInputStream(file)) {
-            byte[] piece = in.readNBytes(Wire.PIECE);
+            byte[] piece = dropin.core.io.Streams.readUpTo(in, Wire.PIECE);
             while (!closed) {
-                byte[] next = in.readNBytes(Wire.PIECE);
+                byte[] next = dropin.core.io.Streams.readUpTo(in, Wire.PIECE);
                 host.throttle(this, piece.length);
                 modBytes += piece.length;
                 sendSealed(new Wire.Out(Wire.MOD_DATA).str(sha512).u8(next.length == 0 ? Wire.MOD_LAST : 0).bytes(piece));

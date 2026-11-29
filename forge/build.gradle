@@ -1,0 +1,435 @@
+// The regular Forge 1.12.2 mod (DESIGN §3 rows 17 and 18): entry point here, plus the sources of tunnel/ and mc/,
+// compiled against the MCP-named game that RetroFuturaGradle sets up; reobfJar renames the jar to SRG names.
+//
+// Forge 1.12.2 runs on Java 8. The sources (shared with the other ports) are compiled by a modern javac and the class
+// files are then downgraded to Java 8 with JvmDowngrader: for dev runs here (downgradeDev*), for the release jar in the
+// root project (modJar). The upstream netty-quic and iroh-java jars are patched for Minecraft's Netty 4.1.9
+// (dropin.build.NettyCompatRemap), and iroh-java is downgraded too (DESIGN §3 row 17).
+import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
+import com.gtnewhorizons.retrofuturagradle.minecraft.RunMinecraftTask
+import com.gtnewhorizons.retrofuturagradle.util.Distribution
+import dropin.build.ClassClosureJar
+import dropin.build.NettyCompatRemap
+
+plugins {
+    id 'java'
+    id 'dropin-bundled'
+    id 'com.gtnewhorizons.retrofuturagradle' version '2.0.6'
+}
+
+base {
+    archivesName = "${mod_id}-forge-${minecraft_version}"
+}
+
+// RFG decompiles, recompiles and runs the game with the project toolchain: Java 8, like the real game.
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(8)
+}
+def modernCompiler = javaToolchains.compilerFor { languageVersion = JavaLanguageVersion.of(25) }
+def modernLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
+
+minecraft {
+    mcVersion.set(minecraft_version)
+    mcpMappingChannel.set(mcp_mappings_channel)
+    mcpMappingVersion.set(mcp_mappings_version)
+    username.set('Dev')
+    // Bundled Mixin (DESIGN §3 row 18). Production jars name the tweaker in their manifest; dev runs get it here.
+    extraTweakClasses.add('org.spongepowered.asm.launch.MixinTweaker')
+}
+
+repositories {
+    maven { name = 'SpongePowered'; url = 'https://repo.spongepowered.org/repository/maven-public/' }
+    mavenCentral()
+}
+
+sourceSets {
+    main {
+        java.srcDirs = ['src/main/java', '../tunnel/src/main/java', '../mc/src/main/java']
+        // Upstream's dev.dirs speed-up calls JNA platform's Shell32Util.getKnownFolderPath, which 1.12.2's JNA platform
+        // 3.4.0 lacks; without it dev.dirs takes its own default route (PowerShell) to the same folders
+        java.exclude 'dropin/mixin/tunnel/DirsUtilMixin.java'
+        resources.srcDirs = ['src/main/resources', '../tunnel/src/main/resources', '../mc/src/main/resources']
+    }
+    // Development-only scripted driver (DESIGN 4.12). Compiled into dev runs, never into the mod jar.
+    selftest {
+        java.srcDirs = ['../mc/src/selftest/java']
+        resources.srcDirs = []
+        compileClasspath += main.output + main.compileClasspath
+        runtimeClasspath += main.output + main.runtimeClasspath
+    }
+    test {
+        java.srcDirs = ['../mc/src/test/java']
+        resources.srcDirs = []
+        compileClasspath += selftest.output
+        runtimeClasspath += selftest.output
+    }
+}
+
+// Our own sources only (RFG's own compile tasks for the patched game keep Java 8)
+['compileJava', 'compileSelftestJava', 'compileTestJava'].each { n ->
+    tasks.named(n, JavaCompile) {
+        javaCompiler = modernCompiler
+        options.release = (java_version as int)
+        options.encoding = 'UTF-8'
+        options.compilerArgs += ['-Xmaxerrs', '100000']
+    }
+}
+
+configurations {
+    // Libraries Forge 1.12.2 lacks that ship inside the mod jar: Mixin and MixinExtras (DESIGN §3 row 18), SLF4J. Not
+    // transitive: Forge provides guava, gson, log4j and ASM 5.2, which Mixin 0.8 runs on.
+    shippedLibs { canBeResolved = true; canBeConsumed = false; transitive = false }
+    jvmdg { canBeResolved = true; canBeConsumed = false; transitive = false }
+    nettyGap { canBeResolved = true; canBeConsumed = false; transitive = false }
+}
+
+def irohJar = configurations.bundled.filter { it.name.startsWith('iroh-java') }
+def quicJar = configurations.bundled.filter { it.name.startsWith('netty-incubator-codec-classes-quic') }
+def plainBundled = configurations.bundled.filter { !it.name.startsWith('iroh-java') && !it.name.startsWith('netty-incubator-codec-classes-quic') }
+
+dependencies {
+    implementation project(':core')
+    compileOnly files(configurations.bundled)
+
+    shippedLibs "org.spongepowered:mixin:${mixin_version}"
+    shippedLibs "io.github.llamalad7:mixinextras-common:${mixinextras_version}"
+    // Forge 1.12.2 ships log4j but no SLF4J, which tunnel/ (upstream) and mc/ log through: the SLF4J API ships too
+    // (relocated in the mod jar), bound to log4j by org.slf4j.impl.StaticLoggerBinder (src/main/java)
+    shippedLibs "org.slf4j:slf4j-api:${slf4j_version}"
+    compileOnly files(configurations.shippedLibs)
+    // Mixin's and MixinExtras' annotation processors (refmap, MCP -> SRG), with what they need on a modern javac
+    annotationProcessor "org.spongepowered:mixin:${mixin_version}"
+    annotationProcessor "io.github.llamalad7:mixinextras-common:${mixinextras_version}"
+    annotationProcessor 'com.google.guava:guava:32.1.2-jre'
+    annotationProcessor 'com.google.code.gson:gson:2.10.1'
+    annotationProcessor 'org.ow2.asm:asm-tree:9.9'
+    annotationProcessor 'org.ow2.asm:asm-commons:9.9'
+    annotationProcessor 'org.ow2.asm:asm-util:9.9'
+
+    jvmdg "xyz.wagyourtail.jvmdowngrader:jvmdowngrader:${jvmdg_version}:all"
+    ['netty-common', 'netty-handler', 'netty-transport', 'netty-transport-native-unix-common', 'netty-transport-classes-epoll'].each {
+        nettyGap "io.netty:${it}:${netty_gap_version}"
+    }
+
+    testImplementation platform('org.junit:junit-bom:5.11.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+// Refmap (dropin.mixins.json names it): RFG wires the processor's SRG output and the refmap into reobfJar
+modUtils.enableMixins("org.spongepowered:mixin:${mixin_version}", 'dropin.refmap.json')
+
+tasks.named('test', Test) {
+    useJUnitPlatform()
+    javaLauncher = modernLauncher
+}
+
+// ---- Netty 4.1.9 compatibility (DESIGN §3 row 17)
+
+// The Netty classes netty-quic needs that 4.1.9 lacks, copied unchanged from Netty netty_gap_version. The list is the
+// closure found by a static link check of netty-quic against 4.1.9 (docs/VERIFICATION.md).
+def nettyGapClasses = [
+        'io/netty/channel/epoll/SegmentedDatagramPacket', 'io/netty/channel/unix/SegmentedDatagramPacket',
+        'io/netty/channel/socket/ChannelOutputShutdownException', 'io/netty/channel/socket/DuplexChannelConfig',
+        'io/netty/handler/ssl/SniCompletionEvent', 'io/netty/handler/ssl/SslContextOption',
+        'io/netty/handler/ssl/util/KeyManagerFactoryWrapper', 'io/netty/handler/ssl/util/LazyJavaxX509Certificate',
+        'io/netty/handler/ssl/util/LazyX509Certificate', 'io/netty/handler/ssl/util/SimpleKeyManagerFactory',
+        'io/netty/handler/ssl/util/TrustManagerFactoryWrapper', 'io/netty/handler/ssl/util/X509KeyManagerWrapper',
+        'io/netty/util/internal/ClassInitializerUtil'
+]
+def nettyGapJar = tasks.register('nettyGapJar', Jar) {
+    archiveFileName = 'netty-gap.jar'
+    destinationDirectory = layout.buildDirectory.dir('compat')
+    from({ configurations.nettyGap.collect { zipTree(it) } }) {
+        include nettyGapClasses.collect { ["${it}.class", "${it}\$*.class"] }.flatten()
+    }
+    duplicatesStrategy = DuplicatesStrategy.FAIL
+    def expected = nettyGapClasses
+    doLast {
+        def names = new java.util.zip.ZipFile(archiveFile.get().asFile).withCloseable { z -> z.entries().collect { it.name } }
+        def missing = expected.findAll { !names.contains("${it}.class".toString()) }
+        if (missing) throw new GradleException("The Netty gap jar lacks: ${missing}")
+    }
+}
+
+def remapQuic = tasks.register('remapQuic', NettyCompatRemap) {
+    inputJar.fileProvider(provider { quicJar.singleFile })
+    outputJar = layout.buildDirectory.file('compat/netty-quic-compat.jar')
+    expectedChanges = 16
+}
+// The copied Netty classes themselves: SegmentedDatagramPacket reads a flag 4.1.9's epoll Native lacks
+def remapGap = tasks.register('remapGap', NettyCompatRemap) {
+    inputJar = nettyGapJar.flatMap { it.archiveFile }
+    outputJar = layout.buildDirectory.file('compat/netty-gap-compat.jar')
+    expectedChanges = 1
+}
+def remapIroh = tasks.register('remapIroh', NettyCompatRemap) {
+    inputJar.fileProvider(provider { irohJar.singleFile })
+    outputJar = layout.buildDirectory.file('compat/iroh-java-compat.jar')
+    expectedChanges = 2
+}
+
+// ---- Libraries that ship in the mod jar (and run in dev runs), as Java 8 class files
+
+// Mixin 0.8.7 carries 5 classes for ModLauncher (Forge 1.13+), compiled for Java 16; Forge 1.12.2 never loads them,
+// but FML's class scan (ASM 5.2) cannot read them. The rest of Mixin, MixinExtras and SLF4J are Java 8 or older.
+// (MixinExtras and SLF4J are relocated in the mod jar, root build.gradle.)
+def shippedLibsJar = tasks.register('shippedLibsJar', ShadowJar) {
+    archiveFileName = 'shipped-libs.jar'
+    destinationDirectory = layout.buildDirectory.dir('compat')
+    configurations.set([]) // only the jars below, not the project's runtime classpath
+    from({ project.configurations.shippedLibs.collect { zipTree(it) } }) {
+        exclude 'org/spongepowered/asm/launch/MixinLaunchPlugin*', 'org/spongepowered/asm/launch/MixinTransformationService*',
+                'org/spongepowered/asm/launch/platform/container/ContainerHandleModLauncherEx*'
+        exclude 'META-INF/versions/**', '**/module-info.class', 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA', 'META-INF/MANIFEST.MF'
+    }
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    doLast {
+        def tooNew = []
+        new java.util.zip.ZipFile(archiveFile.get().asFile).withCloseable { z ->
+            z.entries().each { e ->
+                if (e.name.endsWith('.class')) {
+                    def h = new byte[8]
+                    z.getInputStream(e).withCloseable { it.read(h) }
+                    if (((h[6] & 0xff) << 8 | (h[7] & 0xff)) > 52) tooNew << e.name
+                }
+            }
+        }
+        if (tooNew) throw new GradleException("shipped-libs.jar has class files newer than Java 8: ${tooNew}")
+    }
+}
+
+// Bouncy Castle (core's Ed25519 and ChaCha20-Poly1305 on Java 8): only the classes core's two crypto classes reach
+def bouncyCastle = configurations.detachedConfiguration(dependencies.create("org.bouncycastle:bcprov-jdk18on:${bouncycastle_version}"))
+bouncyCastle.transitive = false
+def bcSubset = tasks.register('bouncyCastleSubset', ClassClosureJar) {
+    inputJar.fileProvider(provider { bouncyCastle.singleFile })
+    roots = ['org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters', 'org.bouncycastle.crypto.params.Ed25519PublicKeyParameters',
+             'org.bouncycastle.crypto.signers.Ed25519Signer', 'org.bouncycastle.math.ec.rfc8032.Ed25519',
+             'org.bouncycastle.crypto.InvalidCipherTextException', 'org.bouncycastle.crypto.modes.ChaCha20Poly1305',
+             'org.bouncycastle.crypto.params.AEADParameters', 'org.bouncycastle.crypto.params.KeyParameter']
+    outputJar = layout.buildDirectory.file('compat/bouncycastle-subset.jar')
+}
+
+// ---- JvmDowngrader: input and output are a jar or a folder each; "-c 52" is Java 8. With shade, the stubs the classes
+// use are copied under dropin/jvmdg (the release jar is shaded once, in the root project's modJar).
+def jvmdgCp = sourceSets.main.compileClasspath + files(configurations.shippedLibs) + files(configurations.bundled)
+def jvmdgTask = { String name, Object input, File output, boolean shade ->
+    tasks.register(name, JavaExec) {
+        group = 'build'
+        javaLauncher = modernLauncher
+        classpath = configurations.jvmdg
+        mainClass = 'xyz.wagyourtail.jvmdg.cli.Main'
+        inputs.files(input)
+        if (output.name.endsWith('.jar')) outputs.file(output) else outputs.dir(output)
+        def inFiles = files(input)
+        doFirst {
+            project.delete(output)
+            output.parentFile.mkdirs()
+            def a = ['-c', '52', 'downgrade', '-cp', jvmdgCp.asPath, '--target', inFiles.singleFile.absolutePath, shade ? '-' : output.absolutePath]
+            if (shade) a += ['shade', '--prefix', 'dropin/jvmdg', '--target', '-', output.absolutePath]
+            args = a
+        }
+    }
+}
+ext.jvmdgTask = jvmdgTask
+ext.jvmdgCp = jvmdgCp
+
+// JvmDowngrader's shade step copies its stubs but not the 3 runtime classes some stubs name (the ProcessHandle and
+// HttpClient stubs): dev runs get them as they are, the mod jar relocated with the stubs (root build.gradle)
+def jvmdgRuntime = tasks.register('jvmdgRuntimeSubset', ClassClosureJar) {
+    inputJar.fileProvider(provider { configurations.jvmdg.singleFile })
+    roots = ['xyz.wagyourtail.jvmdg.exc.MissingStubError', 'xyz.wagyourtail.jvmdg.exc.PartialStubError', 'xyz.wagyourtail.jvmdg.util.Utils']
+    outputJar = layout.buildDirectory.file('compat/jvmdg-runtime.jar')
+}
+
+
+// Dev runs (Java 8): our classes, core/ and iroh-java merged and downgraded once, so that one shaded copy of the stubs
+// has every method any of them uses (shading each output alone gave each a cut-down copy, and the first on the class
+// path won: NoSuchMethodError). The mod jar is downgraded the same way, once, in the root project.
+def devDir = layout.buildDirectory.dir('dev-j8').get().asFile
+evaluationDependsOn(':core')
+def coreJarTask = project(':core').tasks.named('jar')
+def devMergedIn = tasks.register('devMergedClasses', Sync) {
+    from(sourceSets.main.java.destinationDirectory)
+    from(sourceSets.selftest.java.destinationDirectory)
+    from(coreJarTask.flatMap { it.archiveFile }.map { zipTree(it) }) { exclude 'META-INF/**' }
+    from(remapIroh.flatMap { it.outputJar }.map { zipTree(it) }) { exclude 'META-INF/MANIFEST.MF', 'META-INF/versions/**', 'module-info.class' }
+    dependsOn('compileJava', 'compileSelftestJava')
+    into(new File(devDir, 'merged'))
+}
+def downgradeDev = jvmdgTask('downgradeDev', files(new File(devDir, 'merged')).builtBy(devMergedIn), new File(devDir, 'classes'), true)
+
+// FML makes a mod's resource pack from the folder its @Mod class was loaded from, so the resources (the .lang files
+// above) go into the same folder as the downgraded classes
+// (a jar, as in production)
+def devMod = tasks.register('devModJar', Zip) {
+    from(downgradeDev)
+    from(tasks.named('processResources'))
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    destinationDirectory = devDir
+    archiveFileName = 'mod.jar'
+}
+
+def devRuntime = files(new File(devDir, 'mod.jar'),
+        remapQuic.flatMap { it.outputJar }, remapGap.flatMap { it.outputJar }, plainBundled, shippedLibsJar.flatMap { it.archiveFile },
+        bcSubset.flatMap { it.outputJar }, jvmdgRuntime.flatMap { it.outputJar })
+        .builtBy(devMod, remapQuic, remapGap, shippedLibsJar, bcSubset, jvmdgRuntime, 'processResources')
+// Everything a dev run needs built, so that scripts/selftest.ps1 can build once before starting several clients
+tasks.register('prepareDevRuns') {
+    dependsOn(devRuntime, 'testmodJars')
+}
+// What RFG's run classpath must not carry in a dev run: the Java 21 class folders and jars of our own code (core's
+// jar, and the dev jar RFG puts on its run classpath); devRuntime adds their Java 8 versions
+def devExcluded = { File f ->
+    def p = f.absolutePath.replace('\\', '/')
+    return p.contains('/build/classes/java/') || p.contains('/core/build/libs/') || p.contains('/forge/build/libs/')
+            || p.contains('/build/resources/main') || f.name.startsWith('bcprov-')
+}
+
+// 1.12.2 reads key=value .lang files, not the JSON lang files of later versions. The JSON files stay the one source;
+// this writes assets/<ns>/lang/en_us.lang from each of them.
+def legacyLangDir = layout.buildDirectory.dir('generated/legacyLang')
+def jsonLangs = files('../tunnel/src/main/resources', '../mc/src/main/resources').asFileTree.matching { include 'assets/*/lang/*.json' }
+def generateLegacyLang = tasks.register('generateLegacyLang') {
+    inputs.files(jsonLangs)
+    outputs.dir(legacyLangDir)
+    def outRoot = legacyLangDir.get().asFile
+    doLast {
+        project.delete(outRoot)
+        jsonLangs.visit { details ->
+            if (details.directory) return
+            def parsed = new groovy.json.JsonSlurper().parse(details.file, 'UTF-8')
+            def target = new File(outRoot, details.relativePath.pathString.replaceAll(/\.json$/, '.lang'))
+            target.parentFile.mkdirs()
+            target.withWriter('UTF-8') { w -> parsed.each { k, v -> w.write("${k}=${v}\n") } }
+        }
+    }
+}
+sourceSets.main.resources.srcDir(files(legacyLangDir).builtBy(generateLegacyLang))
+
+processResources {
+    def props = [version: project.version, minecraft_version: minecraft_version, mod_name: mod_name,
+                 mod_id: mod_id, description: project.findProperty('description') ?: '', credits: credits,
+                 mod_author: mod_author]
+    inputs.properties(props)
+    filesMatching(['mcmod.info', 'pack.mcmeta']) {
+        expand props
+    }
+}
+
+jar {
+    manifest {
+        attributes([
+                'Specification-Title'   : mod_name,
+                'Specification-Version' : project.version,
+                'Implementation-Title'  : mod_id,
+                'Implementation-Version': project.version,
+                'Built-On-Minecraft'    : minecraft_version
+        ])
+    }
+}
+
+// Test mods for the m2b self-tests (MILESTONES M2b): tiny Forge 1.12.2 jars built by the test build only, written to
+// <root>/build/testmods/forge/dropin-testmod-<x|y|z>.jar. X and Y each add one item; Z adds nothing and only sets
+// the system property dropin.testmod.z. They name no Minecraft method (only Forge's registry API and constructors),
+// so the same jar runs in dev and production without reobfuscation.
+def testmodNames = ['x', 'y', 'z']
+def testmodSrc = layout.buildDirectory.dir('testmods-src')
+def generateTestmods = tasks.register('generateTestmods') {
+    inputs.property('revision', 1)
+    outputs.dir(testmodSrc)
+    def outDir = testmodSrc.get().asFile
+    doLast {
+        project.delete(outDir)
+        testmodNames.each { String n ->
+            def id = "dropin_testmod_${n}"
+            def cls = "TestMod${n.toUpperCase()}"
+            def body = n == 'z' ? '''    public ''' + cls + '''() {
+        System.setProperty("dropin.testmod.z", "loaded");
+    }
+''' : '''    @net.minecraftforge.fml.common.eventhandler.SubscribeEvent
+    public static void items(net.minecraftforge.event.RegistryEvent.Register<net.minecraft.item.Item> event) {
+        event.getRegistry().register(new net.minecraft.item.Item().setRegistryName("''' + id + '''", "item"));
+    }
+'''
+            def java = """package dropin.testmod.${n};
+
+@net.minecraftforge.fml.common.Mod(modid = "${id}", name = "DropIn test mod ${n.toUpperCase()}", version = "1.0.0", acceptedMinecraftVersions = "[1.12.2]")
+@net.minecraftforge.fml.common.Mod.EventBusSubscriber(modid = "${id}")
+public final class ${cls} {
+${body}}
+"""
+            def javaFile = new File(outDir, "java/dropin/testmod/${n}/${cls}.java")
+            javaFile.parentFile.mkdirs()
+            javaFile.setText(java, 'UTF-8')
+            def meta = new File(outDir, "meta/${n}/mcmod.info")
+            meta.parentFile.mkdirs()
+            meta.setText("""[{"modid": "${id}", "name": "DropIn test mod ${n.toUpperCase()}", "version": "1.0.0", "mcversion": "1.12.2"}]
+""", 'UTF-8')
+        }
+    }
+}
+def compileTestmods = tasks.register('compileTestmods', JavaCompile) {
+    dependsOn(generateTestmods)
+    source(testmodSrc.map { it.dir('java') })
+    classpath = sourceSets.main.compileClasspath
+    javaCompiler = modernCompiler
+    options.release = 8
+    destinationDirectory = layout.buildDirectory.dir('testmods-classes')
+}
+def testmodJarTasks = testmodNames.collect { String n ->
+    tasks.register("testmod${n.toUpperCase()}Jar", Jar) {
+        dependsOn(compileTestmods)
+        archiveFileName = "dropin-testmod-${n}.jar"
+        destinationDirectory = rootProject.layout.buildDirectory.dir('testmods/forge')
+        from(layout.buildDirectory.dir('testmods-classes')) { include "dropin/testmod/${n}/**" }
+        from(testmodSrc.map { it.dir("meta/${n}") })
+    }
+}
+tasks.register('testmodJars') {
+    dependsOn(testmodJarTasks)
+}
+
+// Runs. runClient: RFG's normal dev client (Java 21 classes: it cannot load our code on Java 8; use runClientA).
+// runClientA/B/C: the self-test slots (DESIGN 4.12), one game folder each under <root>/run/<slot>, on Java 8 with our
+// classes downgraded (devRuntime); scripts/selftest.ps1 passes the scenario with -Pdropin.selftest=<scenario>:<role>,
+// which becomes -Ddropin.selftest on the game JVM (development only).
+def selftestProps = { ->
+    def props = ['dropin.dev.offlineLan': 'true',
+                 'dropin.dev.testModsDir': rootProject.layout.buildDirectory.dir('testmods').get().asFile.path.replace('\\', '/')]
+    if (project.hasProperty('dropin.selftest')) props['dropin.selftest'] = project.property('dropin.selftest').toString()
+    if (project.hasProperty('dropin.lanPort')) props['dropin.dev.lanPort'] = project.property('dropin.lanPort').toString()
+    if (project.hasProperty('dropin.sharedDir')) props['dropin.dev.sharedDir'] = project.property('dropin.sharedDir').toString().replace('\\', '/')
+    if (project.hasProperty('dropin.online')) props['dropin.dev.online'] = project.property('dropin.online').toString()
+    if (project.hasProperty('dropin.foreignLan')) props['dropin.dev.foreignLan'] = project.property('dropin.foreignLan').toString()
+    if (project.hasProperty('dropin.selftestTimeoutSec')) props['dropin.dev.selftestTimeoutSec'] = project.property('dropin.selftestTimeoutSec').toString()
+    return props
+}
+
+def rfgRunClient = tasks.named('runClient', RunMinecraftTask)
+['a', 'b', 'c'].each { slot ->
+    def name = "Dev${slot.toUpperCase()}".toString()
+    def t = tasks.register("runClient${slot.toUpperCase()}", RunMinecraftTask, Distribution.CLIENT, gradle)
+    t.configure {
+        group = 'Modded Minecraft'
+        setup(project)
+        // RFG's dev launcher; a provider taken from runClient would make this task run runClient first
+        mainClass = 'GradleStart'
+        dependsOn(devRuntime)
+        classpath = rfgRunClient.get().classpath.filter { !devExcluded(it) } + devRuntime
+        username = name
+        // The offline-mode UUID of that name, which is what a dev (offline) server gives the player, so a dev player
+        // has one identity as host and as member (the other ports' dev launchers derive it from the name too).
+        userUUID = java.util.UUID.nameUUIDFromBytes("OfflinePlayer:${name}".getBytes('UTF-8')).toString()
+        // MixinConfigs in a manifest is read only from mod jars; in dev the config is named on the command line
+        extraArgs.addAll('--mixin', 'dropin.mixins.json', '--width', '480', '--height', '320')
+        workingDir = rootProject.file("run/${slot}")
+        // RFG's default is -Xms1G -Xmx6G; with three clients and Gradle running, a joiner once failed a native
+        // allocation (render buffers, Unsafe.allocateMemory). A 1.12.2 dev client needs far less. Not yet re-run.
+        minHeapSize = '512M'
+        maxHeapSize = '2G'
+        selftestProps().each { k, v -> systemProperty k, v }
+        doFirst { workingDir.mkdirs() }
+    }
+}

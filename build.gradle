@@ -7,7 +7,7 @@ plugins {
 }
 
 configurations {
-    cleanroomContents { canBeResolved = true; canBeConsumed = false; transitive = false }
+    forgeContents { canBeResolved = true; canBeConsumed = false; transitive = false }
     coreContents { canBeResolved = true; canBeConsumed = false; transitive = false }
 }
 
@@ -15,52 +15,95 @@ dependencies {
     coreContents project(':core')
 }
 
-evaluationDependsOn(':cleanroom')
+evaluationDependsOn(':forge')
 
-// One jar (DESIGN section 5): the reobfuscated (SRG) Cleanroom jar, core/, and the bundled libraries.
-// netty-quic is not flattened in: it is nested as dropin/libs/netty-quic.jar (see cleanroom/build.gradle).
-def reobf = project(':cleanroom').tasks.named('reobfJar')
+// One jar (DESIGN section 5) for regular Forge 1.12.2 (DESIGN §3 rows 17 and 18), in two steps:
+// fatJar: the reobfuscated (SRG) Forge jar, core/, the bundled libraries with netty-quic and iroh-java patched for
+// Netty 4.1.9, the Netty classes 4.1.9 lacks, and Mixin plus MixinExtras (relocated);
+// modJar: that jar downgraded to Java 8 class files by JvmDowngrader, its Java 9+ API stubs shaded under dropin/jvmdg.
+def forge = project(':forge')
+def reobf = forge.tasks.named('reobfJar')
+def remapQuic = forge.tasks.named('remapQuic')
+def remapIroh = forge.tasks.named('remapIroh')
+def remapGap = forge.tasks.named('remapGap')
 def coreContents = configurations.coreContents
 def bundledContents = configurations.bundled
-def modJar = tasks.register('modJar', ShadowJar) {
-    group = 'build'
-    description = 'Builds the single mod jar for Cleanroom (Minecraft 1.12.2).'
-    dependsOn(reobf, coreContents)
-    // The released file is named after the mod's public name; the mod id stays "dropin".
-    archiveFileName = "MCo-op-${project.version}+mc${minecraft_version}.jar"
-    destinationDirectory = layout.buildDirectory.dir('libs')
+def modJarName = "MCo-op-${project.version}+mc${minecraft_version}-forge.jar"
+def bcSubset = forge.tasks.named('bouncyCastleSubset')
+def shippedLibsJar = forge.tasks.named('shippedLibsJar')
+def modManifest = [
+        // Bundled Mixin (DESIGN §3 row 18): FML runs the tweaker, which reads MixinConfigs; the jar stays a mod
+        'TweakClass'                  : 'org.spongepowered.asm.launch.MixinTweaker',
+        'TweakOrder'                  : '0',
+        'MixinConfigs'                : 'dropin.mixins.json',
+        'ForceLoadAsMod'              : 'true',
+        'FMLCorePluginContainsFMLMod' : 'true',
+        'Specification-Title'         : mod_name,
+        'Specification-Version'       : project.version,
+        'Implementation-Title'        : mod_id,
+        'Implementation-Version'      : project.version,
+        'Built-On-Minecraft'          : minecraft_version
+]
+def fatJar = tasks.register('fatJar', ShadowJar) {
+    description = 'The Forge 1.12.2 mod jar before the Java 8 downgrade (input of modJar).'
+    dependsOn(reobf, coreContents, remapQuic, remapIroh, remapGap, bcSubset, shippedLibsJar)
+    archiveFileName = "fat-${modJarName}"
+    destinationDirectory = layout.buildDirectory.dir('tmp/fatJar')
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 
     from({ zipTree(reobf.get().outputs.files.singleFile) })
     from(rootProject.file('LICENSE')) { rename { "LICENSE_${mod_id}" } }
+    from(rootProject.file('LICENSE_jvmdowngrader'))
+    from({ zipTree(remapQuic.get().outputJar.get().asFile) })
+    from({ zipTree(remapIroh.get().outputJar.get().asFile) })
+    from({ zipTree(remapGap.get().outputJar.get().asFile) })
+    from({ zipTree(bcSubset.get().outputJar.get().asFile) })
+    from({ zipTree(shippedLibsJar.get().archiveFile.get().asFile) })
+    from(rootProject.file('LICENSE_bouncycastle'))
 
     configurations.set([coreContents, bundledContents])
     dependencies {
+        // patched copies are added above (remapQuic, remapIroh)
         exclude(dependency('io.netty.incubator:netty-incubator-codec-classes-quic'))
+        exclude(dependency('link.e4mc:iroh-java'))
     }
     // Relocated. iroh-java is NOT relocated: its prebuilt JNI natives bind to the original class names (session-notes.md).
+    // Mixin is not relocated (its tweaker is named in the manifest); MixinExtras is, so another mod's copy cannot clash.
     relocate 'dev.dirs', "${shadow_package}.dirs"
     relocate 'folk.sisby.kaleido', "${shadow_package}.kaleido"
+    relocate 'com.llamalad7.mixinextras', "${shadow_package}.mixinextras"
+    relocate 'org.slf4j', "${shadow_package}.slf4j"
+    relocate 'org.bouncycastle', "${shadow_package}.bouncycastle"
     mergeServiceFiles()
 
-    // Metadata of the bundled libraries that must not leak into our jar; keep our own manifest (MixinConfigs).
+    // Metadata of the bundled libraries that must not leak into our jar; keep our own manifest.
     exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA'
-    exclude 'META-INF/maven/**', 'META-INF/versions/**', 'module-info.class'
+    exclude 'META-INF/maven/**', 'META-INF/versions/**', 'module-info.class', '**/module-info.class'
     // Development-only self-test driver (DESIGN 4.12) never ships
     exclude 'dropin/mc/selftest/**'
     exclude 'META-INF/INDEX.LIST', 'META-INF/native-image/**'
 
-    manifest {
-        attributes([
-                'MixinConfigs'          : 'dropin.mixins.json',
-                'Specification-Title'   : mod_name,
-                'Specification-Version' : project.version,
-                'Implementation-Title'  : mod_id,
-                'Implementation-Version': project.version,
-                'Built-On-Minecraft'    : minecraft_version
-        ])
-    }
+    manifest { attributes(modManifest) }
+}
+
+def downgraded = forge.jvmdgTask('downgradeFatJar', fatJar.flatMap { it.archiveFile }, layout.buildDirectory.file("tmp/downgraded/${modJarName}").get().asFile, true)
+downgraded.configure { dependsOn(fatJar) }
+
+// The downgraded jar, plus the 3 JvmDowngrader runtime classes its stubs name but its shade step leaves out, moved
+// under dropin/jvmdg with them
+def jvmdgRuntime = forge.tasks.named('jvmdgRuntimeSubset')
+def modJar = tasks.register('modJar', ShadowJar) {
+    group = 'build'
+    description = 'Builds the single mod jar for Forge 1.12.2 (Java 8).'
+    dependsOn(downgraded, jvmdgRuntime)
+    archiveFileName = modJarName
+    destinationDirectory = layout.buildDirectory.dir('libs')
+    configurations.set([])
+    from({ zipTree(downgraded.get().outputs.files.singleFile) }) { exclude 'META-INF/MANIFEST.MF' }
+    from({ zipTree(jvmdgRuntime.get().outputJar.get().asFile) })
+    relocate 'xyz.wagyourtail.jvmdg', 'dropin.jvmdg.xyz.wagyourtail.jvmdg'
+    manifest { attributes(modManifest) }
 }
 
 tasks.named('assemble') { dependsOn modJar }
-tasks.named('build') { dependsOn project(':core').tasks.named('build'), project(':cleanroom').tasks.named('build') }
+tasks.named('build') { dependsOn project(':core').tasks.named('build'), forge.tasks.named('build') }

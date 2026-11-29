@@ -100,7 +100,7 @@ public final class ChunkBytes {
                 }
             }
             case 12 -> {
-                long[] data = ((NBTTagLongArray) tag).getLongArray();
+                long[] data = ((dropin.mixin.mc.NBTTagLongArrayAccess) tag).dropin$data();
                 out.writeInt(data.length);
                 for (long value : data) {
                     out.writeLong(value);

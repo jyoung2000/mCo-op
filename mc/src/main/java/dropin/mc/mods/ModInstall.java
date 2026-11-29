@@ -112,7 +112,7 @@ public final class ModInstall {
             }
         }
         Path planFile = WorldPolicy.configDir().resolve(SwapPlan.FILE);
-        SwapPlan.of(manifest, WorldPolicy.planKeep(), ProcessHandle.current().pid(), mods, store.dir(), Instant.now()).write(planFile);
+        SwapPlan.of(manifest, WorldPolicy.planKeep(), dropin.core.mods.SwapHelper.currentPid(), mods, store.dir(), Instant.now()).write(planFile);
         HelperLauncher.launch(planFile, WorldPolicy.configDir().resolve("modswap.log"));
         DropIn.LOGGER.info("Mod swap for '{}' planned (policy version {}): {} to install, {} to move away; the helper waits for the game to close",
                 world.name(), held.version(), diff.toDownload().size(), diff.toRemove().size());

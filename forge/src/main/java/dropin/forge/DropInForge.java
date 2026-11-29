@@ -1,4 +1,4 @@
-package dropin.cleanroom;
+package dropin.forge;
 
 import dropin.mc.DropIn;
 import dropin.tunnel.E4mcClient;
@@ -6,14 +6,13 @@ import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.event.FMLServerStartingEvent;
 
 /**
- * Cleanroom (Forge 1.12.2) entry point. The version comes from {@code mcmod.info}. {@code DropIn.init()} runs at
- * construction, as the 26.x loader entry classes did.
+ * Forge 1.12.2 entry point. The version comes from {@code mcmod.info}. {@code DropIn.init()} runs at construction,
+ * as the 26.x loader entry classes did. netty-quic needs no bootstrap here: Forge's LaunchClassLoader loads
+ * {@code io.netty.*} from every class path entry, the mod jar included (DESIGN §3 row 17).
  */
 @Mod(modid = E4mcClient.MOD_ID, name = "MCo-op", useMetadata = true, acceptedMinecraftVersions = "[1.12.2]")
-public class DropInCleanroom {
-    public DropInCleanroom() {
-        // netty-quic must sit in the app class loader before the tunnel first touches it (see QuicBootstrap).
-        QuicBootstrap.install();
+public class DropInForge {
+    public DropInForge() {
         DropIn.init();
     }
 

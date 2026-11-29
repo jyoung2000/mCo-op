@@ -88,7 +88,7 @@ public final class SelfTestBootstrap {
             try {
                 Path dir = gameDir().resolve(SelfTestResult.DIR);
                 Files.createDirectories(dir);
-                Files.writeString(dir.resolve("pid"), Long.toString(ProcessHandle.current().pid()), StandardCharsets.US_ASCII);
+                Files.writeString(dir.resolve("pid"), Long.toString(dropin.core.mods.SwapHelper.currentPid()), StandardCharsets.US_ASCII);
             } catch (Exception e) {
                 DropIn.LOGGER.error("Could not write self-test pid file", e);
             }

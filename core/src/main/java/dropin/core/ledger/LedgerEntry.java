@@ -93,7 +93,7 @@ public record LedgerEntry(long seq, String parent, String host, String name, Str
 
     /** @throws RuntimeException if the text is not a ledger entry */
     public static LedgerEntry fromJson(String text) {
-        JsonObject json = JsonParser.parseString(text).getAsJsonObject();
+        JsonObject json = new JsonParser().parse(text).getAsJsonObject();
         return new LedgerEntry(json.get("seq").getAsLong(), json.get("parent").getAsString(),
                 json.get("host").getAsString(), json.get("name").getAsString(), json.get("sess").getAsString(),
                 json.get("ts").getAsLong(), json.get("root").getAsString(), json.get("changed").getAsInt(),

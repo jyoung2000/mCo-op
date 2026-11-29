@@ -84,7 +84,7 @@ public final class BranchStore {
         }
         Path folder = dir.resolve(head);
         try {
-            JsonObject json = JsonParser.parseString(Files.readString(folder.resolve("branch.json"), StandardCharsets.UTF_8)).getAsJsonObject();
+            JsonObject json = new JsonParser().parse(Files.readString(folder.resolve("branch.json"), StandardCharsets.UTF_8)).getAsJsonObject();
             Map<String, Change> keys = new LinkedHashMap<>();
             for (String line : Files.readAllLines(folder.resolve("keys.tsv"), StandardCharsets.UTF_8)) {
                 String[] columns = line.split("\t", -1);

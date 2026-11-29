@@ -182,7 +182,7 @@ public record Policy(long version, String ownerKey, String ownerUuid, String own
     /** @throws IllegalArgumentException if the text is not a policy record */
     public static Policy fromJson(String text) {
         try {
-            JsonObject json = JsonParser.parseString(text).getAsJsonObject();
+            JsonObject json = new JsonParser().parse(text).getAsJsonObject();
             JsonObject datapacks = json.getAsJsonObject("datapackHashes");
             Map<String, String> files = new TreeMap<>();
             for (Map.Entry<String, JsonElement> entry : datapacks.getAsJsonObject("files").entrySet()) {

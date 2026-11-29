@@ -126,4 +126,63 @@ class CryptoTest {
         assertTrue(Ed25519.verify(a.sigPublicKey(), message, Ed25519.sign(b.sig().getPrivate(), message)));
         assertThrows(IllegalArgumentException.class, () -> WorldKeys.fromSeed(new byte[31]));
     }
+
+    // Forge 1.12.2: Ed25519 and Aead use Bouncy Castle (Java 8 has neither in the JDK). These tests run on a JDK that
+    // has both and check that the bytes are the JDK's, which is what the other ports use.
+
+    @Test
+    void ed25519MatchesTheJdk() throws Exception {
+        for (int i = 0; i < 16; i++) {
+            byte[] seed = Hkdf.sha256(new byte[]{(byte) i, 7});
+            byte[] message = Hkdf.derive(seed, "message", 1 + i * 13);
+            java.security.KeyPairGenerator generator = java.security.KeyPairGenerator.getInstance("Ed25519");
+            final byte[] fixed = seed;
+            generator.initialize(java.security.spec.NamedParameterSpec.ED25519, new java.security.SecureRandom() {
+                @Override
+                public void nextBytes(byte[] bytes) {
+                    System.arraycopy(fixed, 0, bytes, 0, bytes.length);
+                }
+            });
+            KeyPair jdk = generator.generateKeyPair();
+            java.security.Signature signer = java.security.Signature.getInstance("Ed25519");
+            signer.initSign(jdk.getPrivate());
+            signer.update(message);
+            byte[] jdkSignature = signer.sign();
+            // the JDK's X.509 encoding of an Ed25519 key ends with the 32 raw RFC 8032 bytes
+            byte[] x509 = jdk.getPublic().getEncoded();
+            byte[] jdkPublic = java.util.Arrays.copyOfRange(x509, x509.length - 32, x509.length);
+
+            KeyPair ours = Ed25519.keyPairFromSeed(seed);
+            assertArrayEquals(jdkPublic, Ed25519.publicKeyBytes(ours.getPublic()), "public key, seed " + i);
+            assertArrayEquals(jdkSignature, Ed25519.sign(ours.getPrivate(), message), "signature, seed " + i);
+            assertTrue(Ed25519.verify(jdkPublic, message, jdkSignature));
+        }
+    }
+
+    @Test
+    void aeadMatchesTheJdk() throws Exception {
+        for (int i = 0; i < 16; i++) {
+            byte[] key = Hkdf.sha256(new byte[]{(byte) i, 9});
+            byte[] nonce = java.util.Arrays.copyOf(Hkdf.sha256(key), Aead.NONCE_LEN);
+            byte[] aad = i % 3 == 0 ? new byte[0] : Hkdf.derive(key, "aad", i);
+            byte[] plain = i == 0 ? new byte[0] : Hkdf.derive(key, "plain", i * 37);
+            javax.crypto.Cipher jdk = javax.crypto.Cipher.getInstance("ChaCha20-Poly1305");
+            jdk.init(javax.crypto.Cipher.ENCRYPT_MODE, new javax.crypto.spec.SecretKeySpec(key, "ChaCha20"),
+                    new javax.crypto.spec.IvParameterSpec(nonce));
+            if (aad.length > 0) {
+                jdk.updateAAD(aad);
+            }
+            byte[] jdkSealed = jdk.doFinal(plain);
+            assertArrayEquals(jdkSealed, Aead.seal(key, nonce, aad, plain), "sealed, case " + i);
+            assertArrayEquals(plain, Aead.open(key, nonce, aad, jdkSealed), "opened, case " + i);
+        }
+    }
+
+    @Test
+    void ed25519RejectsAMalformedPublicKey() {
+        byte[] notOnCurve = new byte[32];
+        notOnCurve[0] = 2; // y = 2 is not the y of a point on edwards25519
+        assertThrows(IllegalArgumentException.class, () -> Ed25519.publicKeyFromBytes(notOnCurve));
+        assertFalse(Ed25519.verify(notOnCurve, new byte[0], new byte[64]));
+    }
 }

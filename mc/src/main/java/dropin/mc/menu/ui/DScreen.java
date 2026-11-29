@@ -1,13 +1,10 @@
 package dropin.mc.menu.ui;
 
-import com.cleanroommc.client.sdl.SDL;
-import com.cleanroommc.client.sdl.events.DropEvent;
 import dropin.mc.DropIn;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.gui.GuiTextField;
-import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import org.lwjgl.input.Keyboard;
 
 import java.io.IOException;
@@ -22,7 +19,7 @@ import java.util.function.Consumer;
  *   <li>a title drawn at the top, and {@code onClose()} that goes back to the parent (Escape calls it);</li>
  *   <li>lambda buttons ({@link DButton}) with tooltips, instead of ids and {@code actionPerformed};</li>
  *   <li>text fields ({@code GuiTextField}) that get keys, clicks, ticks and drawing without per-screen code;</li>
- *   <li>{@link #onFilesDrop(List)}, 26.x's file drop, fed by Cleanroom's SDL drop events.</li>
+ *   <li>{@link #onFilesDrop(List)}, 26.x's file drop (no drop source on Forge 1.12.2's LWJGL 2 window).</li>
  * </ul>
  * Subclasses build their widgets in {@link #init()} (26.x {@code Screen.init}), which runs on every resize.
  */
@@ -215,49 +212,12 @@ public abstract class DScreen extends GuiScreen {
     protected void tick() {
     }
 
-    // ---- file drops (Cleanroom's SDL window posts DropEvent.File per file, then DropEvent.Complete)
+    // ---- file drops. Forge 1.12.2 runs on LWJGL 2, whose window reports no dropped files, so nothing feeds
+    // onFilesDrop there (Cleanroom's SDL window did). The screens that take files keep working through their other
+    // controls; the self-test calls onFilesDrop directly.
 
-    private static boolean dropsHooked;
-
-    /** Hooks the window's drop events once; called from the client entry point. */
-    public static synchronized void hookFileDrops() {
-        if (dropsHooked) {
-            return;
-        }
-        try {
-            SDL.events().register(new DropRouter());
-            dropsHooked = true;
-        } catch (RuntimeException | LinkageError e) {
-            DropIn.LOGGER.warn("File drops onto the game window are not available", e);
-        }
-    }
-
-    public static final class DropRouter {
-        private final List<Path> pending = new ArrayList<>();
-
-        @SubscribeEvent
-        public void onFile(DropEvent.File event) {
-            synchronized (pending) {
-                pending.add(event.path());
-            }
-        }
-
-        @SubscribeEvent
-        public void onComplete(DropEvent.Complete event) {
-            List<Path> paths;
-            synchronized (pending) {
-                paths = List.copyOf(pending);
-                pending.clear();
-            }
-            if (paths.isEmpty()) {
-                return;
-            }
-            Minecraft mc = Minecraft.getMinecraft();
-            mc.addScheduledTask(() -> {
-                if (mc.currentScreen instanceof DScreen screen) {
-                    screen.onFilesDrop(paths);
-                }
-            });
-        }
+    /** Called from the client entry point; on Forge 1.12.2 there is no drop source to hook. */
+    public static void hookFileDrops() {
+        DropIn.LOGGER.info("File drops onto the game window are not available on Forge 1.12.2 (LWJGL 2)");
     }
 }

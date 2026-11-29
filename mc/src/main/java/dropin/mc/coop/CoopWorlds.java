@@ -86,7 +86,7 @@ public final class CoopWorlds {
         Path file = CONFIG_DIR.resolve("coop.json");
         if (Files.isRegularFile(file)) {
             try {
-                JsonObject json = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
+                JsonObject json = new JsonParser().parse(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
                 return !json.has("titleButton") || json.get("titleButton").getAsBoolean();
             } catch (IOException | RuntimeException e) {
                 return true;
@@ -119,7 +119,7 @@ public final class CoopWorlds {
         Path file = CONFIG_DIR.resolve("coop.json");
         if (Files.isRegularFile(file)) {
             try {
-                return JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject().get(name);
+                return new JsonParser().parse(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject().get(name);
             } catch (IOException | RuntimeException e) {
                 return null;
             }
@@ -132,7 +132,7 @@ public final class CoopWorlds {
         Path file = CONFIG_DIR.resolve("coop.json");
         if (Files.isRegularFile(file)) {
             try {
-                JsonObject json = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
+                JsonObject json = new JsonParser().parse(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
                 if (!json.has("pkarrRelays")) {
                     return HttpPkarrClient.DEFAULT_RELAYS;
                 }

@@ -57,7 +57,7 @@ public final class CoopWorldStore {
             return Optional.empty();
         }
         try {
-            JsonObject json = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
+            JsonObject json = new JsonParser().parse(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
             return Optional.of(json.get("worldId").getAsString());
         } catch (IOException | RuntimeException e) {
             return Optional.empty();
@@ -236,7 +236,7 @@ public final class CoopWorldStore {
     public static List<Member> parseMembers(String text) {
         List<Member> members = new ArrayList<>();
         try {
-            for (JsonElement element : JsonParser.parseString(text).getAsJsonObject().getAsJsonArray("members")) {
+            for (JsonElement element : new JsonParser().parse(text).getAsJsonObject().getAsJsonArray("members")) {
                 JsonObject m = element.getAsJsonObject();
                 String uuid = m.get("uuid").getAsString();
                 String name = m.get("name").getAsString();
@@ -355,7 +355,7 @@ public final class CoopWorldStore {
     }
 
     private static CoopWorld parse(String text) {
-        JsonObject json = JsonParser.parseString(text).getAsJsonObject();
+        JsonObject json = new JsonParser().parse(text).getAsJsonObject();
         List<Member> members = new ArrayList<>();
         if (json.has("members")) {
             for (JsonElement element : json.getAsJsonArray("members")) {

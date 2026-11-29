@@ -866,7 +866,7 @@ final class M2bScenarios {
                     Files.createDirectories(store);
                     Files.copy(jar, store.resolve(hash + ".jar"), StandardCopyOption.REPLACE_EXISTING);
                     Path mods = modsDir(mc);
-                    SwapPlan plan = new SwapPlan(ProcessHandle.current().pid(), mods, store,
+                    SwapPlan plan = new SwapPlan(dropin.core.mods.SwapHelper.currentPid(), mods, store,
                             SwapPlan.disabledDir(mods, Instant.now()),
                             List.of(new SwapPlan.Install(jar.getFileName().toString(), hash)), List.of());
                     Path planFile = configDir().resolve(SwapPlan.FILE);

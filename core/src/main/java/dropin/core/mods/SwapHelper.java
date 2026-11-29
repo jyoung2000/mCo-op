@@ -3,19 +3,18 @@ package dropin.core.mods;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.util.ArrayList;
-import java.util.HexFormat;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
-import java.util.concurrent.TimeUnit;
-import java.util.stream.Stream;
 
 /**
  * The detached mod-swap helper (DESIGN 4.14). It runs in its own small JVM after the game has been told to
@@ -24,7 +23,9 @@ import java.util.stream.Stream;
  * from the content-addressed store after their SHA-512 has been checked again.
  *
  * <p>This class is copied alone to a temp folder and started with {@code java -cp <temp> dropin.core.mods.SwapHelper
- * <plan file>}, so it must not use any other class of the mod or any library: no nested classes, no Gson.
+ * <plan file>}, so it must not use any other class of the mod or any library: no nested classes, no Gson. On Forge
+ * 1.12.2 it must also use only Java 8 API, since the build's downgrader would otherwise point it at stub classes
+ * that are not copied with it (scripts/jarcheck.ps1 checks this).
  *
  * <p>Plan file ({@code config/dropin/modswap.json}), written by {@link SwapPlan}:
  * <pre>
@@ -45,21 +46,21 @@ public final class SwapHelper {
             System.err.println("usage: SwapHelper <plan file>");
             System.exit(2);
         }
-        Path planFile = Path.of(args[0]).toAbsolutePath();
+        Path planFile = Paths.get(args[0]).toAbsolutePath();
         Path resultFile = planFile.resolveSibling(RESULT_FILE);
         List<String> moved = new ArrayList<>();
         List<String> installed = new ArrayList<>();
         String error = null;
         try {
-            Map<String, Object> plan = asObject(parseJson(Files.readString(planFile, StandardCharsets.UTF_8)));
+            Map<String, Object> plan = asObject(parseJson(
+                    new String(Files.readAllBytes(planFile), StandardCharsets.UTF_8)));
             long pid = ((Number) plan.get("gamePid")).longValue();
-            Optional<ProcessHandle> game = ProcessHandle.of(pid);
-            if (game.isPresent()) {
-                try {
-                    game.get().onExit().get(WAIT_FOR_EXIT_SECONDS, TimeUnit.SECONDS);
-                } catch (java.util.concurrent.TimeoutException e) {
+            long waitUntil = System.currentTimeMillis() + WAIT_FOR_EXIT_SECONDS * 1000;
+            while (isRunning(pid)) {
+                if (System.currentTimeMillis() >= waitUntil) {
                     throw new IOException("the game (pid " + pid + ") is still running; nothing was changed");
                 }
+                Thread.sleep(500);
             }
             // The process is gone, but Windows can keep its file handles for a moment: retry for a while.
             long deadline = System.currentTimeMillis() + RETRY_MILLIS;
@@ -79,7 +80,7 @@ public final class SwapHelper {
             error = t.toString();
         }
         try {
-            Files.writeString(resultFile, resultJson(error, moved, installed), StandardCharsets.UTF_8);
+            Files.write(resultFile, resultJson(error, moved, installed).getBytes(StandardCharsets.UTF_8));
         } catch (IOException e) {
             System.err.println("could not write " + resultFile + ": " + e);
         }
@@ -90,13 +91,60 @@ public final class SwapHelper {
     }
 
     /**
+     * This JVM's process id. Java 8 has no ProcessHandle (Forge 1.12.2, DESIGN §3 row 17); every HotSpot/OpenJ9
+     * runtime names itself {@code <pid>@<host>}.
+     */
+    public static long currentPid() {
+        String name = java.lang.management.ManagementFactory.getRuntimeMXBean().getName();
+        int at = name.indexOf('@');
+        try {
+            return Long.parseLong(at > 0 ? name.substring(0, at) : name);
+        } catch (NumberFormatException e) {
+            return -1;
+        }
+    }
+
+    /**
+     * Whether a process with this id exists, asked of the OS (Java 8 has no ProcessHandle; WMIC, which a Java 8
+     * stub would use, is gone from current Windows 11). If the OS cannot be asked, the process counts as gone, as
+     * before when ProcessHandle.of found nothing; apply() then retries while files are still locked.
+     */
+    public static boolean isRunning(long pid) {
+        if (pid <= 0) {
+            return false;
+        }
+        boolean windows = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("windows");
+        String[] command = windows
+                ? new String[]{"tasklist", "/FI", "PID eq " + pid, "/NH", "/FO", "CSV"}
+                : new String[]{"kill", "-0", Long.toString(pid)};
+        try {
+            Process process = new ProcessBuilder(command).redirectErrorStream(true).start();
+            StringBuilder out = new StringBuilder();
+            try (InputStream in = process.getInputStream()) {
+                byte[] buffer = new byte[4096];
+                for (int n; (n = in.read(buffer)) > 0; ) {
+                    out.append(new String(buffer, 0, n, StandardCharsets.UTF_8));
+                }
+            }
+            int exit = process.waitFor();
+            // tasklist /FO CSV prints "image","pid",... for a match and an INFO line otherwise
+            return windows ? out.indexOf("\"" + pid + "\"") >= 0 : exit == 0;
+        } catch (IOException e) {
+            return false;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
+    }
+
+    /**
      * Makes the mods folder match the plan. Safe to run again after a failure half-way: what is already in
      * place is left alone. {@code moved} and {@code installed} receive the file names that were handled.
      */
     public static void apply(Map<String, Object> plan, List<String> moved, List<String> installed) throws IOException {
-        Path modsDir = Path.of((String) plan.get("modsDir"));
-        Path storeDir = Path.of((String) plan.get("storeDir"));
-        Path disabledDir = Path.of((String) plan.get("disabledDir"));
+        Path modsDir = Paths.get((String) plan.get("modsDir"));
+        Path storeDir = Paths.get((String) plan.get("storeDir"));
+        Path disabledDir = Paths.get((String) plan.get("disabledDir"));
         Map<String, String> install = new LinkedHashMap<>();
         for (Object entry : asList(plan.get("install"))) {
             Map<String, Object> file = asObject(entry);
@@ -123,12 +171,15 @@ public final class SwapHelper {
             }
         }
         Files.createDirectories(modsDir);
-        List<Path> present;
-        try (Stream<Path> files = Files.list(modsDir)) {
-            present = files.filter(Files::isRegularFile)
-                    .filter(f -> f.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".jar"))
-                    .sorted().toList();
+        List<Path> present = new ArrayList<>();
+        try (DirectoryStream<Path> files = Files.newDirectoryStream(modsDir)) {
+            for (Path f : files) {
+                if (Files.isRegularFile(f) && f.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".jar")) {
+                    present.add(f);
+                }
+            }
         }
+        Collections.sort(present);
         for (Path file : present) {
             String name = file.getFileName().toString();
             if (keep.contains(name.toLowerCase(Locale.ROOT))) {
@@ -162,10 +213,20 @@ public final class SwapHelper {
     public static String checkedName(String name) throws IOException {
         if (name == null || name.isEmpty() || name.length() > 200 || !name.toLowerCase(Locale.ROOT).endsWith(".jar")
                 || name.startsWith(".") || name.contains("..")
-                || !name.chars().allMatch(c -> c >= 0x20 && c != 0x7f && "/\\:*?\"<>|".indexOf(c) < 0)) {
+                || !safeChars(name)) {
             throw new IOException("not a safe jar file name: " + name);
         }
         return name;
+    }
+
+    private static boolean safeChars(String name) {
+        for (int i = 0; i < name.length(); i++) {
+            char c = name.charAt(i);
+            if (c < 0x20 || c == 0x7f || "/\\:*?\"<>|".indexOf(c) >= 0) {
+                return false;
+            }
+        }
+        return true;
     }
 
     public static String sha512(Path file) throws IOException {
@@ -175,7 +236,11 @@ public final class SwapHelper {
             for (int n; (n = in.read(buffer)) > 0; ) {
                 digest.update(buffer, 0, n);
             }
-            return HexFormat.of().formatHex(digest.digest());
+            StringBuilder hex = new StringBuilder(128);
+            for (byte b : digest.digest()) {
+                hex.append(Character.forDigit((b >> 4) & 0xf, 16)).append(Character.forDigit(b & 0xf, 16));
+            }
+            return hex.toString();
         } catch (java.security.NoSuchAlgorithmException e) {
             throw new IOException(e);
         }
@@ -227,7 +292,7 @@ public final class SwapHelper {
     @SuppressWarnings("unchecked")
     private static List<Object> asList(Object value) throws IOException {
         if (value == null) {
-            return List.of();
+            return new ArrayList<>();
         }
         if (!(value instanceof List)) {
             throw new IOException("expected a JSON array");

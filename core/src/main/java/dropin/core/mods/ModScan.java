@@ -104,7 +104,7 @@ public final class ModScan {
             return null;
         }
         try (InputStream in = zip.getInputStream(entry)) {
-            return new String(in.readNBytes(1 << 20), StandardCharsets.UTF_8);
+            return new String(dropin.core.io.Streams.readUpTo(in, 1 << 20), StandardCharsets.UTF_8);
         }
     }
 
@@ -113,7 +113,7 @@ public final class ModScan {
         if (text == null) {
             return null;
         }
-        JsonObject json = JsonParser.parseString(text).getAsJsonObject();
+        JsonObject json = new JsonParser().parse(text).getAsJsonObject();
         return new JarInfo(clean(json.has("id") ? json.get("id").getAsString() : ""),
                 clean(json.has("version") ? json.get("version").getAsString() : ""));
     }

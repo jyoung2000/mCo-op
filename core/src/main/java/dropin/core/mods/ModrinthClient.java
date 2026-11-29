@@ -61,7 +61,7 @@ public final class ModrinthClient {
                 throw new IOException("Modrinth answered " + response.statusCode() + " to the hash lookup");
             }
             try {
-                JsonObject versions = JsonParser.parseString(response.body()).getAsJsonObject();
+                JsonObject versions = new JsonParser().parse(response.body()).getAsJsonObject();
                 for (Map.Entry<String, JsonElement> entry : versions.entrySet()) {
                     JsonObject version = entry.getValue().getAsJsonObject();
                     for (JsonElement element : version.getAsJsonArray("files")) {

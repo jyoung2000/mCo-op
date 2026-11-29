@@ -98,6 +98,17 @@ public final class HostLostScreen extends DScreen {
         long lostAt = System.currentTimeMillis();
         String me = mc.getSession().getProfile().getId().toString();
         try {
+            // The announcement as it is now, before the ping below: a ping to a closed port can take seconds (Windows
+            // retries a refused connection), and a host that quit on purpose may have announced its next session by
+            // then. The rules of DESIGN 4.9 are applied to it once the old address is known not to answer.
+            Rendezvous rendezvous = CoopWorlds.rendezvous(world);
+            Optional<RendezvousRecord> atLoss = Optional.empty();
+            Exception lookupFailed = null;
+            try {
+                atLoss = rendezvous.lookup();
+            } catch (Exception e) {
+                lookupFailed = e;
+            }
             // DESIGN 4.9: each client confirms that the old address no longer answers.
             if (StatusPing.answers(oldAddress, PING_TIMEOUT_MS)) {
                 DropIn.LOGGER.info("Co-op world '{}': the connection ended but the host at {} still answers; no failover",
@@ -105,11 +116,13 @@ public final class HostLostScreen extends DScreen {
                 show(mc, vanilla);
                 return;
             }
-            Rendezvous rendezvous = CoopWorlds.rendezvous(world);
             String deadSess = null;
             long shift = 0;
             try {
-                Optional<RendezvousRecord> found = rendezvous.lookup();
+                if (lookupFailed != null) {
+                    throw lookupFailed;
+                }
+                Optional<RendezvousRecord> found = atLoss;
                 if (found.isPresent()) {
                     RendezvousRecord record = found.get();
                     if (record.isState(RendezvousRecord.IDLE)) {

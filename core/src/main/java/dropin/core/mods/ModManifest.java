@@ -186,7 +186,7 @@ public final class ModManifest {
     public static ModManifest fromJson(String text) {
         try {
             List<Entry> files = new ArrayList<>();
-            for (JsonElement element : JsonParser.parseString(text).getAsJsonObject().getAsJsonArray("files")) {
+            for (JsonElement element : new JsonParser().parse(text).getAsJsonObject().getAsJsonArray("files")) {
                 JsonObject json = element.getAsJsonObject();
                 files.add(new Entry(json.get("path").getAsString(), json.get("size").getAsLong(),
                         json.get("sha512").getAsString(), json.get("sha1").getAsString(), json.get("modId").getAsString(),
