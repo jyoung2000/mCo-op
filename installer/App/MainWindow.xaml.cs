@@ -120,20 +120,24 @@ public partial class MainWindow : Window
     private void Render()
     {
         var plans = result.Plans;
-        int ready = plans.Count(p => p.State == State.Ready);
-        int installed = plans.Count(p => p.State == State.Installed);
-        int different = plans.Count(p => p.State == State.Different);
-        Summary.Text = $"{ready} ready   •   {installed} installed   •   {different} other builds   •   {plans.Count - ready - installed - different} need setup";
+        int ready = plans.Count(p => p.IsNewInstall);
+        int installed = plans.Count(p => p.HasMod);
+        Summary.Text = $"{ready} ready   •   {installed} installed   •   {plans.Count - ready - installed} need setup";
         foreach (var button in new[] { All, Ready, Installed })
             button.Background = new SolidColorBrush((string)button.Tag == filter ? Color.FromRgb(64, 105, 64) : Color.FromRgb(76, 77, 86));
         All.Content = $"All ({plans.Count})";
         Ready.Content = $"Ready ({ready})";
         Installed.Content = $"Installed ({installed})";
-        var rows = plans.Where(p => filter == "All" || p.State.ToString() == filter).Select(p => new Row(p)).ToArray();
+        var rows = plans.Where(p => filter switch
+        {
+            "Installed" => p.HasMod,
+            "Ready" => p.IsNewInstall,
+            _ => true
+        }).Select(p => new Row(p)).ToArray();
         Cards.ItemsSource = rows;
         Empty.Visibility = rows.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         EmptyTitle.Text = plans.Count == 0 ? "No Minecraft profiles found" :
-            filter == "Ready" ? "No new installs ready" : "No verified installs yet";
+            filter == "Ready" ? "No new installs ready" : "No MCo-op jars found";
         EmptyText.Text = plans.Count == 0 ? "Launch a supported Minecraft instance once, then use Add folder to select your launcher or instance directory." :
             "Choose All to see your other profiles and setup requirements.";
         Report.Content = result.Notices.Count == 0 ? "Scan details" : $"Scan details ({result.Notices.Count})";
@@ -161,28 +165,44 @@ public partial class MainWindow : Window
     {
         var row = (Row)((Button)sender).DataContext;
         if (!row.Active || scanning != null || installing) return;
-        if (row.Plan.Previous != null && MessageBox.Show(this,
-            $"Replace this build with the published MCo-op 0.1.0 for {row.Name}?\n\n{row.Plan.Previous}\n\nThe original will be moved to “MCo-op backups” inside the game folder. This may replace a newer or custom build.",
-            "Back up and replace MCo-op?", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        if (row.Plan.Previous != null && !ConfirmReplacement(row)) return;
         installing = true;
         Busy(true);
         Message($"Checking and installing in {row.Name}…");
-        string outcome;
         try
         {
             var roots = Roots;
             var backup = await Task.Run(() => Installer.Install(row.Plan, roots));
             if (backup != null) lastBackup = backup;
-            outcome = $"Installed in {row.Name}. " + (backup == null ? "Open Co-op Worlds from the title screen." : "Backup path in Scan details.");
+            // Re-read the destination before reporting success. A canceled full scan used
+            // to leave the pre-install counts and Replace button on screen.
+            var updated = await Task.Run(() => Scanner.Scan(roots, only: row.Plan.Profile).Plans.SingleOrDefault());
+            if (updated == null)
+            {
+                result.Plans.Remove(row.Plan);
+                Message("Files written, but the profile changed. Rescan to verify the installation.");
+                return;
+            }
+            result.Plans[result.Plans.IndexOf(row.Plan)] = updated;
+            if (updated.State != State.Installed)
+            {
+                Message($"Check {row.Name}. {updated.Detail}");
+                return;
+            }
+            Message($"Verified in {row.Name}. " + (backup == null ? "Open Co-op Worlds from the title screen." : "Backup path in Scan details."));
             if (filter == "Ready") filter = "Installed";
         }
         catch (Exception ex)
         {
-            outcome = $"Installation failed for {row.Name}.";
-            MessageBox.Show(this, ex.Message, outcome, MessageBoxButton.OK, MessageBoxImage.Warning);
+            Message($"Could not verify installation in {row.Name}. Rescan to check your mods.");
+            MessageBox.Show(this, ex.Message, "Installation check failed", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
-        finally { installing = false; }
-        await Refresh(outcome);
+        finally
+        {
+            installing = false;
+            Busy(false);
+            Render();
+        }
     }
 
     private void OnClosing(object? sender, CancelEventArgs e)
@@ -197,6 +217,37 @@ public partial class MainWindow : Window
         MinWidth = 480, MinHeight = 240, WindowStartupLocation = WindowStartupLocation.CenterOwner,
         Background = Background, Foreground = Foreground, FontSize = 14, Icon = Icon, Content = body
     };
+
+    private bool ConfirmReplacement(Row row)
+    {
+        var body = new DockPanel { Margin = new Thickness(18) };
+        var dialog = Dialog("Back up and replace MCo-op?", body, 650, 370);
+        var controls = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+        var cancel = new Button { Content = "Cancel", IsCancel = true, Margin = new Thickness(0, 0, 8, 0) };
+        var confirm = new Button { Content = "Back up and replace", Background = Brushes.SaddleBrown };
+        controls.Children.Add(cancel);
+        controls.Children.Add(confirm);
+        DockPanel.SetDock(controls, Dock.Bottom);
+        body.Children.Add(controls);
+        var text = new StackPanel();
+        text.Children.Add(new TextBlock { Text = row.Name, Style = (Style)FindResource("Title"), TextWrapping = TextWrapping.Wrap });
+        text.Children.Add(new TextBlock
+        {
+            Text = $"Move the current jar to “MCo-op backups” in this game folder? It may be a newer or custom build.",
+            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 6)
+        });
+        text.Children.Add(new TextBlock { Text = row.Plan.Previous, Foreground = Brushes.Gold, TextWrapping = TextWrapping.Wrap });
+        text.Children.Add(new TextBlock
+        {
+            Text = "Then install and verify the following files in mods", Margin = new Thickness(0, 12, 0, 5)
+        });
+        foreach (var file in row.Plan.Files)
+            text.Children.Add(new TextBlock { Text = file.Name, FontFamily = new FontFamily("Consolas"), Foreground = Brushes.LightGreen });
+        body.Children.Add(new ScrollViewer { Content = text, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+        confirm.Click += (_, _) => dialog.DialogResult = true;
+        dialog.Loaded += (_, _) => cancel.Focus();
+        return dialog.ShowDialog() == true;
+    }
 
     private async void AddClick(object sender, RoutedEventArgs e)
     {

@@ -1,6 +1,10 @@
 # MCo-op
 
-Turns a singleplayer world into a drop-in co-op world shared between friends, for Minecraft 26.3 on Fabric and NeoForge (one jar for both).
+MCo-op turns a Minecraft Java Edition singleplayer world into a co-op world shared between friends.
+
+**[Download the Windows x64 installer](https://github.com/jyoung2000/mCo-op/releases/download/installer-v0.1.1/MCo-op-Installer.exe)** · [Installer release notes](https://github.com/jyoung2000/mCo-op/releases/tag/installer-v0.1.1) · [Manual installation](#manual-installation)
+
+Installer **0.1.1** includes the **MCo-op 0.1.0 pre-release**. Back up important worlds before playing.
 
 - Every friend keeps a copy of the world. Whoever is playing hosts; friends drop in and out.
 - When the host quits, another player takes over without losing the world. If the host crashes, a friend takes over.
@@ -8,17 +12,33 @@ Turns a singleplayer world into a drop-in co-op world shared between friends, fo
 - Save points, admins and a shared mod list are built in.
 - Every world has its own join code. In game, `/coop code` shows the code of the world you're playing (click it to copy), and `/coop code share` posts it in chat for the other players who have the mod.
 
-## Install
+## Supported versions
 
-On Windows x64 the [MCo-op Installer](installer/README.md) can find profiles and install a matching [0.1.0 pre-release](https://github.com/jyoung2000/mCo-op/releases) for 26.3, 1.21.1, 1.20.1 or 1.12.2. It includes Fabric API for Fabric profiles. Back up your worlds before playing.
+| Minecraft Java Edition | Supported mod loaders | Java | Manual download |
+| --- | --- | --- | --- |
+| 26.3 | Fabric Loader 0.20.1+ or NeoForge 26.3.0.103+ | 25 | [26.3 jar](https://github.com/jyoung2000/mCo-op/releases/tag/v0.1.0) |
+| 1.21.1 | Fabric Loader 0.20.1+ or NeoForge 21.1.200+ | 21 | [1.21.1 jar](https://github.com/jyoung2000/mCo-op/releases/tag/v0.1.0-mc1.21.1) |
+| 1.20.1 | Fabric Loader 0.20.1+ or Forge 47.4.29+ | 17 | [1.20.1 jar](https://github.com/jyoung2000/mCo-op/releases/tag/v0.1.0-mc1.20.1) |
+| 1.12.2 | Forge 14.23.5.2847+ | 8 | [1.12.2 Forge jar](https://github.com/jyoung2000/mCo-op/releases/tag/v0.1.0-mc1.12.2-forge) |
+| 1.12.2 | Cleanroom 0.7.16-alpha | 25 | [1.12.2 Cleanroom jar](https://github.com/jyoung2000/mCo-op/releases/tag/v0.1.0-mc1.12.2-cleanroom) |
 
-For manual installation of this branch on Minecraft 26.3, use Java 25.
+Choose a loader built for the exact Minecraft version in the table. Fabric also requires [Fabric API](https://modrinth.com/mod/fabric-api/versions). The two 1.12.2 jars are **different**. The Forge build bundles Mixin and may conflict with MixinBooter or UniMixins.
 
-1. Install Fabric Loader 0.20.1 or newer with Fabric API, or NeoForge 26.3.0.103 or newer for Minecraft 26.3.
-2. Put `MCo-op-<version>.jar` in your `mods` folder. The same jar works on both loaders.
-3. Open the **Co-op Worlds** screen from the title menu.
+## Windows installation
 
-Don't install e4mc next to this mod: it already contains e4mc's tunnel.
+1. Set up a supported loader and Java version in your launcher. Start the profile once, then close Minecraft. Give different modded versions separate game directories.
+2. Run [MCo-op-Installer.exe](https://github.com/jyoung2000/mCo-op/releases/download/installer-v0.1.1/MCo-op-Installer.exe). The installer includes the .NET runtime, all five jars and the matching Fabric API builds. It can install offline.
+3. Find your profile in **All**. The installer checks common locations for Minecraft Launcher, Prism, MultiMC, CurseForge, Modrinth and ATLauncher. For a custom location, choose **Add folder** and browse or paste the path to your launcher or instance folder.
+4. Check the game version, loader and path. Click **Install** to add MCo-op and any missing Fabric API. If the installer flags e4mc, remove standalone e4mc first. MCo-op already includes its tunnel.
+5. Start that profile and choose **Co-op Worlds** on the title screen.
+
+**Installed** counts profiles with a detected MCo-op jar, including other builds. **Verified** means the jar matches the published download. **Replace** asks before backing up the current jar in the profile’s `MCo-op backups` folder and installing the published build. Use **Rescan** after changing files outside the installer. [Installer details and backup recovery](installer/README.md)
+
+## Manual installation
+
+1. Choose the matching release in the table above. Download its `.jar` under **Assets**. Use only one MCo-op jar per profile.
+2. Close Minecraft. Remove standalone e4mc and move any old MCo-op or DropIn jar outside `mods`. Place the new jar in the profile’s `mods` folder. On Fabric, add Fabric API for that exact game version.
+3. Start the same profile and choose **Co-op Worlds**. For every co-op member, use the same game version and a compatible mod setup.
 
 ## Privacy
 
@@ -26,7 +46,7 @@ World data and player names travel between friends over the e4mc relay when a di
 
 ## Building
 
-Needs JDK 25.
+The main branch builds the Minecraft 26.3 mod with JDK 25. Other mod versions live on the corresponding `port/` branches. For the Windows installer, follow the [installer build and test instructions](installer/README.md#building-and-checking).
 
 ```
 ./gradlew build      # jar in build/libs

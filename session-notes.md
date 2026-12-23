@@ -698,3 +698,8 @@ core: `ledger/Deltas.java`, `ledger/Ledger.java` (`entries`, `hasMerged`, `trunc
 - A local launcher log showed a ledger sequence error in a build with a different hash. The release jars include the repeated-entry fix. Tests on each published jar passed, including repeated entries. The cause of the particular log entry remains unconfirmed.
 - Cleanroom's official MultiMC archive uses net.minecraftforge with a Cleanroom patch. CurseForge can use fabric-<version>. Both formats are exercised in the GUI check. Existing 1.12.2 packs may supply their own Mixin.
 - Build with `.\installer\build.ps1`, then use `.\installer\Checks\GuiSmoke.ps1` in an interactive session. The local executable is in `installer/publish`. The next release needs a fresh catalog and loader metadata check. Real gameplay with a newly installed profile remains unverified.
+
+## Installer 0.1.1 and GitHub release (2026-12-23)
+- User authorized pushing the installer and README to `jyoung2000/mCo-op` and releasing the executable. Use `mcoop` main and `installer-v0.1.1`. The five embedded mod builds remain 0.1.0 pre-releases.
+- In `installer/Engine` and `installer/App`, count recognized active jars once per profile, label different builds, and recheck the target after writing. The replacement dialog names the original and new files. Updated `installer/Checks`, the installer version and both READMEs.
+- The read-only scan counted three existing builds. All 84 installer checks passed. The packaged UI replaced copies of the three older jars and installed into eight other temporary profiles. Details are in docs/VERIFICATION.md. Do not infer live game compatibility from file installation.

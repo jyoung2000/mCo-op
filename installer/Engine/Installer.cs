@@ -74,22 +74,26 @@ public static class Installer
 
     internal static Plan Inspect(Profile p, bool shared, CancellationToken token)
     {
-        Plan Block(string reason) => new(p, State.Blocked, reason, []);
+        var coop = new List<string>();
+        Plan Block(string reason) => new(p, State.Blocked,
+            coop.Count == 0 ? reason : $"MCo-op installed. {reason}", [], coop.Count != 0);
         var release = Release.For(p);
+        string? problem = null;
         if (release == null)
         {
             var loaders = Release.All.Where(r => r.Game == p.Game).SelectMany(r => r.Loaders.Keys);
-            return Block(loaders.Any() ? $"Set up {string.Join(" or ", loaders)} for {p.Game} first."
-                : $"No MCo-op release for Minecraft {p.Game}.");
+            problem = loaders.Any() ? $"Set up {string.Join(" or ", loaders)} for {p.Game} first."
+                : $"No MCo-op release for Minecraft {p.Game}.";
+            if (p.Loader == "Vanilla") return Block(problem);
         }
-        if (shared) return Block("Different modded profiles share this folder. Set separate game directories.");
-        if (!release.Accepts(p))
-            return Block($"Requires {p.Loader} {release.Loaders[p.Loader]}{(p.Loader == "Cleanroom" ? "" : "+")} for {p.Game}.");
+        else if (shared) problem = "Different modded profiles share this folder. Set separate game directories.";
+        else if (!release.Accepts(p))
+            problem = $"Requires {p.Loader} {release.Loaders[p.Loader]}{(p.Loader == "Cleanroom" ? "" : "+")} for {p.Game}.";
         try
         {
             if (!Directory.Exists(p.Folder)) return Block("The game folder is missing. Scan again.");
             CheckDirectory(p.Mods);
-            var coop = new List<string>();
+            // Finish identifying jars even if an unrelated conflict prevents installation.
             bool api = false, mixin = false;
             var dirs = new List<string> { p.Mods };
             if (p.Game == "1.12.2") dirs.Add(Path.Combine(p.Mods, p.Game));
@@ -103,7 +107,10 @@ public static class Installer
                     try
                     {
                         if (File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))
-                            return Block($"Check linked mod {Path.GetFileName(path)} before installing.");
+                        {
+                            problem ??= $"Check linked mod {Path.GetFileName(path)} before installing.";
+                            continue;
+                        }
                         var (kind, version) = Identify(path);
                         switch (kind)
                         {
@@ -111,11 +118,12 @@ public static class Installer
                                 coop.Add(path);
                                 break;
                             case Kind.E4mc:
-                                return Block("Remove e4mc first. Its tunnel is included in MCo-op.");
+                                problem ??= "Remove e4mc first. Its tunnel is included in MCo-op.";
+                                break;
                             case Kind.Api when p.Loader == "Fabric":
-                                if (api) return Block("Multiple Fabric API jars found. Keep just one.");
+                                if (api) problem ??= "Multiple Fabric API jars found. Keep just one.";
                                 if (version.Contains('+') && version.Split('+')[1] != p.Game)
-                                    return Block($"Check Fabric API {version}. Use a build for {p.Game}.");
+                                    problem ??= $"Check Fabric API {version}. Use a build for {p.Game}.";
                                 api = true;
                                 break;
                             case Kind.Mixin: mixin = true; break;
@@ -123,11 +131,12 @@ public static class Installer
                     }
                     catch (Exception ex) when (Scanner.Recoverable(ex))
                     {
-                        return Block($"Cannot verify {Path.GetFileName(path)}. Check this jar and rescan.");
+                        problem ??= $"Cannot verify {Path.GetFileName(path)}. Check this jar and rescan.";
                     }
                 }
             }
             if (coop.Count > 1) return Block("Multiple MCo-op jars found. Keep just one.");
+            if (problem != null || release == null) return Block(problem ?? "No compatible release.");
             var files = new List<Payload>();
             string? previous = null, hash = null;
             if (coop.Count == 0 || !release.Mod.Matches(coop[0]))
@@ -148,12 +157,12 @@ public static class Installer
                     return Block($"Another file occupies {file.Name}.");
             }
             string detail = files.Count == 0 ? "Verified MCo-op 0.1.0" :
-                previous != null ? "Different build found. Replacement keeps a backup." :
-                addApi ? (files.Count == 1 ? "MCo-op found. Fabric API is missing." : "Includes Fabric API") :
+                previous != null ? "Installed • Different build. Replacement keeps a backup." :
+                addApi ? (files.Count == 1 ? "MCo-op installed. Fabric API is missing." : "Includes Fabric API") :
                 "Ready to install";
             if (mixin && p.Game == "1.12.2" && p.Loader == "Forge") detail += "  •  Possible Mixin conflict";
             return new(p, files.Count == 0 ? State.Installed : previous != null ? State.Different : State.Ready,
-                detail, files.ToArray(), previous, hash);
+                detail, files.ToArray(), coop.Count != 0, previous, hash);
         }
         catch (Exception ex) when (Scanner.Recoverable(ex)) { return Block(ex.Message); }
     }

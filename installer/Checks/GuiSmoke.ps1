@@ -1,5 +1,6 @@
 # Run from an interactive Windows session after build.ps1. Only click profiles made here.
 #requires -Version 7.0
+param([string[]]$ReplacementJars)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
 $installer = Split-Path -Parent $PSScriptRoot
@@ -10,8 +11,13 @@ $tempRoot = [IO.Path]::TrimEndingDirectorySeparator([IO.Path]::GetFullPath([IO.P
 $testRoot = Join-Path $tempRoot "MCoop UI $token"
 $null = New-Item -ItemType Directory -Path $testRoot
 
-function Wait-InstallerControl([string]$Name, [bool]$Enabled = $true) {
+function Wait-InstallerControl([string]$Name, [bool]$Enabled = $true, [switch]$Button) {
     $query = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, $Name)
+    if ($Button) {
+        $kind = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ControlTypeProperty,
+            [Windows.Automation.ControlType]::Button)
+        $query = [Windows.Automation.AndCondition]::new($query, $kind)
+    }
     $timer = [Diagnostics.Stopwatch]::StartNew()
     do {
         $element = $window.FindFirst([Windows.Automation.TreeScope]::Descendants, $query)
@@ -22,9 +28,17 @@ function Wait-InstallerControl([string]$Name, [bool]$Enabled = $true) {
 }
 
 function Invoke-InstallerControl([string]$Name) {
-    $control = Wait-InstallerControl $Name
-    $control.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $control = Wait-InstallerControl $Name -Button
+    try { $control.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() }
+    catch { throw "Cannot invoke '$Name' using UI Automation. $($_.Exception.Message)" }
     Start-Sleep -Milliseconds 180
+}
+
+function Get-InstalledCount {
+    $id = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::AutomationIdProperty, 'Installed')
+    $tab = $window.FindFirst([Windows.Automation.TreeScope]::Descendants, $id)
+    if ($tab.Current.Name -notmatch '^Installed \((\d+)\)$') { throw 'Missing Installed tab count' }
+    return [int]$Matches[1]
 }
 
 $process = $null
@@ -50,6 +64,22 @@ try {
             [pscustomobject]@{Name=$name; Mods=(Join-Path $game 'mods'); Files=$files}
         }
     }
+    if (!$ReplacementJars) {
+        $ReplacementJars = @($catalog[1].mod.name, $catalog[2].mod.name) |
+            ForEach-Object { Join-Path $installer "payload\$_" }
+    }
+    $replacements = for ($i = 0; $i -lt $ReplacementJars.Count; $i++) {
+        $name = "01 Replacement $i $token"
+        $dir = New-Item -ItemType Directory -Path (Join-Path $testRoot $name)
+        $mods = New-Item -ItemType Directory -Path (Join-Path $dir.FullName 'mods')
+        $loader = if ($i % 2) { 'NeoForge-26.3.0.103' } else { 'Fabric-0.20.1' }
+        @{name=$name;gameVersion='26.3';baseModLoader=@{name=$loader}} |
+            ConvertTo-Json | Set-Content -LiteralPath (Join-Path $dir.FullName 'minecraftinstance.json')
+        $oldName = if ($i) { 'dropin-0.1.0+mc26.3.jar' } else { $catalog[0].mod.name }
+        $oldPath = Join-Path $mods.FullName $oldName
+        Copy-Item -LiteralPath $ReplacementJars[$i] -Destination $oldPath
+        [pscustomobject]@{Name=$name; Game=$dir.FullName; Hash=(Get-FileHash -LiteralPath $oldPath).Hash}
+    }
     $process = Start-Process -FilePath $exe -PassThru
     $null = $process.WaitForInputIdle(20000)
     for ($i=0; $i -lt 150 -and $process.MainWindowHandle -eq [IntPtr]::Zero; $i++) {
@@ -58,12 +88,36 @@ try {
     }
     if ($process.MainWindowHandle -eq [IntPtr]::Zero) { throw "The installer did not open a window." }
     $window = [Windows.Automation.AutomationElement]::FromHandle($process.MainWindowHandle)
+    $null = Wait-InstallerControl '+ Add folder'
+    $baseline = Get-InstalledCount
     Invoke-InstallerControl '+ Add folder'
     (Wait-InstallerControl 'Folder path').GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue($testRoot)
     Invoke-InstallerControl 'Scan folder'
+    $null = Wait-InstallerControl '+ Add folder'
+    $expected = $baseline + $replacements.Count
+    Invoke-InstallerControl "Installed ($expected)"
+    foreach ($case in $replacements) {
+        Invoke-InstallerControl "Replace… · $($case.Name)"
+        $dialog = Wait-InstallerControl 'Back up and replace MCo-op?'
+        $details = $dialog.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.Condition]::TrueCondition)
+        if (!($details | Where-Object { $_.Current.Name.Contains($case.Game) })) { throw 'Wrong replacement target' }
+        Invoke-InstallerControl 'Back up and replace'
+        $null = Wait-InstallerControl "Installed · $($case.Name)" $false
+        if ((Get-InstalledCount) -ne $expected) { throw 'Replacement changed the profile count' }
+        $backups = @(Get-ChildItem -LiteralPath (Join-Path $case.Game 'MCo-op backups') -Filter '*.bak')
+        if ($backups.Count -ne 1 -or (Get-FileHash -LiteralPath $backups[0].FullName).Hash -ne $case.Hash) { throw 'Backup mismatch' }
+        $target = Join-Path $case.Game "mods\$($catalog[0].mod.name)"
+        if ((Get-FileHash -LiteralPath $target).Hash -ne $catalog[0].mod.hash) { throw 'Replacement mismatch' }
+        Write-Output "PASS replacement, backup and Installed ($expected)"
+    }
+    $all = $window.FindFirst([Windows.Automation.TreeScope]::Descendants,
+        [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::AutomationIdProperty,'All'))
+    Invoke-InstallerControl $all.Current.Name
     foreach ($case in $cases) {
         Invoke-InstallerControl "Install · $($case.Name)"
         $null = Wait-InstallerControl "Installed · $($case.Name)" $false
+        $expected++
+        if ((Get-InstalledCount) -ne $expected) { throw 'New install did not increment the profile count' }
         $installed = @(Get-ChildItem -LiteralPath $case.Mods -File)
         if ($installed.Count -ne $case.Files.Count) { throw "Wrong file count in $($case.Mods)" }
         foreach ($file in $case.Files) {
@@ -74,8 +128,10 @@ try {
     }
     Invoke-InstallerControl 'Rescan'
     $null = Wait-InstallerControl '+ Add folder'
+    Invoke-InstallerControl "Installed ($expected)"
+    foreach ($case in $replacements) { $null = Wait-InstallerControl "Installed · $($case.Name)" $false }
     foreach ($case in $cases) { $null = Wait-InstallerControl "Installed · $($case.Name)" $false }
-    Write-Output "PASS rescan of $($cases.Count) installations"
+    Write-Output "PASS rescan of $($cases.Count) installations and $($replacements.Count) replacements from baseline $baseline"
 } finally {
     if ($process -and !$process.HasExited) {
         $null = $process.CloseMainWindow()

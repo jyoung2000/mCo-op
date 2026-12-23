@@ -65,10 +65,11 @@ public sealed record Profile(string Launcher, string Name, string Folder, string
 
 public enum State { Ready, Installed, Different, Blocked }
 
-public sealed record Plan(Profile Profile, State State, string Detail, Payload[] Files,
+public sealed record Plan(Profile Profile, State State, string Detail, Payload[] Files, bool HasMod,
                           string? Previous = null, string? PreviousHash = null)
 {
     public bool CanInstall => State is State.Ready or State.Different;
+    public bool IsNewInstall => State == State.Ready && !HasMod;
     public string Action => State switch
     {
         State.Installed => "Installed",

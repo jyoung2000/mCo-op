@@ -8,7 +8,7 @@ if (args is ["--scan"])
     var scan = Scanner.Scan(Scanner.Defaults());
     foreach (var row in scan.Plans)
         Console.WriteLine($"{row.Profile.Launcher} {row.Profile.Game} {row.Profile.Loader} {row.State} {row.Detail}");
-    Console.WriteLine($"{scan.Plans.Count} profiles, {scan.Notices.Count} notices, {start.ElapsedMilliseconds} ms");
+    Console.WriteLine($"{scan.Plans.Count} profiles, {scan.Plans.Count(p => p.HasMod)} installed, {scan.Notices.Count} notices, {start.ElapsedMilliseconds} ms");
     return;
 }
 
@@ -87,31 +87,47 @@ try
     Check(target.Profile.Folder == custom, "gameDir ignored");
     var mods = Dir(custom, "mods");
     var old = Path.Combine(mods, "renamed.jar");
+    Jar(old + ".disabled", "dropin");
+    Check(!Scanner.Scan([official]).Plans.Any(p => p.HasMod), "disabled jar counted");
     Jar(old, "dropin");
     var oldHash = Payload.Digest(old);
     Reject(() => Installer.Install(target, [official]), "race with external mod change");
     Plan Custom() => Scanner.Scan([official]).Plans.Single(r => r.Profile.Folder == custom);
     var change = Custom();
     Check(change.State == State.Different, "old jar not detected");
+    Check(change.HasMod && !change.IsNewInstall && change.CanInstall, "different build missing from Installed");
     var backup = Installer.Install(change, [official]);
     Check(backup != null && Payload.Digest(backup) == oldHash && !File.Exists(old), "backup not retained");
     Check(Custom().State == State.Installed, "replacement failed");
+    Check(Custom().HasMod && !Custom().CanInstall, "replacement should be installed and verified");
     var apiFile = Directory.GetFiles(mods, "fabric-api*.jar").Single();
     File.Delete(apiFile);
     Check(Custom().Action == "Add API", "missing API repair");
+    Check(Custom().HasMod && !Custom().IsNewInstall, "missing API hid the installed mod");
     Jar(apiFile, "fabric-api", "0.92.6+1.20.1");
     Check(Custom().State == State.Blocked, "wrong API version");
+    Check(Custom().HasMod && !Custom().CanInstall, "wrong API hid the mod or allowed a write");
     File.Delete(apiFile);
     Jar(apiFile, "fabric-api", "0.116.0+1.21.1");
     Check(Custom().State == State.Installed, "compatible existing API");
     Jar(old, "e4mc");
     Check(Custom().State == State.Blocked, "renamed e4mc");
+    Check(Custom().HasMod && !Custom().CanInstall, "conflict hid the installed mod");
     File.Delete(old);
     Jar(old, "dropin");
     Check(Custom().State == State.Blocked, "duplicate detection");
+    Check(Scanner.Scan([official]).Plans.Count(p => p.HasMod) == 1, "count profiles, not jar files");
     File.WriteAllText(old, "damaged");
     Check(Custom().State == State.Blocked, "damaged jar");
     File.Delete(old);
+    var sameName = Path.Combine(mods, Release.For(target.Profile)!.Mod.Name);
+    File.Delete(sameName);
+    Check(!Custom().HasMod && Custom().IsNewInstall, "backup counted after active jar removal");
+    Jar(sameName, "dropin");
+    var sameNameHash = Payload.Digest(sameName);
+    var replaced = Installer.Install(Custom(), [official]);
+    Check(replaced != null && Payload.Digest(replaced) == sameNameHash, "same-name backup");
+    Check(Custom() is { HasMod: true, State: State.Installed }, "same-name replacement not verified");
     File.Delete(profileFile);
     var shared = Scanner.Scan([official]);
     Check(shared.Plans.Count == 2 && shared.Plans.All(r => r.State == State.Blocked), "shared mods directory");
