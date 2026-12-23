@@ -750,3 +750,9 @@ Decisions (flag to the owner; the design describes 26.x):
 - `PlayerFaceRenderer: public static void draw(GuiGraphics, PlayerSkin, int, int, int)`
 - `Attributes.MAX_HEALTH` is registered as `"generic.max_health"`; `StateHolder.NAME_TAG = "Name"` (chunk palette entries are
   `{Name, Properties}`). Self-test commands and readers use these.
+
+## MCo-op 0.1.1 release checks for 1.21.1 Fabric and NeoForge (2026-12-23)
+
+- The TitleScreen mixin targets the void createNormalMenuOptions(int, int) method in this port.
+- The requested menu is always enabled on the standard title screen, including profiles with the former titleButton setting. Updated the design, CoopWorlds, TitleScreenMixin, DropIn, loader metadata, packaged icon, version and release checks. The loader logs menu readiness once after attaching the button.
+- The user approved publication after testing. See docs/VERIFICATION.md for the artifact, forced tests and development client checks. Keep the existing loader and Java requirements.

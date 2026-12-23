@@ -581,3 +581,9 @@ launcher (only the dev runs and the jar check).
 | `-Suite m4 -Only stale-warning` | PASS (53.5 s) |
 
 No code changes.
+
+## MCo-op 0.1.1 release checks for 1.21.1 Fabric and NeoForge (2026-12-23)
+
+- Ran gradlew.bat build :core:test --rerun --console=plain --max-workers=2 and scripts/jarcheck.ps1. The build passed and the release archive includes dropin_coop.png and the client menu classes. 210 core tests passed with zero failures. The opt-in RealRelayOnlineTest was skipped.
+- Ran scripts/selftest.ps1 -Suite m1 -Only for each local scenario. Passed menu (41.6s), menu.neoforge (81.1s), drop-in.fabric-neoforge (36.5s). Each menu run reported the new button-ready message. The join used two local development clients. Public relay and full milestone coverage were outside this run.
+- MCo-op-0.1.1+mc1.21.1.jar SHA-256 45b301e6ae75a902c68d053df1eca8452706b1f8c71cb8b57a38fa4ea0eab09f

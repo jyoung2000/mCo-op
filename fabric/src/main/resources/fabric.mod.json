@@ -12,7 +12,7 @@
     "sources": "https://github.com/jyoung2000/dropin-coop"
   },
   "license": "${license}",
-  "icon": "dropin_icon.png",
+  "icon": "dropin_coop.png",
   "environment": "*",
   "entrypoints": {
     "main": [
