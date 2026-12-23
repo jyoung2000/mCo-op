@@ -823,3 +823,9 @@ Found by the self-tests on 1.20.1 (fixed):
   setup sets B's health to 14 after the attribute command.
 - `handoff-3` and `integrity` once failed because Windows ran out of commit memory ("paging file is too small"; an emulator
   and WSL were holding most of it); both passed when rerun with more free memory.
+
+## MCo-op 0.1.1 release checks for 1.20.1 Fabric and Forge (2026-12-23)
+
+- The TitleScreen mixin targets the void createNormalMenuOptions(int, int) method in this port.
+- The requested menu is always enabled on the standard title screen, including profiles with the former titleButton setting. Updated the design, CoopWorlds, TitleScreenMixin, DropIn, loader metadata, packaged icon, version and release checks. The loader logs menu readiness once after attaching the button.
+- The user approved publication after testing. See docs/VERIFICATION.md for the artifact, forced tests and development client checks. Keep the existing loader and Java requirements.

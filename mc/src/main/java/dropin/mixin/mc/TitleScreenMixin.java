@@ -1,6 +1,6 @@
 package dropin.mixin.mc;
 
-import dropin.mc.coop.CoopWorlds;
+import dropin.mc.DropIn;
 import dropin.mc.menu.CoopWorldsScreen;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
@@ -26,9 +26,6 @@ public abstract class TitleScreenMixin extends Screen {
 
     @Inject(method = "createNormalMenuOptions", at = @At("HEAD"))
     private void dropin$coopWorldsButton(int topPos, int spacing, CallbackInfo ci) {
-        if (!CoopWorlds.titleButton()) {
-            return;
-        }
         int x = this.width / 2 + 104;
         int room = this.width - x - 4;
         int wanted = this.font.width(CoopWorldsScreen.TITLE) + 12;
@@ -40,5 +37,6 @@ public abstract class TitleScreenMixin extends Screen {
             builder.bounds(x, topPos, 20, 20).tooltip(Tooltip.create(CoopWorldsScreen.TITLE));
         }
         this.addRenderableWidget(builder.build());
+        DropIn.reportMenuReady();
     }
 }

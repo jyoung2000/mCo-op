@@ -615,3 +615,9 @@ check itself is unchanged (still exactly 7.0 plus the effect). Full `-Suite all`
 PASS (39.5 s). The two failures passed alone: `status-ping` (the host's game process exited with -1, no crash report;
 PASS alone in 31.0 s) and `integrity` (A's member-list save hit `AccessDeniedException` on its rename on Windows, then A
 handed the world to C instead of B; PASS alone in 76.1 s).
+
+## MCo-op 0.1.1 release checks for 1.20.1 Fabric and Forge (2026-12-23)
+
+- Ran gradlew.bat build :core:test --rerun --console=plain --max-workers=2 and scripts/jarcheck.ps1. The build passed and the release archive includes dropin_coop.png and the client menu classes. 211 core tests passed with zero failures. The opt-in RealRelayOnlineTest was skipped.
+- Ran scripts/selftest.ps1 -Suite m1 -Only for each local scenario. Passed menu.forge (27.7s), menu (24.0s), drop-in.fabric-forge (40.0s). Each menu run reported the new button-ready message. The join used two local development clients. Public relay and full milestone coverage were outside this run.
+- MCo-op-0.1.1+mc1.20.1.jar SHA-256 d8339b6967f63ef60231890832ff7ba905a231fd684bdb57a9eed3454721f231

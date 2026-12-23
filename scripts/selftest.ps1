@@ -45,6 +45,7 @@ $suites = [ordered]@{
     )
     m1 = @(
         @{ Id = 'menu'; Scenario = 'menu'; Roles = @((New-Role 'solo' 'fabric' 'a')) },
+        @{ Id = 'menu.forge'; Scenario = 'menu'; Roles = @((New-Role 'solo' 'forge' 'a')) },
         @{ Id = 'import-saves'; Scenario = 'import-saves'; Roles = @((New-Role 'solo' 'fabric' 'a')) },
         @{ Id = 'import-zip'; Scenario = 'import-zip'; Roles = @((New-Role 'solo' 'forge' 'a')) },
         @{ Id = 'import-rejects'; Scenario = 'import-rejects'; Roles = @((New-Role 'solo' 'fabric' 'a')) },
