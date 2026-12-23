@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 
 namespace MCoop;
 
-public sealed record Payload(string Name, string Source, string Hash)
+public sealed record Payload(string Name, string Source, string Hash, long DownloadSize = 0)
 {
     internal Stream Open() => typeof(Payload).Assembly.GetManifestResourceStream(Name)
         ?? throw new IOException($"Installer is missing {Name}. Download a fresh installer.");
@@ -28,7 +28,10 @@ public sealed record Release(string Game, int Java, Dictionary<string, string> L
         return JsonSerializer.Deserialize<Release[]>(stream, new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
     }
 
-    public static Release? For(Profile p) => All.FirstOrDefault(r => r.Game == p.Game && r.Loaders.ContainsKey(p.Loader));
+    public Version Version => Version.Parse(Mod.Source[1..].Split('-')[0]);
+
+    public static Release? For(Profile p, UpdateCatalog? catalog = null) =>
+        (catalog?.Mods ?? All).FirstOrDefault(r => r.Game == p.Game && r.Loaders.ContainsKey(p.Loader));
 
     internal bool Accepts(Profile p)
     {
@@ -63,17 +66,22 @@ public sealed record Profile(string Launcher, string Name, string Folder, string
     }
 }
 
-public enum State { Ready, Installed, Different, Blocked }
+public enum State { Update, Ready, Installed, Different, Blocked }
 
 public sealed record Plan(Profile Profile, State State, string Detail, Payload[] Files, bool HasMod,
                           string? Previous = null, string? PreviousHash = null)
 {
-    public bool CanInstall => State is State.Ready or State.Different;
+    public bool CanInstall => State is State.Ready or State.Different or State.Update;
+    public bool CanUpdate => State == State.Update;
+    public bool SameVersionBuild { get; init; }
     public bool IsNewInstall => State == State.Ready && !HasMod;
+    public bool Incompatible => Release.For(Profile)?.Accepts(Profile) != true;
     public string Action => State switch
     {
+        State.Update => "Update",
         State.Installed => "Installed",
         State.Different => "Replace…",
+        State.Blocked when Incompatible => "Incompatible",
         State.Blocked => "Needs setup",
         _ when Files.Length == 1 && Files[0].Name.StartsWith("fabric-api") => "Add API",
         _ => "Install"

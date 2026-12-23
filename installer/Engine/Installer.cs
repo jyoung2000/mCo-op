@@ -19,7 +19,7 @@ public static class Installer
         if (File.Exists(folder)) throw new IOException("A file is blocking the mods directory.");
     }
 
-    private static string Metadata(ZipArchiveEntry entry)
+    internal static string Metadata(ZipArchiveEntry entry)
     {
         if (entry.Length > 1_048_576) throw new InvalidDataException("Oversized mod metadata.");
         using var reader = new StreamReader(entry.Open());
@@ -31,7 +31,12 @@ public static class Installer
     {
         string name = Path.GetFileName(path).ToLowerInvariant();
         using var zip = ZipFile.OpenRead(path);
-        if (zip.GetEntry("dropin/core/ledger/Ledger.class") != null) return (Kind.Coop, "");
+        if (zip.GetEntry("dropin/core/ledger/Ledger.class") != null &&
+            zip.GetEntry("META-INF/MANIFEST.MF") is {} manifest)
+        {
+            var version = Regex.Match(Metadata(manifest), @"(?m)^Implementation-Version: ([^\r\n]+)");
+            if (version.Success) return (Kind.Coop, version.Groups[1].Value.Trim());
+        }
         if (zip.GetEntry("fabric.mod.json") is {} fabric)
         {
             using var json = JsonDocument.Parse(Metadata(fabric), new JsonDocumentOptions
@@ -48,6 +53,7 @@ public static class Installer
                 }
             }
         }
+        if (zip.GetEntry("dropin/core/ledger/Ledger.class") != null) return (Kind.Coop, "");
         foreach (var file in new[] { "META-INF/neoforge.mods.toml", "META-INF/mods.toml", "mcmod.info" })
         {
             if (zip.GetEntry(file) is not {} entry) continue;
@@ -72,12 +78,13 @@ public static class Installer
         return (Kind.Other, "");
     }
 
-    internal static Plan Inspect(Profile p, bool shared, CancellationToken token)
+    internal static Plan Inspect(Profile p, bool shared, CancellationToken token, UpdateCatalog? catalog = null)
     {
         var coop = new List<string>();
         Plan Block(string reason) => new(p, State.Blocked,
             coop.Count == 0 ? reason : $"MCo-op installed. {reason}", [], coop.Count != 0);
-        var release = Release.For(p);
+        var release = Release.For(p, catalog);
+        Version? installedVersion = null;
         string? problem = null;
         if (release == null)
         {
@@ -116,6 +123,8 @@ public static class Installer
                         {
                             case Kind.Coop:
                                 coop.Add(path);
+                                if (Regex.IsMatch(version, @"^\d+\.\d+\.\d+\z"))
+                                    Version.TryParse(version, out installedVersion);
                                 break;
                             case Kind.E4mc:
                                 problem ??= "Remove e4mc first. Its tunnel is included in MCo-op.";
@@ -143,6 +152,8 @@ public static class Installer
             {
                 if (coop.Count == 1)
                 {
+                    if (installedVersion > release.Version)
+                        return Block($"Keeping newer version {installedVersion}. Available here: {release.Version}.");
                     previous = coop[0];
                     hash = Payload.Digest(previous);
                 }
@@ -156,18 +167,21 @@ public static class Installer
                 if (!Paths.Equals(target, previous) && (Directory.Exists(target) || File.Exists(target)))
                     return Block($"Another file occupies {file.Name}.");
             }
-            string detail = files.Count == 0 ? "Verified MCo-op 0.1.0" :
+            bool update = previous != null && installedVersion != null && installedVersion < release.Version;
+            string detail = files.Count == 0 ? $"Verified MCo-op {release.Version}" :
+                update ? $"Update {installedVersion} → {release.Version} • Backup included" :
                 previous != null ? "Installed • Different build. Replacement keeps a backup." :
-                addApi ? (files.Count == 1 ? "MCo-op installed. Fabric API is missing." : "Includes Fabric API") :
-                "Ready to install";
+                addApi ? (files.Count == 1 ? "MCo-op installed. Fabric API is missing." : $"MCo-op {release.Version} • Includes Fabric API") :
+                $"Ready to install MCo-op {release.Version}";
             if (mixin && p.Game == "1.12.2" && p.Loader == "Forge") detail += "  •  Possible Mixin conflict";
-            return new(p, files.Count == 0 ? State.Installed : previous != null ? State.Different : State.Ready,
-                detail, files.ToArray(), coop.Count != 0, previous, hash);
+            return new(p, files.Count == 0 ? State.Installed : update ? State.Update : previous != null ? State.Different : State.Ready,
+                detail, files.ToArray(), coop.Count != 0, previous, hash)
+                { SameVersionBuild = previous != null && installedVersion == release.Version };
         }
         catch (Exception ex) when (Scanner.Recoverable(ex)) { return Block(ex.Message); }
     }
 
-    public static string? Install(Plan selected, IEnumerable<string> roots)
+    public static string? Install(Plan selected, IEnumerable<string> roots, UpdateCatalog? catalog = null, byte[]? downloaded = null)
     {
         if (!selected.CanInstall) throw new InvalidOperationException("Select a compatible installation.");
         using var mutex = new Mutex(false, @"Local\MCoopInstaller");
@@ -178,16 +192,16 @@ public static class Installer
         catch (AbandonedMutexException) { /* Ownership passed to this process. */ }
         try
         {
-            var fresh = Scanner.Scan(roots, only: selected.Profile).Plans.SingleOrDefault();
+            var fresh = Scanner.Scan(roots, only: selected.Profile, catalog: catalog).Plans.SingleOrDefault();
             if (fresh == null || fresh.State != selected.State || !fresh.Files.SequenceEqual(selected.Files) ||
                 fresh.Previous != selected.Previous || fresh.PreviousHash != selected.PreviousHash)
                 throw new IOException("Profile or mods changed. Scan again before installing.");
-            return Commit(fresh);
+            return Commit(fresh, downloaded);
         }
         finally { mutex.ReleaseMutex(); }
     }
 
-    private static string? Commit(Plan plan)
+    private static string? Commit(Plan plan, byte[]? downloaded)
     {
         var p = plan.Profile;
         string? backup = null;
@@ -203,7 +217,8 @@ public static class Installer
                 using (var output = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                 {
                     staged.Add((file, temp, Path.Combine(p.Mods, file.Name)));
-                    using var stream = file.Open();
+                    using var stream = file.DownloadSize == 0 ? file.Open() :
+                        new MemoryStream(downloaded ?? throw new IOException("Missing update download."), writable: false);
                     stream.CopyTo(output);
                     output.Flush(true);
                 }

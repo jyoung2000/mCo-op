@@ -2,6 +2,21 @@ using System.IO.Compression;
 using System.Text.Json;
 using MCoop;
 
+if (args is ["--check-releases"])
+{
+    var github = new GitHubUpdates();
+    var feed = await github.CheckAsync();
+    Console.WriteLine($"Installer {GitHubUpdates.Current}, offer {feed.Installer?.Version.ToString() ?? "none"}");
+    foreach (var release in Release.All)
+    {
+        using var bundled = release.Mod.Open();
+        var remote = release with { Mod = release.Mod with { DownloadSize = bundled.Length } };
+        await github.DownloadModAsync(remote, CancellationToken.None);
+        Console.WriteLine($"PASS GitHub asset, checksum and metadata for {release.Mod.Name}");
+    }
+    return;
+}
+
 if (args is ["--scan"])
 {
     var start = System.Diagnostics.Stopwatch.StartNew();
@@ -176,6 +191,7 @@ try
     cancel.Cancel();
     try { Scanner.Scan([root], cancel.Token); throw new Exception("cancellation ignored"); }
     catch (OperationCanceledException) { checks++; }
+    await UpdateChecks.Run(root, Check);
     Console.WriteLine($"PASS {checks} checks in disposable profiles");
 }
 finally

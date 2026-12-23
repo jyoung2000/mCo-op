@@ -15,8 +15,9 @@ public partial class MainWindow : Window
     private string filter = "All";
     private CancellationTokenSource? scanning;
     private bool installing;
-    private string? lastBackup;
-    private string[] Roots => Scanner.Defaults().Concat(added).ToArray();
+    private string lastReport = "";
+    private readonly string[] arguments = Environment.GetCommandLineArgs().Skip(1).ToArray();
+    private string[] Roots => (arguments is ["--folder", var root] ? new[] { root } : Scanner.Defaults()).Concat(added).ToArray();
 
     private sealed record Row(Plan Plan)
     {
@@ -34,6 +35,7 @@ public partial class MainWindow : Window
         public string Hint => Active ? $"Install into {Profile.Mods}\n{string.Join("\n", Plan.Files.Select(f => f.Name))}" : Detail;
         public string Tone => Plan.State switch
         {
+            State.Update => "#94CEFF",
             _ when Detail.Contains("Mixin conflict") => "#FFCA88",
             State.Blocked or State.Different => "#FFCA88",
             State.Installed => "#88EADA",
@@ -41,6 +43,7 @@ public partial class MainWindow : Window
         };
         public string ButtonColor => Plan.State switch
         {
+            State.Update => "#426590",
             State.Ready => "#437829",
             State.Different => "#865933",
             State.Installed => "#286453",
@@ -52,6 +55,8 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        Title = $"MCo-op Installer {GitHubUpdates.Current}";
+        VersionBadge.Text = $"INSTALLER {GitHubUpdates.Current}  •  JAVA EDITION";
         Background = PixelArt.Dirt();
         Scenery.Source = PixelArt.Landscape();
         Logo.Source = PixelArt.Logo();
@@ -59,8 +64,6 @@ public partial class MainWindow : Window
         Height = Math.Min(Height, SystemParameters.WorkArea.Height - 24);
         Width = Math.Min(Width, SystemParameters.WorkArea.Width - 24);
     }
-
-    private async void OnLoaded(object sender, RoutedEventArgs e) => await Refresh();
 
     private async void ScanClick(object sender, RoutedEventArgs e)
     {
@@ -71,7 +74,8 @@ public partial class MainWindow : Window
     private void Busy(bool busy)
     {
         Progress.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
-        Cards.IsEnabled = Add.IsEnabled = Report.IsEnabled = !busy;
+        CheckUpdates.IsEnabled = SelfUpdate.IsEnabled = Cards.IsEnabled = Add.IsEnabled = Report.IsEnabled = !busy;
+        InstallAll.IsEnabled = UpdateAll.IsEnabled = IncludeOther.IsEnabled = false;
         Rescan.IsEnabled = !installing;
         Rescan.Content = scanning != null ? "Cancel" : "Rescan";
     }
@@ -82,18 +86,20 @@ public partial class MainWindow : Window
         Status.ToolTip = text;
     }
 
-    private async Task Refresh(string? success = null, string? manual = null)
+    private async Task Refresh(bool check = false, string? manual = null)
     {
         using var cts = new CancellationTokenSource();
         scanning = cts;
         Busy(true);
+        IncludeOther.IsChecked = false;
         Summary.Text = "Searching launcher folders…";
         Message("Checking profiles and mod files…");
         var roots = Roots;
         var progress = new Progress<string>(s => { if (scanning == cts) Message(s); });
         try
         {
-            result = await Task.Run(() => Scanner.Scan(roots, cts.Token, progress));
+            if (check) await CheckGitHub(cts.Token);
+            result = await Task.Run(() => Scanner.Scan(roots, cts.Token, progress, catalog: catalog));
             string summary = $"{result.Plans.Count} profiles checked";
             if (result.Notices.Count != 0) summary += $"  •  {result.Notices.Count} scan notices";
             if (manual != null)
@@ -101,9 +107,9 @@ public partial class MainWindow : Window
                 bool here = result.Plans.Any(p => ContainsPath(manual, p.Profile.Folder) || ContainsPath(p.Profile.Folder, manual));
                 summary = here ? $"Added {manual}" : $"No profile matched {manual}. Check Scan details.";
             }
-            Message(success ?? summary);
+            Message(summary);
         }
-        catch (OperationCanceledException) { Message(success ?? "Scan canceled. Showing previous results."); }
+        catch (OperationCanceledException) { Message("Scan canceled. Showing previous results."); }
         catch (Exception ex) { Message($"Scan failed. {ex.Message}"); }
         finally
         {
@@ -123,24 +129,30 @@ public partial class MainWindow : Window
         int ready = plans.Count(p => p.IsNewInstall);
         int installed = plans.Count(p => p.HasMod);
         Summary.Text = $"{ready} ready   •   {installed} installed   •   {plans.Count - ready - installed} need setup";
-        foreach (var button in new[] { All, Ready, Installed })
+        foreach (var button in new[] { All, Ready, Installed, Incompatible })
             button.Background = new SolidColorBrush((string)button.Tag == filter ? Color.FromRgb(64, 105, 64) : Color.FromRgb(76, 77, 86));
         All.Content = $"All ({plans.Count})";
         Ready.Content = $"Ready ({ready})";
         Installed.Content = $"Installed ({installed})";
+        Incompatible.Content = $"Not compatible ({plans.Count(p => p.Incompatible)})";
         var rows = plans.Where(p => filter switch
         {
             "Installed" => p.HasMod,
+            "Incompatible" => p.Incompatible,
             "Ready" => p.IsNewInstall,
             _ => true
         }).Select(p => new Row(p)).ToArray();
         Cards.ItemsSource = rows;
         Empty.Visibility = rows.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         EmptyTitle.Text = plans.Count == 0 ? "No Minecraft profiles found" :
-            filter == "Ready" ? "No new installs ready" : "No MCo-op jars found";
+            filter == "Ready" ? "No new installs ready" :
+            filter == "Incompatible" ? "All game and loader versions are supported" : "No MCo-op jars found";
         EmptyText.Text = plans.Count == 0 ? "Launch a supported Minecraft instance once, then use Add folder to select your launcher or instance directory." :
             "Choose All to see your other profiles and setup requirements.";
         Report.Content = result.Notices.Count == 0 ? "Scan details" : $"Scan details ({result.Notices.Count})";
+        SelfUpdate.Visibility = catalog.Installer != null ? Visibility.Visible : Visibility.Collapsed;
+        SelfUpdate.Content = $"Update installer {catalog.Installer?.Version}";
+        UpdateButtons();
     }
 
     private void FilterClick(object sender, RoutedEventArgs e)
@@ -165,41 +177,39 @@ public partial class MainWindow : Window
     {
         var row = (Row)((Button)sender).DataContext;
         if (!row.Active || scanning != null || installing) return;
-        if (row.Plan.Previous != null && !ConfirmReplacement(row)) return;
+        if (row.Plan.State == State.Different && !ConfirmReplacement(row)) return;
+        await Apply([row.Plan]);
+    }
+
+    private async Task Apply(Plan[] plans)
+    {
+        if (installing || scanning != null || plans.Length == 0) return;
         installing = true;
         Busy(true);
-        Message($"Checking and installing in {row.Name}…");
+        Message($"Preparing {plans.Length} installation(s)…");
         try
         {
             var roots = Roots;
-            var backup = await Task.Run(() => Installer.Install(row.Plan, roots));
-            if (backup != null) lastBackup = backup;
-            // Re-read the destination before reporting success. A canceled full scan used
-            // to leave the pre-install counts and Replace button on screen.
-            var updated = await Task.Run(() => Scanner.Scan(roots, only: row.Plan.Profile).Plans.SingleOrDefault());
-            if (updated == null)
-            {
-                result.Plans.Remove(row.Plan);
-                Message("Files written, but the profile changed. Rescan to verify the installation.");
-                return;
-            }
-            result.Plans[result.Plans.IndexOf(row.Plan)] = updated;
-            if (updated.State != State.Installed)
-            {
-                Message($"Check {row.Name}. {updated.Detail}");
-                return;
-            }
-            Message($"Verified in {row.Name}. " + (backup == null ? "Open Co-op Worlds from the title screen." : "Backup path in Scan details."));
-            if (filter == "Ready") filter = "Installed";
+            var progress = new Progress<string>(s => { if (installing) Message(s); });
+            var outcomes = await Task.Run(() => InstallBatch.RunAsync(plans, roots, catalog, github, progress));
+            lastReport = "Last installation\n" + string.Join("\n", outcomes.Select(o =>
+                $"{o.Before.Profile.Name} — {o.Error ?? "Verified"}\n{o.Before.Profile.Mods}" +
+                (o.Backup == null ? "" : $"\nBackup: {o.Backup}"))) + "\n\n";
+            int succeeded = outcomes.Count(o => o.Error == null);
+            result = await Task.Run(() => Scanner.Scan(roots, catalog: catalog));
+            if (filter == "Ready" && succeeded > 0) filter = "Installed";
+            Message($"Verified {succeeded} of {plans.Length}  •  {outcomes.Count(o => o.Backup != null)} backups  •  See Scan details");
+            if (succeeded != plans.Length) ShowText("Some profiles need attention", lastReport);
         }
         catch (Exception ex)
         {
-            Message($"Could not verify installation in {row.Name}. Rescan to check your mods.");
+            Message("Could not verify the installation. Rescan to check your mods.");
             MessageBox.Show(this, ex.Message, "Installation check failed", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         finally
         {
             installing = false;
+            IncludeOther.IsChecked = false;
             Busy(false);
             Render();
         }
@@ -208,7 +218,7 @@ public partial class MainWindow : Window
     private void OnClosing(object? sender, CancelEventArgs e)
     {
         if (installing) { e.Cancel = true; Message("Finishing file verification before closing…"); }
-        else scanning?.Cancel();
+        else { updateTimer.Stop(); scanning?.Cancel(); }
     }
 
     private Window Dialog(string title, UIElement body, int width, int height) => new()
@@ -233,7 +243,7 @@ public partial class MainWindow : Window
         text.Children.Add(new TextBlock { Text = row.Name, Style = (Style)FindResource("Title"), TextWrapping = TextWrapping.Wrap });
         text.Children.Add(new TextBlock
         {
-            Text = $"Move the current jar to “MCo-op backups” in this game folder? It may be a newer or custom build.",
+            Text = "Move the current jar to “MCo-op backups” in this game folder? It may be a custom build.",
             TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 6)
         });
         text.Children.Add(new TextBlock { Text = row.Plan.Previous, Foreground = Brushes.Gold, TextWrapping = TextWrapping.Wrap });
@@ -303,8 +313,7 @@ public partial class MainWindow : Window
 
     private void ReportClick(object sender, RoutedEventArgs e)
     {
-        string section = lastBackup == null ? "" : $"Last backup\n{lastBackup}\n\n";
-        ShowText("Scan details", section + "Launcher folders found\n" + string.Join("\n", Roots.Where(Directory.Exists)) +
+        ShowText("Scan details", lastReport + "Launcher folders found\n" + string.Join("\n", Roots.Where(Directory.Exists)) +
             "\n\nThe search skips saves, linked directories and large content folders. It searches up to seven levels deep. Add a more specific folder if needed.\n\n" +
             (result.Notices.Count > 0 ? "Scan notices\n" + string.Join("\n", result.Notices) : "No scan errors.") +
             "\n\n" + string.Join("\n\n", result.Plans.Select(p => $"{p.Profile.Name}  /  {p.Profile.Game}  /  {p.Profile.Loader}\n{p.Profile.Mods}\n{p.Detail}")));
@@ -313,9 +322,9 @@ public partial class MainWindow : Window
     private void InfoClick(object sender, RoutedEventArgs e)
     {
         using var license = new StreamReader(typeof(MainWindow).Assembly.GetManifestResourceStream("LICENSE")!);
-        var matrix = string.Join("\n", Release.All.Select(r =>
-            $"{r.Game,-8} Java {r.Java,-2}   " + string.Join(" or ", r.Loaders.Select(kv => $"{kv.Key} {kv.Value}{(kv.Key == "Cleanroom" ? "" : "+")}"))));
-        ShowText("Supported versions and credits", "MCo-op 0.1.0  /  Java Edition  /  Pre-release\n\n" + matrix +
+        var matrix = string.Join("\n", catalog.Mods.Select(r =>
+            $"{r.Game,-8} Java {r.Java,-2}   " + string.Join(" or ", r.Loaders.Select(kv => $"{kv.Key} {kv.Value}{(kv.Key == "Cleanroom" ? "" : "+")}")) + $"   •   Mod {r.Version}"));
+        ShowText("Supported versions and credits", "MCo-op  /  Java Edition  /  Includes pre-releases\n\n" + matrix +
             "\n\nSet up a loader and the listed Java runtime in your launcher. Java versions are requirements, not checks of your launcher settings. Fabric API is included when missing. MCo-op includes e4mc. Remove standalone e4mc first.\n\n" +
             "Use separate game folders for different modded versions. Forge 1.12.2 bundles Mixin and may conflict with other Mixin providers. Back up important worlds. The mod can download native libraries on first use.\n\n" +
             "https://github.com/jyoung2000/mCo-op/releases\nFabric API • Apache 2.0 • license inside each API jar\n\n" + license.ReadToEnd());

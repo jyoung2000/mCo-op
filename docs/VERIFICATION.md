@@ -576,3 +576,12 @@ Built from the same base as `mcoop/main` (`9dafba6`) on Windows x64 with .NET SD
 - The release build passed all 84 installer checks. These include replacement with the same filename, renamed jars, backups, disabled jars, duplicates, dependency issues and the distinction between presence and readiness.
 - The packaged GUI smoke test used copies of the three older jars in disposable profiles. Installed started at 3 and rose to 6 after adding the test profiles. All three replacements kept it at 6, changed each row to verified and preserved the original hash in its backup. Eight fresh installs raised the count to 14. Rescan returned all 11 test rows in Installed, each with repeat installation disabled. The original profiles were read only.
 - The automation now targets the installer's explicit backup confirmation and verifies the displayed test path before accepting. No Minecraft gameplay or multiplayer behavior changed or was exercised.
+
+## Windows installer 0.1.2 — 2026-12-23
+
+- The build passed 107 checks. An in-memory release feed exercised numeric ordering, draft and pre-release selection, per-game routing, both 1.12.2 loaders, hash mismatches, wrong-game metadata, download reuse, locked-file isolation, newer local versions, backup preservation and self-update rollback.
+- The real GitHub feed returned mod 0.1.0. The live updater download check verified sizes, SHA-256 and jar metadata for all five published assets. No newer mod was public at test time. Newer mod selection was tested with fixtures.
+- In a disposable directory, an installer test build versioned 0.1.0 automatically detected the public installer 0.1.1. Invoking Update installer downloaded the real release, preserved the previous executable hash, replaced it with the GitHub asset and restarted a responding 0.1.1 window.
+- The packaged GUI bulk test ran with only a temporary folder in scope. Update all upgraded two older-version fixtures and retained both backups. Install all filled eight fresh profiles. The incompatible profile remained untouched. All ten installed profiles remained verified after a rescan.
+- The individual GUI suite also passed with three temporary copies of prior local builds. The same-version toggle added and removed six eligible profiles without writing to the originals. A desktop scan showed ten profiles and four under Not compatible, including two snapshots.
+- Installer verification covered file changes and GUI behavior. No Minecraft world or multiplayer session was started.

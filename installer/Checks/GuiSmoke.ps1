@@ -1,6 +1,6 @@
 # Run from an interactive Windows session after build.ps1. Only click profiles made here.
 #requires -Version 7.0
-param([string[]]$ReplacementJars)
+param([string[]]$ReplacementJars, [switch]$Bulk)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
 $installer = Split-Path -Parent $PSScriptRoot
@@ -80,7 +80,25 @@ try {
         Copy-Item -LiteralPath $ReplacementJars[$i] -Destination $oldPath
         [pscustomobject]@{Name=$name; Game=$dir.FullName; Hash=(Get-FileHash -LiteralPath $oldPath).Hash}
     }
-    $process = Start-Process -FilePath $exe -PassThru
+    if ($Bulk) {
+        # Restrict discovery to this disposable tree. Never use global bulk actions on user profiles.
+        $unsupported = New-Item -ItemType Directory -Path (Join-Path $testRoot 'Unsupported')
+        @{gameVersion='1.21.11';name="Unsupported $token";baseModLoader=@{name='Fabric-0.20.1'}} |
+            ConvertTo-Json | Set-Content -LiteralPath (Join-Path $unsupported.FullName 'minecraftinstance.json')
+        foreach ($case in $replacements) {
+            $old = Get-ChildItem -LiteralPath (Join-Path $case.Game 'mods') -Filter '*.jar'
+            $jar = [IO.Compression.ZipFile]::Open($old.FullName, [IO.Compression.ZipArchiveMode]::Update)
+            try {
+                $jar.GetEntry('META-INF/MANIFEST.MF').Delete()
+                $writer = [IO.StreamWriter]::new($jar.CreateEntry('META-INF/MANIFEST.MF').Open())
+                try { $writer.WriteLine('Implementation-Version: 0.0.9') } finally { $writer.Dispose() }
+            } finally { $jar.Dispose() }
+            $case.Hash = (Get-FileHash -LiteralPath $old.FullName).Hash
+        }
+        $process = Start-Process -FilePath $exe -ArgumentList @('--folder', ('"' + $testRoot + '"')) -PassThru
+    } else {
+        $process = Start-Process -FilePath $exe -PassThru
+    }
     $null = $process.WaitForInputIdle(20000)
     for ($i=0; $i -lt 150 -and $process.MainWindowHandle -eq [IntPtr]::Zero; $i++) {
         Start-Sleep -Milliseconds 100
@@ -89,19 +107,49 @@ try {
     if ($process.MainWindowHandle -eq [IntPtr]::Zero) { throw "The installer did not open a window." }
     $window = [Windows.Automation.AutomationElement]::FromHandle($process.MainWindowHandle)
     $null = Wait-InstallerControl '+ Add folder'
-    $baseline = Get-InstalledCount
-    Invoke-InstallerControl '+ Add folder'
-    (Wait-InstallerControl 'Folder path').GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue($testRoot)
-    Invoke-InstallerControl 'Scan folder'
-    $null = Wait-InstallerControl '+ Add folder'
+    if ($Bulk) {
+        $baseline = 0
+        $total = $cases.Count + $replacements.Count + 1
+        $null = Wait-InstallerControl "All ($total)" -Button
+        foreach ($case in $cases) { $null = Wait-InstallerControl "Install · $($case.Name)" -Button }
+        foreach ($case in $replacements) { $null = Wait-InstallerControl "Update · $($case.Name)" -Button }
+        Invoke-InstallerControl 'Not compatible (1)'
+        $null = Wait-InstallerControl "Incompatible · Unsupported $token" $false -Button
+        Invoke-InstallerControl "All ($total)"
+        Invoke-InstallerControl "Update all ($($replacements.Count))"
+        $null = Wait-InstallerControl '+ Add folder'
+    } else {
+        $baseline = Get-InstalledCount
+        Invoke-InstallerControl '+ Add folder'
+        (Wait-InstallerControl 'Folder path').GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue($testRoot)
+        Invoke-InstallerControl 'Scan folder'
+        $null = Wait-InstallerControl '+ Add folder'
+        $selector = $window.FindFirst([Windows.Automation.TreeScope]::Descendants,
+            [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::AutomationIdProperty, 'IncludeOther'))
+        $toggle = $selector.GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern)
+        if ($selector.Current.Name -notmatch '\((\d+)\)$') { throw 'Missing different-build count' }
+        $count = [int]$Matches[1]
+        if ($count -lt $replacements.Count) { throw 'Different builds not included in opt-in' }
+        $update = $window.FindFirst([Windows.Automation.TreeScope]::Descendants,
+            [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::AutomationIdProperty, 'UpdateAll'))
+        if ($update.Current.Name -notmatch '\((\d+)\)$') { throw 'Missing update count' }
+        $normal = [int]$Matches[1]
+        $toggle.Toggle()
+        $null = Wait-InstallerControl "Update all ($($normal + $count))" -Button
+        $toggle.Toggle()
+        $null = Wait-InstallerControl "Update all ($normal)" ($normal -gt 0) -Button
+        Write-Output "PASS opt-in adds and removes $count same-version profiles"
+    }
     $expected = $baseline + $replacements.Count
     Invoke-InstallerControl "Installed ($expected)"
     foreach ($case in $replacements) {
-        Invoke-InstallerControl "Replace… · $($case.Name)"
-        $dialog = Wait-InstallerControl 'Back up and replace MCo-op?'
-        $details = $dialog.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.Condition]::TrueCondition)
-        if (!($details | Where-Object { $_.Current.Name.Contains($case.Game) })) { throw 'Wrong replacement target' }
-        Invoke-InstallerControl 'Back up and replace'
+        if (!$Bulk) {
+            Invoke-InstallerControl "Replace… · $($case.Name)"
+            $dialog = Wait-InstallerControl 'Back up and replace MCo-op?'
+            $details = $dialog.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.Condition]::TrueCondition)
+            if (!($details | Where-Object { $_.Current.Name.Contains($case.Game) })) { throw 'Wrong replacement target' }
+            Invoke-InstallerControl 'Back up and replace'
+        }
         $null = Wait-InstallerControl "Installed · $($case.Name)" $false
         if ((Get-InstalledCount) -ne $expected) { throw 'Replacement changed the profile count' }
         $backups = @(Get-ChildItem -LiteralPath (Join-Path $case.Game 'MCo-op backups') -Filter '*.bak')
@@ -113,10 +161,21 @@ try {
     $all = $window.FindFirst([Windows.Automation.TreeScope]::Descendants,
         [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::AutomationIdProperty,'All'))
     Invoke-InstallerControl $all.Current.Name
+    if ($Bulk) {
+        Invoke-InstallerControl "Install all ($($cases.Count))"
+        $null = Wait-InstallerControl '+ Add folder'
+        $expected += $cases.Count
+        $null = Wait-InstallerControl 'Install all (0)' $false -Button
+        $null = Wait-InstallerControl 'Update all (0)' $false -Button
+        if (Test-Path -LiteralPath (Join-Path $unsupported.FullName 'mods')) { throw 'Incompatible profile was modified' }
+        Write-Output 'PASS Not compatible, Update all and Install all'
+    }
     foreach ($case in $cases) {
-        Invoke-InstallerControl "Install · $($case.Name)"
+        if (!$Bulk) {
+            Invoke-InstallerControl "Install · $($case.Name)"
+            $expected++
+        }
         $null = Wait-InstallerControl "Installed · $($case.Name)" $false
-        $expected++
         if ((Get-InstalledCount) -ne $expected) { throw 'New install did not increment the profile count' }
         $installed = @(Get-ChildItem -LiteralPath $case.Mods -File)
         if ($installed.Count -ne $case.Files.Count) { throw "Wrong file count in $($case.Mods)" }

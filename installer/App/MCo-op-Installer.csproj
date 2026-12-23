@@ -4,7 +4,7 @@
     <UseWPF>true</UseWPF>
     <RootNamespace>MCoop</RootNamespace>
     <Product>MCo-op Installer</Product>
-    <Description>Offline MCo-op installer for Minecraft Java Edition</Description>
+    <Description>MCo-op installer and updater for Minecraft Java Edition</Description>
     <ApplicationIcon>Camp.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>

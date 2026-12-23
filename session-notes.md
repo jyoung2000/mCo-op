@@ -703,3 +703,8 @@ core: `ledger/Deltas.java`, `ledger/Ledger.java` (`entries`, `hasMerged`, `trunc
 - User authorized pushing the installer and README to `jyoung2000/mCo-op` and releasing the executable. Use `mcoop` main and `installer-v0.1.1`. The five embedded mod builds remain 0.1.0 pre-releases.
 - In `installer/Engine` and `installer/App`, count recognized active jars once per profile, label different builds, and recheck the target after writing. The replacement dialog names the original and new files. Updated `installer/Checks`, the installer version and both READMEs.
 - The read-only scan counted three existing builds. All 84 installer checks passed. The packaged UI replaced copies of the three older jars and installed into eight other temporary profiles. Details are in docs/VERIFICATION.md. Do not infer live game compatibility from file installation.
+
+## Installer 0.1.2 — GitHub updates and bulk actions (2026-12-23)
+- User approved publishing this update to `jyoung2000/mCo-op`. Release tag `installer-v0.1.2` targets the installer. The bundled mod remains 0.1.0.
+- Updated installer/Engine, App, Checks, version metadata, READMEs and docs/VERIFICATION.md. GitHub checks run on launch, hourly while idle and manually. Downloads require an action. Install all handles ready folders. Update all covers known older builds and optionally different builds of the same version. Not compatible includes unsupported game versions, snapshots and missing or outdated loaders.
+- For future releases, keep the tag and filename patterns in installer/catalog.json and version the installer assembly to match the release. See installer/README.md for the isolated GUI tests and live release check. The 0.1.1 installer predates self-update, so users need to get 0.1.2 once manually.

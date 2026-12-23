@@ -41,7 +41,7 @@ public sealed class Scanner
     }
 
     public static ScanResult Scan(IEnumerable<string> roots, CancellationToken token = default,
-        IProgress<string>? progress = null, Profile? only = null)
+        IProgress<string>? progress = null, Profile? only = null, UpdateCatalog? catalog = null)
     {
         var scan = new Scanner(token);
         foreach (var value in roots)
@@ -69,7 +69,7 @@ public sealed class Scanner
         Parallel.For(0, targets.Count, new ParallelOptions { MaxDegreeOfParallelism = 3, CancellationToken = token }, i =>
         {
             var (p, shared) = targets[i];
-            plans[i] = Installer.Inspect(p, shared, token);
+            plans[i] = Installer.Inspect(p, shared, token, catalog);
             progress?.Report($"Checked {Interlocked.Increment(ref complete)} of {targets.Count} profiles");
         });
         return new(plans.OrderBy(p => p.State).ThenBy(p => p.Profile.Name, Paths).ToList(), scan.notices);
@@ -277,7 +277,6 @@ public sealed class Scanner
                 if (loader == "Vanilla") (loader, version) = (Profile.LoaderName(match.Groups["l"].Value), match.Groups["v"].Value);
             }
             game = Or(game, Text(data, "id"));
-            if (loader == "Vanilla" && !Release.All.Any(r => r.Game == game)) return;
             found.Add(new("Minecraft Launcher", name, Path.TrimEndingDirectorySeparator(Path.GetFullPath(dir)), game, loader,
                 Profile.NormalizeVersion(version, game)));
         }

@@ -1,6 +1,6 @@
 # MCo-op Installer for Windows
 
-Run [MCo-op Installer 0.1.1](https://github.com/jyoung2000/mCo-op/releases/download/installer-v0.1.1/MCo-op-Installer.exe) on Windows 10 or 11 x64. It includes the .NET runtime and the five [MCo-op 0.1.0 pre-release jars](https://github.com/jyoung2000/mCo-op/releases). It works offline. The mod itself can download native libraries when first used.
+Run [MCo-op Installer 0.1.2](https://github.com/jyoung2000/mCo-op/releases/download/installer-v0.1.2/MCo-op-Installer.exe) on Windows 10 or 11 x64. It includes the .NET runtime and the five [MCo-op 0.1.0 pre-release jars](https://github.com/jyoung2000/mCo-op/releases). It works offline. The mod itself can download native libraries when first used.
 
 1. Install a supported loader for Minecraft Java Edition and start the profile once. Close Minecraft and back up your worlds.
 2. Check the profile, game version, loader, and game directory. Use **Add folder** to browse or paste a path if your profile is missing. A custom location is remembered until the window closes.
@@ -17,6 +17,15 @@ Run [MCo-op Installer 0.1.1](https://github.com/jyoung2000/mCo-op/releases/downl
 
 These are the installer’s accepted combinations for this release. Keep each loader on the correct game version. The Java column lists requirements. Check the actual runtime in your launcher. The installer leaves Java, loaders, launcher settings, and worlds alone. Forge 1.12.2 includes Mixin and can conflict with MixinBooter or UniMixins. Remove standalone e4mc before installing.
 
+## Updates and bulk installation
+
+The installer checks the public GitHub releases on startup, hourly when idle and when you choose **Check updates**. A failed check leaves the bundled catalog or the last successful check available. Restart offline to use only bundled builds. The installer never sends your profile list to GitHub.
+
+- **Install all** targets every ready folder without MCo-op, even when another tab is selected. **Update all** upgrades every compatible older build. Hover over either button for its target list. **Include same-version builds** also replaces recognized alternate builds of the same version. Unknown versions require individual review. A detected newer version stays installed.
+- Each destination is checked again before writing. The installer verifies the download size, SHA-256 and mod metadata, stages and verifies the files, preserves the old jar, then checks the result. See **Scan details** for per-profile outcomes and backup paths. An error in one folder does not prevent other eligible profiles from being processed.
+- **Update installer** appears when a newer stable installer is available. Keep the executable in a writable folder. The installer saves the previous executable beside it as a `.bak` file and restarts after verification. If needed, close the installer and restore that backup under the original executable name.
+- **Not compatible** shows the detected game and loader requirements. A supported profile with conflicting mods can instead show **Needs setup** under **All**. Neither case permits a bulk install or update.
+
 ## Finding profiles
 
 The installer searches known Minecraft Launcher, Prism Launcher, MultiMC, CurseForge, Modrinth and ATLauncher locations, including common portable locations on fixed drives. It reads launcher metadata, including the Modrinth profile index through the Windows SQLite library in read-only mode. It checks jar manifests and hashes locally. No launcher passwords or account files are required.
@@ -30,10 +39,12 @@ Use the .NET 8 SDK on Windows with PowerShell 7. From the repository root run
 ```powershell
 .\installer\build.ps1
 .\installer\Checks\GuiSmoke.ps1
+.\installer\Checks\GuiSmoke.ps1 -Bulk
+dotnet run --project installer/Checks -c Release -- --check-releases
 ```
 
-The first command verifies the files pinned in [catalog.json](catalog.json), fetching missing jars from GitHub Releases and Fabric Maven. It runs the disposable profile checks and builds `installer/publish/MCo-op-Installer.exe`. The second command opens that executable in your interactive Windows session and installs into unique temporary profiles through UI Automation. For a read-only inventory, run `dotnet run --project installer/Checks -c Release -- --scan`.
+The build verifies the files pinned in [catalog.json](catalog.json), fetching missing jars from GitHub Releases and Fabric Maven. It runs the disposable profile checks and builds `installer/publish/MCo-op-Installer.exe`. The GUI tests use temporary profiles. The bulk test launches the installer with `--folder <directory>` to restrict scanning to its fixtures. The last command validates the live feed and downloads each pinned mod through the updater for verification. For a read-only inventory, run `dotnet run --project installer/Checks -c Release -- --scan`.
 
-Before updating the catalog, check each release’s tag, loader metadata, prerequisites, and published SHA-256. The installer does not download newer builds automatically. Refresh the version labels and re-run the checks when changing releases.
+Publish installer releases as `installer-vX.Y.Z` with the asset `MCo-op-Installer.exe` and a matching file version. Only stable installer releases qualify. Mod releases may be pre-releases. Keep the tag and asset suffixes in [catalog.json](catalog.json), changing the three-part mod version in both. The updater chooses the highest compatible version number for each release line. New Minecraft versions, naming conventions or changed loader requirements need a catalog and installer update. Keep the version, game and loader markers in the mod manifest and jar. Check prerequisites and the published SHA-256 before changing bundled builds.
 
 MCo-op is [MIT licensed](../LICENSE) and includes e4mc by Skye. The embedded mod jars are unchanged, with their bundled libraries and notices. See the [Forge 1.12.2 release notes](https://github.com/jyoung2000/mCo-op/releases/tag/v0.1.0-mc1.12.2-forge) for additional library licenses. Fabric API is Apache-2.0 licensed and includes its license in each jar.
