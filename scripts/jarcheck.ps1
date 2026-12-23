@@ -24,6 +24,13 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $zip = [System.IO.Compression.ZipFile]::OpenRead($jars[0].FullName)
 try { $names = @($zip.Entries | ForEach-Object { $_.FullName }) } finally { $zip.Dispose() }
 
+Report ($names -ccontains 'dropin_coop.png') 'dropin-icon' 'dropin_coop.png'
+foreach ($prefix in @('dropin/')) {
+    foreach ($file in @('mixin/mc/TitleScreenMixin.class', 'mc/menu/CoopWorldsScreen.class')) {
+        Report ($names -ccontains ($prefix + $file)) 'co-op-menu' ($prefix + $file)
+    }
+}
+
 function Count-Under([string]$prefix) {
     return @($names | Where-Object { $_.StartsWith($prefix) -and -not $_.EndsWith('/') }).Count
 }

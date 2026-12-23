@@ -693,3 +693,9 @@ Not run:
 - two real PCs;
 - the jar in a real launcher install (official launcher or a Forge installer profile); only RFG's obfuscated run;
 - together with other Mixin loaders (MixinBooter, UniMixins): we bundle Mixin 0.8.7, which may clash with them.
+
+## MCo-op 0.1.1 release checks for 1.12.2 Forge (2026-12-23)
+
+- Ran gradlew.bat build :core:test --rerun --console=plain --max-workers=2 and scripts/jarcheck.ps1. The build passed and the release archive includes dropin_coop.png and the client menu classes. 218 core tests passed with zero failures. The opt-in RealRelayOnlineTest was skipped.
+- Ran scripts/selftest.ps1 -Suite m1 -Only for each local scenario. Passed menu (16.9s), drop-in.forge-forge (35.4s). Each menu run reported the new button-ready message. The join used two local development clients. Public relay and full milestone coverage were outside this run.
+- MCo-op-0.1.1+mc1.12.2-forge.jar SHA-256 02706df9d177b00798718dc54d2365c7e0871a11ab23f608882937a7e23214bb

@@ -8,7 +8,7 @@
     "url": "https://github.com/jyoung2000/mCo-op",
     "authorList": ["jyoung2000", "skyevg (e4mc)"],
     "credits": "${credits}",
-    "logoFile": "",
+    "logoFile": "dropin_coop.png",
     "screenshots": [],
     "dependencies": []
   }

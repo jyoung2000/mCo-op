@@ -892,3 +892,9 @@ NetworkManagerFlushMixin (+NetworkManagerAccess, QueuedPacketAccess: vanilla flu
 Not owner-approved explicitly (mention): Bouncy Castle bundling, the HostLostScreen order change, the flush mixin.
 Open: stale-warning intermittent timeout (cause unknown); -Online suites need a 1.12.2 mod list; perf; two PCs; real
 launcher install; coexistence with MixinBooter/UniMixins (we bundle Mixin 0.8.7).
+
+## MCo-op 0.1.1 release checks for 1.12.2 Forge (2026-12-23)
+
+- The legacy title hook runs at the end of GuiMainMenu.initGui() and uses actionPerformed for input.
+- The requested menu is always enabled on the standard title screen, including profiles with the former titleButton setting. Updated the design, CoopWorlds, TitleScreenMixin, DropIn, loader metadata, packaged icon, version and release checks. The loader logs menu readiness once after attaching the button.
+- The user approved publication after testing. See docs/VERIFICATION.md for the artifact, forced tests and development client checks. Keep the existing loader and Java requirements.

@@ -81,20 +81,6 @@ public final class CoopWorlds {
         COOP_SERVERS.put(server, Boolean.TRUE);
     }
 
-    /** {@code config/dropin/coop.json}: {@code "titleButton": false} hides the title-screen button (DESIGN 4.15). */
-    public static boolean titleButton() {
-        Path file = CONFIG_DIR.resolve("coop.json");
-        if (Files.isRegularFile(file)) {
-            try {
-                JsonObject json = new JsonParser().parse(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
-                return !json.has("titleButton") || json.get("titleButton").getAsBoolean();
-            } catch (IOException | RuntimeException e) {
-                return true;
-            }
-        }
-        return true;
-    }
-
     /** A boolean of {@code config/dropin/coop.json}, e.g. {@code bulkSyncOverRelay}; the default when absent or unreadable. */
     public static boolean configFlag(String name, boolean fallback) {
         JsonElement value = configValue(name);

@@ -1,6 +1,6 @@
 package dropin.mixin.mc;
 
-import dropin.mc.coop.CoopWorlds;
+import dropin.mc.DropIn;
 import dropin.mc.menu.CoopWorldsScreen;
 import dropin.mc.menu.ui.DButton;
 import net.minecraft.client.gui.GuiButton;
@@ -29,9 +29,6 @@ public abstract class TitleScreenMixin extends GuiScreen {
     @Inject(method = "initGui", at = @At("TAIL"))
     private void dropin$coopWorldsButton(CallbackInfo ci) {
         dropin$coopButton = null;
-        if (!CoopWorlds.titleButton()) {
-            return;
-        }
         String title = CoopWorldsScreen.titleText();
         int topPos = this.height / 4 + 48;
         int x = this.width / 2 + 104;
@@ -49,6 +46,7 @@ public abstract class TitleScreenMixin extends GuiScreen {
         button.id = -4200;
         dropin$coopButton = button;
         this.buttonList.add(button);
+        DropIn.reportMenuReady();
     }
 
     @Inject(method = "actionPerformed", at = @At("HEAD"), cancellable = true)

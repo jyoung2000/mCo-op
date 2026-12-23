@@ -351,7 +351,7 @@ Own implementation (MIT), modelled on how AutoModpack works; no AutoModpack code
 - **World details.** Selecting a world on the Co-op Worlds screen shows two tabs. **Players:** head from the skin, name, owner badge, "playing now" / "last seen". **Mods:** the manifest's mod names and versions, with "missing here" / "extra here" marks against the local `mods/` folder.
 - **Heads on the world's row** (Co-op Worlds screen, for every player of the world): owner first, then admins, then the rest, online before offline. A player who is in the session right now (the host, or listed in the record's `pl`, §4.3) has a **green ring** and full brightness; the others are dimmed. The owner has an outer **gold ring**, an admin an outer **aqua ring**. Hovering a head shows name, role and online/offline. Heads that do not fit are counted ("+3").
 - **Skins** come from the game's own skin lookup by UUID. Offline or unknown profiles show the default skin; no skin files are stored or sent by DropIn.
-- **Other mods and the title screen.** The button is added by a mixin and laid out relative to the vanilla buttons. Mods that replace the title screen can hide it, so the screen is also reachable from a "Co-op Worlds" button on the Singleplayer world list. Config `titleButton` (default on) turns the title-screen button off.
+- **Other mods and the title screen.** The mixin always adds Co-op Worlds beside the standard title buttons. As of 0.1.1, the old `titleButton` setting is ignored. Packs that replace the title screen can hide its buttons, so the Singleplayer world list also has a Co-op Worlds button.
 
 ---
 
