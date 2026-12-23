@@ -8,15 +8,29 @@ public partial class MainWindow
     private readonly GitHubUpdates github = new();
     private UpdateCatalog catalog = UpdateCatalog.Bundled;
     private readonly DispatcherTimer updateTimer = new() { Interval = TimeSpan.FromHours(1) };
+    private readonly DispatcherTimer retryTimer = new() { Interval = TimeSpan.FromSeconds(8) };
+    private readonly HashSet<Profile> waitingForClose = [];
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
+        retryTimer.Tick += async (_, _) =>
+        {
+            if (!IsEnabled || installing || launching || scanning != null) return;
+            if (waitingForClose.Any(profile => !Installer.InUse(profile))) await Refresh();
+        };
         updateTimer.Tick += async (_, _) =>
         {
             if (IsEnabled && !installing && !launching && scanning == null) await Refresh(check: true);
         };
         updateTimer.Start();
         await Refresh(check: true);
+    }
+
+    private void WaitForClose(Plan plan)
+    {
+        if (!plan.CanAutoRepair || !Installer.InUse(plan.Profile)) return;
+        waitingForClose.Add(plan.Profile);
+        retryTimer.Start();
     }
 
     private async void CheckClick(object sender, RoutedEventArgs e) => await Refresh(check: true);
@@ -45,7 +59,7 @@ public partial class MainWindow
     private void UpdateButtons()
     {
         bool idle = !installing && !launching && scanning == null;
-        int other = result.Plans.Count(p => p.SameVersionBuild);
+        int other = result.Plans.Count(p => p.SameVersionBuild && !p.NeedsRepair);
         IncludeOther.Visibility = other > 0 ? Visibility.Visible : Visibility.Collapsed;
         IncludeOther.IsEnabled = idle;
         IncludeOther.Content = $"Include same-version builds ({other})";

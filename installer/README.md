@@ -1,13 +1,21 @@
 # MCo-op Installer for Windows
 
-Run [MCo-op Installer 0.1.5](https://github.com/jyoung2000/mCo-op/releases/download/installer-v0.1.5/MCo-op-Installer.exe) on Windows 10 or 11 x64. It includes the .NET runtime, the five [MCo-op 0.1.0 pre-release jars](https://github.com/jyoung2000/mCo-op/releases) and matching Fabric API builds. It works offline. The mod itself can download native libraries when first used.
+Run [MCo-op Installer 0.1.6](https://github.com/jyoung2000/mCo-op/releases/download/installer-v0.1.6/MCo-op-Installer.exe) on Windows 10 or 11 x64. It includes the .NET runtime, the five [MCo-op 0.1.1 pre-release jars](https://github.com/jyoung2000/mCo-op/releases) and matching Fabric API builds. It works offline. The mod itself can download native libraries when first used.
 
 1. Close Minecraft and back up your worlds. An existing supported modded profile is enough. For vanilla, follow the listed loader requirements in your launcher, start the profile once and rescan after closing Minecraft.
 2. Check the profile, game version, loader, and game directory. Use **Add folder** to browse or paste a path if your profile is missing. A custom location is remembered until the window closes.
-3. Click **Install**. Fabric profiles also get Fabric API when missing. **Installed** counts profiles with a recognized MCo-op jar, including different builds and profiles that need attention. **Verified** means the jar matches the published release.
+3. Click **Install**. Fabric profiles also get Fabric API when missing. **Installed** counts profiles that pass the game, loader, client menu and dependency checks. **Verified** means the jar also matches the published release.
 4. Profiles with **Launch** appear first in **All** and **Installed**. Click **Launch** and choose **Co-op Worlds** on the title screen. Profiles that need setup appear below the playable ones.
 
-**Launch** rechecks the profile and uses your own launcher and account. It leaves jars and worlds alone. Standard Prism and MultiMC instances launch by folder ID. Modern Modrinth uses its instance ID and ATLauncher uses the instance name. If prompted, locate your trusted launcher executable. For Minecraft Launcher, CurseForge, older Modrinth profiles or folders without a usable instance ID, choose the displayed profile inside the launcher and press **Play**.
+**Launch** rechecks the profile and uses your own launcher and account. Standard Prism and MultiMC instances launch by folder ID. Modern Modrinth uses its instance ID and ATLauncher uses the instance name. If prompted, locate your trusted launcher executable. For Minecraft Launcher, CurseForge, older Modrinth profiles or folders without a usable instance ID, choose the displayed profile inside the launcher and press **Play**.
+
+## Automatic repair and launch status
+
+Scans and pre-launch checks look for missing loader code, an incorrect game build, missing Co-op Worlds screens or menu hooks, and missing Fabric API. With a single identifiable broken MCo-op jar, the installer backs it up in the profile’s `MCo-op backups` folder, restores a compatible build and checks the result. A truncated archive can be recovered under the exact release filename. If only Fabric API is missing, the installer adds it without replacing the mod. Empty profiles stay empty until you choose to install.
+
+Grey **Launch** means the installer is busy or the profile needs attention. Close Minecraft and leave the installer open to retry a locked repair automatically. If a profile stays grey, check **All** and **Scan details** for duplicates, shared folders, a newer incompatible build or conflicting dependencies. Resolve the conflict and click **Rescan**. Green means the files passed inspection. Other mods and your launcher's Java settings can still affect startup.
+
+During a direct launch the installer watches new output in that profile's `logs/latest.log` and checks for new client crash reports for up to two minutes. **Stop** stops the indicator and leaves the client running. MCo-op 0.1.1 reports when it adds the title button. Older builds may start without sending confirmation. On 26.3 the button appears to the left of **Singleplayer** and can read **Co** on small screens. The old `titleButton` setting no longer hides it. The Singleplayer world list also has a Co-op Worlds button.
 
 ### Removing or replacing MCo-op
 
@@ -57,4 +65,4 @@ The build verifies the files pinned in [catalog.json](catalog.json), fetching mi
 
 Publish installer releases as `installer-vX.Y.Z` with the asset `MCo-op-Installer.exe` and a matching file version. Only stable installer releases qualify. Mod releases may be pre-releases. Keep the tag and asset suffixes in [catalog.json](catalog.json), changing the three-part mod version in both. The updater chooses the highest compatible version number for each release line. New Minecraft versions, naming conventions or changed loader requirements need a catalog and installer update. Keep the version, game and loader markers in the mod manifest and jar. Check prerequisites and the published SHA-256 before changing bundled builds.
 
-MCo-op is [MIT licensed](../LICENSE) and includes e4mc by Skye. The embedded mod jars are unchanged, with their bundled libraries and notices. See the [Forge 1.12.2 release notes](https://github.com/jyoung2000/mCo-op/releases/tag/v0.1.0-mc1.12.2-forge) for additional library licenses. Fabric API is Apache-2.0 licensed and includes its license in each jar.
+MCo-op is [MIT licensed](../LICENSE) and includes e4mc by Skye. The embedded mod jars are unchanged, with their bundled libraries and notices. See the [Forge 1.12.2 release notes](https://github.com/jyoung2000/mCo-op/releases/tag/v0.1.1-mc1.12.2-forge) for additional library licenses. Fabric API is Apache-2.0 licensed and includes its license in each jar.

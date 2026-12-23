@@ -17,6 +17,7 @@ public partial class MainWindow : Window
     private CancellationTokenSource? scanning;
     private bool installing;
     private bool launching;
+    private CancellationTokenSource? launchWait;
     private string? lastLaunch;
     private long lastLaunchTime;
     private string lastReport = "";
@@ -34,14 +35,14 @@ public partial class MainWindow : Window
         public string Folder => Profile.Folder;
         public string Detail => Plan.Detail;
         public string Action => Plan.Action;
-        public Visibility LaunchVisibility => Plan.CanLaunch ? Visibility.Visible : Visibility.Collapsed;
+        public Visibility LaunchVisibility => Plan.HasMod ? Visibility.Visible : Visibility.Collapsed;
         public Visibility OptionsVisibility => Plan.HasMod ? Visibility.Visible : Visibility.Collapsed;
         public string OptionsName => $"Manage MCo-op · {Name}";
-        public Visibility FileVisibility => Plan.State == State.Different || (Plan.CanLaunch && !Plan.CanInstall)
+        public Visibility FileVisibility => (Plan.State == State.Different && !Plan.NeedsRepair) || (Plan.CanLaunch && !Plan.CanInstall)
             ? Visibility.Collapsed : Visibility.Visible;
-        public int FileWidth => Plan.CanLaunch ? 80 : 130;
+        public int FileWidth => Plan.HasMod && Plan.CanInstall ? 80 : 130;
         public string LaunchName => $"Launch · {Name}";
-        public string LaunchHint => $"Play {Name} with {Profile.Launcher}\n{Folder}";
+        public string LaunchHint => Plan.CanLaunch ? $"Play {Name} with {Profile.Launcher}\n{Folder}" : Detail;
         public string Accessible => $"{Action} · {Name}";
         public bool Active => Plan.CanInstall;
         public string Hint => Active ? $"{(Plan.Previous == null ? "Install" : "Back up and replace")} in {Profile.Mods}\n{string.Join("\n", Plan.Files.Select(f => f.Name))}" : Detail;
@@ -78,13 +79,15 @@ public partial class MainWindow : Window
 
     private async void ScanClick(object sender, RoutedEventArgs e)
     {
-        if (scanning != null) scanning.Cancel();
+        if (launchWait != null) launchWait.Cancel();
+        else if (scanning != null) scanning.Cancel();
         else await Refresh();
     }
 
     private void Busy(bool busy)
     {
         Progress.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
+        All.IsEnabled = Ready.IsEnabled = Installed.IsEnabled = Incompatible.IsEnabled = !busy;
         CheckUpdates.IsEnabled = SelfUpdate.IsEnabled = Cards.IsEnabled = Add.IsEnabled = Report.IsEnabled = !busy;
         InstallAll.IsEnabled = UpdateAll.IsEnabled = IncludeOther.IsEnabled = false;
         Rescan.IsEnabled = !installing && !launching;
@@ -121,6 +124,34 @@ public partial class MainWindow : Window
             result = await Task.Run(() => Scanner.Scan(roots, cts.Token, progress, catalog: catalog));
             Roots = roots;
             added.UnionWith(discovered);
+            var repairs = InstallBatch.Repairs(result.Plans);
+            retryTimer.Stop();
+            waitingForClose.Clear();
+            int repaired = 0;
+            if (repairs.Length > 0)
+            {
+                cts.Token.ThrowIfCancellationRequested();
+                installing = true;
+                Busy(true);
+                Rescan.Content = "Rescan";
+                Render();
+                Message($"Checking and repairing {repairs.Length} MCo-op profile(s)…");
+                var outcomes = await Task.Run(() => InstallBatch.RunAsync(repairs, roots, catalog, github, progress));
+                repaired = outcomes.Count(o => o.Error == null);
+                lastReport = "Automatic repair\n" + string.Join("\n", outcomes.Select(o =>
+                    $"{o.Before.Profile.Name} — {o.Error ?? "Repaired"}\n{o.Before.Profile.Mods}" +
+                    (o.Backup == null ? "" : $"\nBackup: {o.Backup}"))) + "\n\n";
+                result = await Task.Run(() => Scanner.Scan(roots, catalog: catalog));
+                foreach (var failure in outcomes.Where(o => o.Error != null))
+                {
+                    int index = result.Plans.FindIndex(p => p.Profile == failure.Before.Profile && p.NeedsRepair);
+                    if (index < 0) continue;
+                    var plan = result.Plans[index];
+                    WaitForClose(plan);
+                    result.Plans[index] = plan with { Detail = waitingForClose.Contains(plan.Profile)
+                        ? "Close Minecraft to finish automatic repair." : $"Repair pending. {failure.Error}" };
+                }
+            }
             string summary = $"{result.Plans.Count} profiles checked";
             if (result.Notices.Count != 0) summary += $"  •  {result.Notices.Count} scan notices";
             if (manual != null)
@@ -128,12 +159,14 @@ public partial class MainWindow : Window
                 bool here = result.Plans.Any(p => ContainsPath(manual, p.Profile.Folder) || ContainsPath(p.Profile.Folder, manual));
                 summary = here ? $"Added {manual}" : $"No profile matched {manual}. Check Scan details.";
             }
+            if (repairs.Length > 0) summary += $"  •  Repaired {repaired} of {repairs.Length}  •  See Scan details";
             Message(summary);
         }
         catch (OperationCanceledException) { Message("Scan canceled. Showing previous results."); }
         catch (Exception ex) { Message($"Scan failed. {ex.Message}"); }
         finally
         {
+            installing = false;
             scanning = null;
             Busy(false);
             Render();
@@ -148,7 +181,7 @@ public partial class MainWindow : Window
     {
         var plans = result.Plans;
         int ready = plans.Count(p => p.IsNewInstall);
-        int installed = plans.Count(p => p.HasMod);
+        int installed = plans.Count(p => p.CanLaunch);
         Summary.Text = $"{ready} ready   •   {installed} installed   •   {plans.Count - ready - installed} need setup";
         foreach (var button in new[] { All, Ready, Installed, Incompatible })
             button.Background = new SolidColorBrush((string)button.Tag == filter ? Color.FromRgb(64, 105, 64) : Color.FromRgb(76, 77, 86));
@@ -158,16 +191,17 @@ public partial class MainWindow : Window
         Incompatible.Content = $"Not compatible ({plans.Count(p => p.Incompatible)})";
         var rows = plans.Where(p => filter switch
         {
-            "Installed" => p.HasMod,
+            "Installed" => p.CanLaunch,
             "Incompatible" => p.Incompatible,
             "Ready" => p.IsNewInstall,
             _ => true
-        }).Select(p => new Row(p)).ToArray();
+        }).Select(p => new Row(p.NeedsRepair && waitingForClose.Contains(p.Profile)
+            ? p with { State = State.Blocked, Detail = "Close Minecraft to finish automatic repair." } : p)).ToArray();
         Cards.ItemsSource = rows;
         Empty.Visibility = rows.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         EmptyTitle.Text = plans.Count == 0 ? "No Minecraft profiles found" :
             filter == "Ready" ? "No new installs ready" :
-            filter == "Incompatible" ? "All game and loader versions are supported" : "No MCo-op jars found";
+            filter == "Incompatible" ? "All game and loader versions are supported" : "No playable MCo-op installations";
         EmptyText.Text = plans.Count == 0 ? "Launch a supported Minecraft instance once, then use Add folder to select your launcher or instance directory." :
             "Choose All to see your other profiles and setup requirements.";
         Report.Content = result.Notices.Count == 0 ? "Scan details" : $"Scan details ({result.Notices.Count})";
@@ -196,7 +230,8 @@ public partial class MainWindow : Window
 
     private async void LaunchClick(object sender, RoutedEventArgs e)
     {
-        var row = (Row)((Button)sender).DataContext;
+        var button = (Button)sender;
+        var row = (Row)button.DataContext;
         if (!row.Plan.CanLaunch || installing || scanning != null || launching) return;
         if (lastLaunch == row.Folder && Environment.TickCount64 - lastLaunchTime < 8000)
         {
@@ -204,12 +239,31 @@ public partial class MainWindow : Window
             return;
         }
         launching = true;
+        button.Tag = "Checking…";
         Busy(true);
+        using var wait = new CancellationTokenSource();
+        launchWait = wait;
+        bool refreshAfterLaunch = false;
         Message($"Checking {row.Name} before launch…");
         try
         {
             var roots = Roots;
-            var profile = await Task.Run(() => ClientLauncher.Recheck(row.Plan, roots, catalog));
+            var current = await Task.Run(() => Scanner.Scan(roots, only: row.Plan.Profile, catalog: catalog).Plans.SingleOrDefault());
+            refreshAfterLaunch = current?.CanLaunch != true || current.Removable != row.Plan.Removable;
+            if (!IsLoaded) return;
+            if (current?.CanAutoRepair == true)
+            {
+                button.Tag = "Repairing…";
+                Message($"Repairing {row.Name} before launch…");
+                installing = true;
+                var outcome = (await Task.Run(() => InstallBatch.RunAsync([current], roots, catalog, github))).Single();
+                installing = false;
+                if (outcome.Error != null) throw new IOException(outcome.Error);
+                if (outcome.Backup != null) lastReport = $"Repaired {row.Name}\nBackup: {outcome.Backup}\n\n";
+                current = outcome.After;
+            }
+            if (current?.CanLaunch != true) throw new IOException(current?.Detail ?? "Profile changed. Rescan before launching.");
+            var profile = current.Profile;
             if (!IsLoaded) return;
             var request = ClientLauncher.Resolve(profile);
             if (request == null)
@@ -221,23 +275,71 @@ public partial class MainWindow : Window
                 };
                 if (picker.ShowDialog(this) != true) { Message("Launch canceled."); return; }
                 request = ClientLauncher.Resolve(profile, picker.FileName)!;
+                // Files may have changed while the launcher picker was open.
+                await Task.Run(() => ClientLauncher.Recheck(current, roots, catalog));
+                if (!IsLoaded) return;
             }
+            Installer.RequireClosed(profile);
+            var monitor = new LaunchWatch(profile);
+            button.Tag = "Launching…";
+            Message($"Launching {row.Name} through {request.Launcher}…");
             using var process = Process.Start(request.Command) ?? throw new IOException($"Could not start {request.Launcher}.");
             lastLaunch = row.Folder;
             lastLaunchTime = Environment.TickCount64;
-            Message(request.Direct ? $"Requested {row.Name} in {request.Launcher}. Check the launcher for any prompts." :
-                $"Select {row.Name} in {request.Launcher} and click Play.");
+            Rescan.Content = "Stop";
+            Rescan.ToolTip = "Stop waiting for startup. Minecraft will stay open.";
+            Rescan.IsEnabled = true;
+            var timer = Stopwatch.StartNew();
+            while (timer.Elapsed.TotalSeconds < 120)
+            {
+                await Task.Delay(750, wait.Token);
+                var state = await Task.Run(monitor.Poll, wait.Token);
+                if (state == LaunchState.MenuReady) { Message($"Co-op Worlds loaded in {row.Name}."); return; }
+                if (state == LaunchState.Crashed)
+                {
+                    refreshAfterLaunch = true;
+                    Message($"Minecraft crashed in {row.Name}. Check crash-reports in the game folder.");
+                    return;
+                }
+                if (state == LaunchState.Waiting && !request.Direct)
+                {
+                    Message($"Select {row.Name} in {request.Launcher} and click Play.");
+                    if (timer.Elapsed.TotalSeconds >= 4) return;
+                }
+                else
+                {
+                    var stage = state == LaunchState.Starting ? "Minecraft started. Waiting for Co-op Worlds" : $"Waiting for {request.Launcher}";
+                    Message($"{stage}  •  {row.Name}  •  {(int)timer.Elapsed.TotalSeconds}s");
+                }
+            }
+            refreshAfterLaunch = true;
+            Message($"Could not confirm Co-op Worlds in {row.Name}. Check the launcher and game log.");
         }
+        catch (OperationCanceledException) { Message("Stopped waiting. Minecraft can continue starting."); }
         catch (Exception ex)
         {
+            refreshAfterLaunch = true;
             Message($"Could not launch {row.Name}. {ex.Message}");
             if (IsLoaded) MessageBox.Show(this, ex.Message, "Could not launch Minecraft", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         finally
         {
+            installing = false;
+            if (refreshAfterLaunch && IsLoaded)
+            {
+                try
+                {
+                    result = await Task.Run(() => Scanner.Scan(Roots, catalog: catalog));
+                    foreach (var pending in InstallBatch.Repairs(result.Plans)) WaitForClose(pending);
+                }
+                catch (Exception ex) { result = new([], []); Message($"Rescan failed. {ex.Message}"); }
+            }
+            button.Tag = "Launch";
+            launchWait = null;
+            Rescan.ToolTip = "Search launcher folders and any folders you added";
             launching = false;
             Busy(false);
-            UpdateButtons();
+            if (refreshAfterLaunch) Render(); else UpdateButtons();
         }
     }
 
@@ -253,7 +355,7 @@ public partial class MainWindow : Window
             Background = new SolidColorBrush(Color.FromRgb(57, 56, 64)), Padding = new Thickness(2)
         };
         var style = (Style)FindResource("ProfileAction");
-        if (row.Plan.State == State.Different)
+        if (row.Plan.State == State.Different && !row.Plan.NeedsRepair)
         {
             var replace = new MenuItem { Header = "Replace…", Style = style };
             replace.Click += async (_, _) => await InstallRow(row);
@@ -276,7 +378,7 @@ public partial class MainWindow : Window
     private async Task InstallRow(Row row)
     {
         if (!row.Active || scanning != null || installing || launching) return;
-        if (row.Plan.State == State.Different && !ConfirmBackup(row, remove: false)) return;
+        if (row.Plan.State == State.Different && !row.Plan.NeedsRepair && !ConfirmBackup(row, remove: false)) return;
         await Apply([row.Plan]);
     }
 
@@ -353,7 +455,7 @@ public partial class MainWindow : Window
     private void OnClosing(object? sender, CancelEventArgs e)
     {
         if (installing) { e.Cancel = true; Message("Finishing file verification before closing…"); }
-        else { updateTimer.Stop(); scanning?.Cancel(); }
+        else { updateTimer.Stop(); retryTimer.Stop(); scanning?.Cancel(); launchWait?.Cancel(); }
     }
 
     private Window Dialog(string title, UIElement body, int width, int height) => new()

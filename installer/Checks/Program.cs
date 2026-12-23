@@ -23,7 +23,7 @@ if (args is ["--scan"])
     var scan = Scanner.Scan(Scanner.Defaults());
     foreach (var row in scan.Plans)
         Console.WriteLine($"{row.Profile.Launcher} {row.Profile.Game} {row.Profile.Loader} {row.State} {row.Detail}");
-    Console.WriteLine($"{scan.Plans.Count} profiles, {scan.Plans.Count(p => p.HasMod)} installed, {scan.Notices.Count} notices, {start.ElapsedMilliseconds} ms");
+    Console.WriteLine($"{scan.Plans.Count} profiles, {scan.Plans.Count(p => p.CanLaunch)} installed, {scan.Notices.Count} notices, {start.ElapsedMilliseconds} ms");
     return;
 }
 
@@ -43,7 +43,7 @@ void Reject(Action operation, string message)
 
 static void Json(string file, object data) => File.WriteAllText(file, JsonSerializer.Serialize(data));
 static string Dir(string path, string child) => Directory.CreateDirectory(Path.Combine(path, child)).FullName;
-static void Jar(string path, string id, string version = "0.1.0")
+static void Jar(string path, string id, string version = "0.1.1")
 {
     using var zip = ZipFile.Open(path, ZipArchiveMode.Create);
     using var output = new StreamWriter(zip.CreateEntry("fabric.mod.json").Open());
@@ -153,7 +153,10 @@ try
     File.Delete(sameName);
     Reject(() => ClientLauncher.Recheck(change, [official], UpdateCatalog.Bundled), "stale launch after removal");
     Check(!Custom().HasMod && Custom().IsNewInstall, "backup counted after active jar removal");
-    Jar(sameName, "dropin");
+    // A playable alternate build must actually contain the menu and the correct loader code.
+    using (var source = Release.For(target.Profile)!.Mod.Open())
+    using (var output = File.Create(sameName)) source.CopyTo(output);
+    using (var alternate = ZipFile.Open(sameName, ZipArchiveMode.Update)) alternate.CreateEntry("custom-build.txt");
     Check(Custom().CanLaunch && Custom().State == State.Different, "Launch available for alternate build");
     Check(Scanner.Scan([official]).Plans.First().CanLaunch, "launchable alternate build should sort first");
     var sameNameHash = Payload.Digest(sameName);
@@ -230,6 +233,7 @@ try
     try { Scanner.Scan([root], cancel.Token); throw new Exception("cancellation ignored"); }
     catch (OperationCanceledException) { checks++; }
     await UpdateChecks.Run(root, Check);
+    await RepairChecks.Run(root, Check);
     LaunchChecks.Run(root, Check);
     DiscoveryChecks.Run(root, Check);
     foreach (var row in Scanner.Scan([matrix]).Plans)

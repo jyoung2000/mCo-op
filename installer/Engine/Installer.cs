@@ -27,10 +27,18 @@ public static class Installer
     }
 
     // Read the top-level mod manifest only. Never load code or unpack a mod.
-    private static (Kind Kind, string Version) Identify(string path)
+    private static (Kind Kind, string Version) Identify(string path, string? managedName)
     {
         string name = Path.GetFileName(path).ToLowerInvariant();
-        using var zip = ZipFile.OpenRead(path);
+        ZipArchive archive;
+        try { archive = ZipFile.OpenRead(path); }
+        catch (InvalidDataException) when (name.Equals(managedName, StringComparison.OrdinalIgnoreCase))
+        {
+            // A truncated managed archive has no readable mod ID. Only recover the
+            // exact catalog filename, retaining the original in MCo-op backups.
+            return (Kind.Coop, "");
+        }
+        using var zip = archive;
         if (zip.GetEntry("dropin/core/ledger/Ledger.class") != null &&
             zip.GetEntry("META-INF/MANIFEST.MF") is {} manifest)
         {
@@ -83,7 +91,7 @@ public static class Installer
         var coop = new List<string>();
         InstalledJar? removable = null;
         Plan Block(string reason) => new(p, State.Blocked,
-            coop.Count == 0 ? reason : $"MCo-op installed. {reason}", [], coop.Count != 0) { Removable = removable };
+            coop.Count == 0 ? reason : $"MCo-op file found. {reason}", [], coop.Count != 0) { Removable = removable };
         if (p.SetupIssue != null) return Block(p.SetupIssue);
         var release = Release.For(p, catalog);
         Version? installedVersion = null;
@@ -121,7 +129,7 @@ public static class Installer
                             problem ??= $"Check linked mod {Path.GetFileName(path)} before installing.";
                             continue;
                         }
-                        var (kind, version) = Identify(path);
+                        var (kind, version) = Identify(path, release?.Mod.Name);
                         switch (kind)
                         {
                             case Kind.Coop:
@@ -153,19 +161,20 @@ public static class Installer
             bool addApi = p.Loader == "Fabric" && !api;
             var files = new List<Payload>();
             string? previous = null;
-            bool wrongBuild = false;
-            if (removable == null || !StringComparer.OrdinalIgnoreCase.Equals(release.Mod.Hash, removable.Hash))
+            string? issue = removable == null ? null : ModIntegrity.Problem(removable.Path, p);
+            bool dependencyOnly = removable != null && addApi && issue == null;
+            if (!dependencyOnly && (removable == null || !StringComparer.OrdinalIgnoreCase.Equals(release.Mod.Hash, removable.Hash)))
             {
                 if (removable != null)
                 {
-                    wrongBuild = Release.All.Any(r => (r.Game != p.Game || !r.Loaders.ContainsKey(p.Loader))
-                        && StringComparer.OrdinalIgnoreCase.Equals(r.Mod.Hash, removable.Hash));
                     if (installedVersion > release.Version)
-                        return Block($"Keeping newer version {installedVersion}. Available here: {release.Version}.") with { CanLaunch = !addApi && !wrongBuild };
+                        return Block(issue ?? $"Keeping newer version {installedVersion}. Available here: {release.Version}.")
+                            with { CanLaunch = !addApi && issue == null };
                     previous = removable.Path;
                 }
                 files.Add(release.Mod);
             }
+            else if (issue != null) return Block(issue);
             if (addApi) files.Add(release.Api!);
             foreach (var file in files)
             {
@@ -175,7 +184,7 @@ public static class Installer
             }
             bool update = previous != null && installedVersion != null && installedVersion < release.Version;
             string detail = files.Count == 0 ? $"Verified MCo-op {release.Version}" :
-                wrongBuild ? "MCo-op is for a different game or loader. Choose ••• to replace it." :
+                issue != null ? $"Repair needed. {issue}" :
                 update ? $"Update {installedVersion} → {release.Version} • Backup included" :
                 previous != null ? (addApi ? "Different build installed. Fabric API is missing." : "MCo-op installed • Different build") :
                 addApi ? (files.Count == 1 ? "MCo-op installed. Fabric API is missing." : $"MCo-op {release.Version} • Includes Fabric API") :
@@ -184,7 +193,8 @@ public static class Installer
             return new(p, files.Count == 0 ? State.Installed : update ? State.Update : previous != null ? State.Different : State.Ready,
                 detail, files.ToArray(), coop.Count != 0)
                 { Removable = removable, SameVersionBuild = previous != null && installedVersion == release.Version,
-                  CanLaunch = coop.Count == 1 && !addApi && !wrongBuild };
+                  NeedsRepair = issue != null || (removable != null && addApi),
+                  CanLaunch = removable != null && !addApi && issue == null };
         }
         catch (Exception ex) when (Scanner.Recoverable(ex)) { return Block(ex.Message); }
     }
@@ -198,6 +208,7 @@ public static class Installer
             if (fresh == null || fresh.State != selected.State || !fresh.Files.SequenceEqual(selected.Files) ||
                 fresh.Removable != selected.Removable)
                 throw new IOException("Profile or mods changed. Scan again before installing.");
+            RequireClosed(fresh.Profile);
             return Commit(fresh, downloaded);
         });
     }
@@ -210,8 +221,29 @@ public static class Installer
             var fresh = Scanner.Scan(roots, only: selected.Profile, catalog: catalog).Plans.SingleOrDefault();
             if (fresh?.Removable != jar)
                 throw new IOException("Profile or MCo-op jar changed. Rescan before removing.");
+            RequireClosed(fresh.Profile);
             return BackUp(fresh.Profile, jar);
         });
+    }
+
+    public static bool InUse(Profile profile)
+    {
+        foreach (var name in new[] { "latest.log", "debug.log" })
+        {
+            var path = Path.Combine(profile.Folder, "logs", name);
+            if (!File.Exists(path)) continue;
+            try { using var probe = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static void RequireClosed(Profile profile)
+    {
+        if (InUse(profile)) throw new IOException("Minecraft may be running. Close this profile before changing its files.");
     }
 
     private static T WithInstallerLock<T>(Func<T> action)
@@ -261,7 +293,11 @@ public static class Installer
                     output.Flush(true);
                 }
                 if (!file.Matches(temp)) throw new IOException($"Integrity check failed for {file.Name}.");
+                if (file.Name.StartsWith("MCo-op-", StringComparison.OrdinalIgnoreCase)
+                    && ModIntegrity.Problem(temp, p) is {} issue)
+                    throw new InvalidDataException(issue);
             }
+            RequireClosed(p);
             if (plan.Replacement is {} previous) backup = BackUp(p, previous);
             foreach (var (file, temp, target) in staged)
             {

@@ -618,3 +618,16 @@ Built from the same base as `mcoop/main` (`9dafba6`) on Windows x64 with .NET SD
 Cleanroom's first LAN host crashed during Kirino startup. LWJGL reported incompatible native libraries and a missing `FT_Get_BDF_Charset_ID`. The focused retry loaded FreeType 2.14.3 from the LWJGL native directory and passed. The normal M0 rerun and separate M1 drop-in passed. The original DLL selection was not captured, so the intermittent startup failure remains unexplained. The M0 rerun reused the cached production guard task. The core suites were executed separately with forced test execution.
 
 These checks used local development clients. Public relays, a full milestone sweep and production multiplayer across separate machines were outside this run. The release changes the installer only.
+
+## MCo-op 0.1.1 release checks for 26.3 Fabric and NeoForge (2026-12-23)
+
+- Ran gradlew.bat build :core:test --rerun --console=plain --max-workers=2 and scripts/jarcheck.ps1. The build passed and the release archive includes dropin_coop.png and the client menu classes. 208 core tests passed with zero failures. The opt-in RealRelayOnlineTest was skipped.
+- Ran scripts/selftest.ps1 -Suite m1 -Only for each local scenario. Passed menu (24.2s), menu.neoforge (23.6s), drop-in.fabric-neoforge (37.7s). Each menu run reported the new button-ready message. The join used two local development clients. Public relay and full milestone coverage were outside this run.
+- MCo-op-0.1.1.jar SHA-256 38dd5b9bc1a70900668d1e31ee7ac148629f3f1e08fcb5c666b34e4f12ef0137
+
+### Installer 0.1.6
+
+- Built the self-contained Windows x64 installer with the five release archives. Across all five builds, 1,059 core tests passed. Each of the eight loader and game combinations passed its menu test.
+- All 244 installer checks passed in disposable folders. Both packaged WPF runs (bulk and manual) checked installation, updating or replacing, removal, counts, backup hashes, a locked NeoForge profile with the screen class removed, disabled Launch and automatic repair after release of the lock.
+- Reproduced two early 26.3 jars that declared the mod but lacked the menu. A real Prism Fabric repair and a Modrinth update preserved the original hashes in backups. The packaged Launch command started both clients, the new log signal reached the installer, and Co-op Worlds was visible beside Singleplayer in both. The Modrinth client opened the co-op list with 227 mods loaded. The active NeoForge singleplayer profile was left alone while locked. NeoForge menu and join checks above used dedicated development clients.
+- A green button reports file readiness. Live confirmation uses new client log output. Custom title replacements, Java selection and unrelated modpack behavior are outside the installer checks.

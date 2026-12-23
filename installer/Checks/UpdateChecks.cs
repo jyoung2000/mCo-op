@@ -18,9 +18,19 @@ internal static class UpdateChecks
                 writer.Write(text);
             }
             Add("META-INF/MANIFEST.MF", $"Implementation-Version: {version}\r\nBuilt-On-Minecraft: {game}\r\n");
-            Add("dropin/core/ledger/Ledger.class", "");
-            Add("fabric.mod.json", JsonSerializer.Serialize(new { id = "dropin", version }));
-            Add(loader, "");
+            using var payload = Release.All.First(r => r.Game == "26.3").Mod.Open();
+            using var original = new ZipArchive(payload, ZipArchiveMode.Read);
+            foreach (var name in new[] { "dropin/core/ledger/Ledger.class", "dropin/mc/menu/CoopWorldsScreen.class",
+                "dropin/mixin/mc/TitleScreenMixin.class", "dropin/mixin/mc/SelectWorldScreenMixin.class",
+                "dropin/fabric/DropInFabric.class", "dropin/neoforge/DropInNeoForge.class", "dropin/mc/DropIn.class", "dropin.mixins.json" })
+            {
+                using var input = original.GetEntry(name)!.Open();
+                using var output = zip.CreateEntry(name).Open();
+                input.CopyTo(output);
+            }
+            Add("fabric.mod.json", JsonSerializer.Serialize(new { id = "dropin", version,
+                entrypoints = new { main = new[] { "dropin.fabric.DropInFabric" } }, mixins = new[] { "dropin.mixins.json" } }));
+            Add(loader, "modId = \"dropin\"\n[[mixins]]\nconfig = \"dropin.mixins.json\"");
         }
         return buffer.ToArray();
     }
@@ -75,7 +85,7 @@ internal static class UpdateChecks
         var catalog = await client.CheckAsync();
         check(catalog.Installer?.Version.ToString() == "1.2.3", "installer version, asset and prerelease filters");
         check(catalog.Mods.Single(r => r.Game == "26.3").Version.ToString() == ver, "numeric version order, draft, wrong asset");
-        check(catalog.Mods.Single(r => r.Game == "1.21.1").Version.ToString() == "0.1.0", "older release selected");
+        check(catalog.Mods.Single(r => r.Game == "1.21.1").Version == Release.All.Single(r => r.Game == "1.21.1").Version, "older release selected");
         check(catalog.Mods.Single(r => r.Game == "1.20.1").Version.ToString() == "1.0.2", "Forge/Fabric line");
         check(catalog.Mods.Single(r => r.Loaders.ContainsKey("Cleanroom")).Version.ToString() == "0.3.1", "Cleanroom line");
         check(catalog.Mods.Single(r => r.Game == "1.12.2" && r.Loaders.ContainsKey("Forge")).Version.ToString() == "0.3.0", "Forge line");

@@ -4,7 +4,7 @@
     <EmbeddedResource Include="../payload/*.jar" LogicalName="%(Filename)%(Extension)" />
     <InternalsVisibleTo Include="Checks" />
   </ItemGroup>
-  <Target Name="RequirePayload" BeforeTargets="BeforeBuild" Condition="!Exists('../payload/MCo-op-0.1.0.jar')">
+  <Target Name="RequirePayload" BeforeTargets="BeforeBuild" Condition="!Exists('../payload/MCo-op-0.1.1.jar')">
     <Error Text="Run installer/build.ps1 to acquire and verify the release jars." />
   </Target>
 </Project>

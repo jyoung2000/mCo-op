@@ -76,6 +76,8 @@ public sealed record Plan(Profile Profile, State State, string Detail, Payload[]
 {
     public bool CanInstall => State is State.Ready or State.Different or State.Update;
     public bool CanLaunch { get; init; }
+    public bool NeedsRepair { get; init; }
+    public bool CanAutoRepair => NeedsRepair && CanInstall && Removable != null;
     public InstalledJar? Removable { get; init; }
     public InstalledJar? Replacement => State is State.Different or State.Update ? Removable : null;
     public string? Previous => Replacement?.Path;
@@ -86,6 +88,7 @@ public sealed record Plan(Profile Profile, State State, string Detail, Payload[]
     public bool Incompatible => Profile.SetupIssue != null || Release.For(Profile)?.Accepts(Profile) != true;
     public string Action => State switch
     {
+        State.Different or State.Update when NeedsRepair => "Repair",
         State.Update => "Update",
         State.Installed => "Installed",
         State.Different => "Replace…",

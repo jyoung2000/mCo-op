@@ -2,9 +2,9 @@
 
 MCo-op turns a Minecraft Java Edition singleplayer world into a co-op world shared between friends.
 
-**[Download the Windows x64 installer](https://github.com/jyoung2000/mCo-op/releases/download/installer-v0.1.5/MCo-op-Installer.exe)** · [Installer release notes](https://github.com/jyoung2000/mCo-op/releases/tag/installer-v0.1.5) · [Manual installation](#manual-installation)
+**[Download the Windows x64 installer](https://github.com/jyoung2000/mCo-op/releases/download/installer-v0.1.6/MCo-op-Installer.exe)** · [Installer release notes](https://github.com/jyoung2000/mCo-op/releases/tag/installer-v0.1.6) · [Manual installation](#manual-installation)
 
-Installer **0.1.5** detects vanilla and modded Minecraft Java profiles, lists playable ones first and checks GitHub for updates. It includes the **MCo-op 0.1.0 pre-release** and Fabric API for offline installation. Back up important worlds before playing.
+Installer **0.1.6** detects vanilla and modded Minecraft Java profiles, lists playable ones first and checks GitHub for updates. It includes the **MCo-op 0.1.1 pre-release** and Fabric API for offline installation. Back up important worlds before playing.
 
 - Every friend keeps a copy of the world. Whoever is playing hosts; friends drop in and out.
 - When the host quits, another player takes over without losing the world. If the host crashes, a friend takes over.
@@ -16,25 +16,25 @@ Installer **0.1.5** detects vanilla and modded Minecraft Java profiles, lists pl
 
 | Minecraft Java Edition | Supported mod loaders | Java | Manual download |
 | --- | --- | --- | --- |
-| 26.3 | Fabric Loader 0.20.1+ or NeoForge 26.3.0.103+ | 25 | [26.3 jar](https://github.com/jyoung2000/mCo-op/releases/tag/v0.1.0) |
-| 1.21.1 | Fabric Loader 0.20.1+ or NeoForge 21.1.200+ | 21 | [1.21.1 jar](https://github.com/jyoung2000/mCo-op/releases/tag/v0.1.0-mc1.21.1) |
-| 1.20.1 | Fabric Loader 0.20.1+ or Forge 47.4.29+ | 17 | [1.20.1 jar](https://github.com/jyoung2000/mCo-op/releases/tag/v0.1.0-mc1.20.1) |
-| 1.12.2 | Forge 14.23.5.2847+ | 8 | [1.12.2 Forge jar](https://github.com/jyoung2000/mCo-op/releases/tag/v0.1.0-mc1.12.2-forge) |
-| 1.12.2 | Cleanroom 0.7.16-alpha | 25 | [1.12.2 Cleanroom jar](https://github.com/jyoung2000/mCo-op/releases/tag/v0.1.0-mc1.12.2-cleanroom) |
+| 26.3 | Fabric Loader 0.20.1+ or NeoForge 26.3.0.103+ | 25 | [26.3 jar](https://github.com/jyoung2000/mCo-op/releases/tag/v0.1.1) |
+| 1.21.1 | Fabric Loader 0.20.1+ or NeoForge 21.1.200+ | 21 | [1.21.1 jar](https://github.com/jyoung2000/mCo-op/releases/tag/v0.1.1-mc1.21.1) |
+| 1.20.1 | Fabric Loader 0.20.1+ or Forge 47.4.29+ | 17 | [1.20.1 jar](https://github.com/jyoung2000/mCo-op/releases/tag/v0.1.1-mc1.20.1) |
+| 1.12.2 | Forge 14.23.5.2847+ | 8 | [1.12.2 Forge jar](https://github.com/jyoung2000/mCo-op/releases/tag/v0.1.1-mc1.12.2-forge) |
+| 1.12.2 | Cleanroom 0.7.16-alpha | 25 | [1.12.2 Cleanroom jar](https://github.com/jyoung2000/mCo-op/releases/tag/v0.1.1-mc1.12.2-cleanroom) |
 
 Choose a loader built for the exact Minecraft version in the table. Fabric also requires [Fabric API](https://modrinth.com/mod/fabric-api/versions). The two 1.12.2 jars are **different**. The Forge build bundles Mixin and may conflict with MixinBooter or UniMixins.
 
 ## Windows installation
 
 1. Close Minecraft. If you already have a supported modded profile, keep your launcher setup. No separate mod or dependency downloads are needed.
-2. Run [MCo-op-Installer.exe](https://github.com/jyoung2000/mCo-op/releases/download/installer-v0.1.5/MCo-op-Installer.exe). The Windows executable includes the .NET runtime.
+2. Run [MCo-op-Installer.exe](https://github.com/jyoung2000/mCo-op/releases/download/installer-v0.1.6/MCo-op-Installer.exe). The Windows executable includes the .NET runtime.
 3. Find your profile in **All**. The installer checks Minecraft Launcher, Prism Launcher, MultiMC, CurseForge, Modrinth and ATLauncher. For other locations, use **Add folder** to pick a folder, paste a path or **Scan drives**. Vanilla profiles show the loader required for a supported version. Set up that loader and Java in your launcher, start the profile once, close the game and click **Rescan**. Give different modded versions separate game directories.
 4. Check the game version, loader and path. Click **Install** to add MCo-op and any missing Fabric API. If the installer flags e4mc, remove standalone e4mc first. MCo-op already includes its tunnel.
 5. Open **Installed**, choose **Launch** on the profile you want and select **Co-op Worlds** on the title screen. The launcher handles sign-in. For launchers that open their home screen, select the named profile and press **Play**.
 
 ## Updating and managing profiles
 
-The installer checks GitHub on startup and hourly while idle. In 0.1.2 through 0.1.4, click **Check updates** and then **Update installer 0.1.5**. If you have 0.1.1 or earlier, download the latest installer once to get automatic checks.
+The installer checks GitHub on startup and hourly while idle. In 0.1.2 through 0.1.5, click **Check updates** and then **Update installer 0.1.6**. If you have 0.1.1 or earlier, download the latest installer once to get automatic checks.
 
 | Control | What it does |
 | --- | --- |
@@ -46,7 +46,9 @@ The installer checks GitHub on startup and hourly while idle. In 0.1.2 through 0
 | **Update installer** | Appears for a newer installer. Downloads it, verifies it, backs up the old executable and restarts. |
 | **Not compatible** | Shows unsupported Minecraft versions, missing loaders and loader versions that need updating. |
 
-**Installed** counts profiles with a detected MCo-op jar, including other builds. **Verified** means the jar matches the published download. Use **••• → Replace** to back up and replace a different build. **Scan details** lists results and backup paths. Use **Rescan** after changing files outside the installer. [Installer details and backup recovery](installer/README.md)
+**Installed** counts profiles that pass the file checks. **Verified** means the jar also matches the published download. When a scan finds a broken MCo-op installation, it backs up the old jar before replacing it and adds missing Fabric API when needed. If Minecraft is using the profile, leave the installer open and quit the game to let repair finish. **Scan details** lists results and backup paths. [Installer details and backup recovery](installer/README.md)
+
+**Launch** stays grey during checks, repair and startup. The progress bar and timer track startup. MCo-op 0.1.1 reports when it adds **Co-op Worlds** to the title screen. On 26.3, look to the left of **Singleplayer**. Narrow windows may show **Co**. If a modpack replaces the title screen, open **Singleplayer** to find the second button.
 
 ## Manual installation
 

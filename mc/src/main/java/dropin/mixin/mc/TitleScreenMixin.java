@@ -1,6 +1,6 @@
 package dropin.mixin.mc;
 
-import dropin.mc.coop.CoopWorlds;
+import dropin.mc.DropIn;
 import dropin.mc.menu.CoopWorldsScreen;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /**
  * DESIGN 4.4: a "Co-op Worlds" button beside Singleplayer, laid out relative to the vanilla button
  * ({@code createNormalMenuOptions(int topPos, int spacing)} puts Singleplayer at {@code width / 2 - 100, topPos},
- * 200 wide). It sits in the free space to the right, so it cannot overlap a vanilla button; on a window too
+ * 200 wide). Use the left side because development clients add a Test World button on the right. On a window too
  * narrow for the label it shrinks to a small square with a tooltip.
  */
 @Mixin(TitleScreen.class)
@@ -26,19 +26,17 @@ public abstract class TitleScreenMixin extends Screen {
 
     @Inject(method = "createNormalMenuOptions", at = @At("HEAD"))
     private void dropin$coopWorldsButton(int topPos, int spacing, CallbackInfoReturnable<Integer> cir) {
-        if (!CoopWorlds.titleButton()) {
-            return;
-        }
-        int x = this.width / 2 + 104;
-        int room = this.width - x - 4;
+        int right = this.width / 2 - 104;
+        int room = right - 4;
         int wanted = this.font.width(CoopWorldsScreen.TITLE) + 12;
+        int width = room >= wanted ? Math.min(room, Math.max(wanted, 98)) : 20;
         Button.Builder builder = Button.builder(room >= wanted ? CoopWorldsScreen.TITLE : Component.literal("Co"),
                 button -> this.minecraft.gui.setScreen(new CoopWorldsScreen(this)));
-        if (room >= wanted) {
-            builder.bounds(x, topPos, Math.min(room, Math.max(wanted, 98)), 20);
-        } else {
-            builder.bounds(x, topPos, 20, 20).tooltip(Tooltip.create(CoopWorldsScreen.TITLE));
+        builder.bounds(right - width, topPos, width, 20);
+        if (room < wanted) {
+            builder.tooltip(Tooltip.create(CoopWorldsScreen.TITLE));
         }
         this.addRenderableWidget(builder.build());
+        DropIn.reportMenuReady();
     }
 }

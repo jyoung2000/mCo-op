@@ -143,6 +143,9 @@ public sealed class GitHubUpdates
             jar.GetEntry("dropin/core/ledger/Ledger.class") == null || jar.GetEntry(loader) == null ||
             (release.Loaders.ContainsKey("Fabric") && jar.GetEntry("fabric.mod.json") == null))
             throw new InvalidDataException("The downloaded jar does not match this Minecraft version and loader.");
+        foreach (var name in release.Loaders.Keys)
+            if (ModIntegrity.Problem(jar, release.Game, name) is {} problem)
+                throw new InvalidDataException(problem);
         return data.ToArray();
     }
 

@@ -103,7 +103,7 @@ try {
         }
     }
     if (!$ReplacementJars) {
-        $ReplacementJars = @($catalog[1].mod.name, $catalog[2].mod.name) |
+        $ReplacementJars = @($catalog[0].mod.name, $catalog[0].mod.name) |
             ForEach-Object { Join-Path $installer "payload\$_" }
     }
     $replacements = for ($i = 0; $i -lt $ReplacementJars.Count; $i++) {
@@ -116,6 +116,12 @@ try {
         $oldName = if ($i) { 'dropin-0.1.0+mc26.3.jar' } else { $catalog[0].mod.name }
         $oldPath = Join-Path $mods.FullName $oldName
         Copy-Item -LiteralPath $ReplacementJars[$i] -Destination $oldPath
+        # Keep the alternate builds playable. Wrong-game and incomplete jars are now repaired on discovery.
+        $jar = [IO.Compression.ZipFile]::Open($oldPath, [IO.Compression.ZipArchiveMode]::Update)
+        try { $null = $jar.CreateEntry("fixture-$i.txt") } finally { $jar.Dispose() }
+        if ($loader -like 'Fabric*') {
+            Copy-Item -LiteralPath (Join-Path $installer "payload\$($catalog[0].api.name)") -Destination $mods.FullName
+        }
         [pscustomobject]@{Name=$name; Game=$dir.FullName; Hash=(Get-FileHash -LiteralPath $oldPath).Hash}
     }
     if ($Bulk) {
@@ -124,18 +130,20 @@ try {
         @{gameVersion='1.21.11';name="Unsupported $token";baseModLoader=@{name='Fabric-0.20.1'}} |
             ConvertTo-Json | Set-Content -LiteralPath (Join-Path $unsupported.FullName 'minecraftinstance.json')
         foreach ($case in $replacements) {
-            $old = Get-ChildItem -LiteralPath (Join-Path $case.Game 'mods') -Filter '*.jar'
+            $old = Get-ChildItem -LiteralPath (Join-Path $case.Game 'mods') -Filter '*.jar' | Where-Object Name -NotLike 'fabric-api*'
             $jar = [IO.Compression.ZipFile]::Open($old.FullName, [IO.Compression.ZipArchiveMode]::Update)
             try {
                 $jar.GetEntry('META-INF/MANIFEST.MF').Delete()
                 $writer = [IO.StreamWriter]::new($jar.CreateEntry('META-INF/MANIFEST.MF').Open())
-                try { $writer.WriteLine('Implementation-Version: 0.0.9') } finally { $writer.Dispose() }
+                try { $writer.WriteLine('Implementation-Version: 0.0.9'); $writer.WriteLine('Built-On-Minecraft: 26.3') } finally { $writer.Dispose() }
             } finally { $jar.Dispose() }
             $case.Hash = (Get-FileHash -LiteralPath $old.FullName).Hash
         }
         $process = Start-Process -FilePath $exe -ArgumentList @('--folder', ('"' + $testRoot + '"')) -PassThru
     } else {
-        $process = Start-Process -FilePath $exe -PassThru
+        # Automatic repairs must never operate on a user's real profiles during this test.
+        $emptyRoot = New-Item -ItemType Directory -Path (Join-Path $testRoot 'empty')
+        $process = Start-Process -FilePath $exe -ArgumentList @('--folder', ('"' + $emptyRoot.FullName + '"')) -PassThru
     }
     $null = $process.WaitForInputIdle(20000)
     for ($i=0; $i -lt 150 -and $process.MainWindowHandle -eq [IntPtr]::Zero; $i++) {
@@ -263,6 +271,28 @@ try {
     Assert-LaunchReady $fixture.Name
     if ((Get-InstalledCount) -ne $expected) { throw 'Wrong count after reinstall' }
     Write-Output 'PASS menu, cancel, remove, backup, Fabric API, installed count, rescan and reinstall'
+    $fixture = $cases | Where-Object { $_.Name -like '00 26.3 NeoForge *' } | Select-Object -First 1
+    $game = Split-Path $fixture.Mods
+    $modPath = Join-Path $fixture.Mods $fixture.Files[0].name
+    $jar = [IO.Compression.ZipFile]::Open($modPath, [IO.Compression.ZipArchiveMode]::Update)
+    try { $jar.GetEntry('dropin/mc/menu/CoopWorldsScreen.class').Delete() } finally { $jar.Dispose() }
+    $damagedHash = (Get-FileHash -LiteralPath $modPath).Hash
+    $log = New-Item -ItemType Directory -Path (Join-Path $game 'logs')
+    $held = [IO.File]::Open((Join-Path $log.FullName 'latest.log'), 'Create', 'ReadWrite', 'ReadWrite')
+    try {
+        Invoke-InstallerControl 'Rescan'
+        $null = Wait-InstallerControl '+ Add folder'
+        $null = Wait-InstallerControl "Launch · $($fixture.Name)" $false -Button
+        if ((Get-InstalledCount) -ne ($expected - 1)) { throw 'Damaged copy counted' }
+        if ((Get-FileHash -LiteralPath $modPath).Hash -ne $damagedHash) { throw 'Changed open game' }
+    } finally { $held.Dispose() }
+    # Closing the game alone must trigger a fresh check, backup and repair.
+    Assert-LaunchReady $fixture.Name
+    if ((Get-InstalledCount) -ne $expected) { throw 'Missing repaired profile' }
+    $copies = @(Get-ChildItem -LiteralPath (Join-Path $game 'MCo-op backups') -Filter '*.bak')
+    if ($copies.Count -ne 1 -or (Get-FileHash -LiteralPath $copies[0].FullName).Hash -ne $damagedHash) { throw 'Wrong repair backup' }
+    if ((Get-FileHash -LiteralPath $modPath).Hash -ne $fixture.Files[0].hash) { throw 'Wrong repair payload' }
+    Write-Output 'PASS grey Launch during locked repair, automatic recovery on close, backup and launchable count'
 } finally {
     if ($process -and !$process.HasExited) {
         $null = $process.CloseMainWindow()

@@ -83,11 +83,19 @@
                      Margin="6,0,0,0" Padding="0" AutomationProperties.Name="{Binding OptionsName}" ToolTip="Manage MCo-op"/>
              <Button Content="{Binding Action}" Visibility="{Binding FileVisibility}" IsEnabled="{Binding Active}" Background="{Binding ButtonColor}" Click="InstallClick"
                      Width="{Binding FileWidth}" Height="40" Margin="6,0,0,0" Padding="4,3" AutomationProperties.Name="{Binding Accessible}" ToolTip="{Binding Hint}" ToolTipService.ShowOnDisabled="True"/>
-             <Button Visibility="{Binding LaunchVisibility}" Background="#40772C" Click="LaunchClick"
-                     Width="130" Height="40" Margin="6,0,0,0" Padding="4,3" AutomationProperties.Name="{Binding LaunchName}" ToolTip="{Binding LaunchHint}">
+             <Button Visibility="{Binding LaunchVisibility}" IsEnabled="{Binding Plan.CanLaunch}" Click="LaunchClick" Tag="Launch"
+                     Width="130" Height="40" Margin="6,0,0,0" Padding="4,3" AutomationProperties.Name="{Binding LaunchName}" ToolTip="{Binding LaunchHint}" ToolTipService.ShowOnDisabled="True">
+              <Button.Style>
+               <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                <Setter Property="Background" Value="#40772C"/>
+                <Style.Triggers>
+                 <Trigger Property="IsEnabled" Value="False"><Setter Property="Background" Value="#686871"/></Trigger>
+                </Style.Triggers>
+               </Style>
+              </Button.Style>
               <StackPanel Orientation="Horizontal">
-               <Path Data="M0,0 L10,6 L0,12 Z" Fill="#FFFBEF" VerticalAlignment="Center" Margin="0,0,9,0"/>
-               <TextBlock Text="Launch"/>
+               <Path Data="M0,0 L10,6 L0,12 Z" Fill="#FFFBEF" VerticalAlignment="Center" Margin="0,0,6,0"/>
+               <TextBlock Text="{Binding Tag, RelativeSource={RelativeSource AncestorType=Button}}"/>
               </StackPanel>
              </Button>
             </StackPanel>
