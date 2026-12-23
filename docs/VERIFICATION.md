@@ -592,3 +592,10 @@ Built from the same base as `mcoop/main` (`9dafba6`) on Windows x64 with .NET SD
 - Modrinth App 0.23.5 started the selected Minecraft 26.3 Fabric modpack using the instance ID in its launcher database. The game log showed dropin 0.1.0 and the title screen displayed Co-op Worlds. Closed both test clients without opening a world or installing a replacement.
 - The 145 installer checks covered argument handling, profile rechecks, missing dependencies, conflicts, alternate builds, all eight game and loader combinations and prior update checks. Packaged UI Automation verified an enabled Launch control and no enabled duplicate installation for each verified profile after installation, replacement and rescan.
 - MultiMC and ATLauncher command construction was tested with fixtures. The Minecraft Launcher, CurseForge and older Modrinth fallback paths open the launcher for profile selection. Those launchers were not exercised end to end. No multiplayer session was tested.
+
+## Windows installer 0.1.4 — 2026-12-23
+
+- Reproduced a new installation appearing before a launchable profile. All 148 checks passed after the change, including alternate builds and installed profiles missing Fabric API.
+- The packaged bulk GUI test confirmed that two updated profiles appeared ahead of eight new installation targets. Install all, Update all and the rescan checks passed.
+- The individual GUI test also passed for all eight new installations and two replacements, with backups and counts verified.
+- On the local machine, the All tab showed three Launch buttons above the three Install buttons on startup and after Rescan. No changes were made to the local Minecraft profiles.

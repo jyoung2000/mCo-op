@@ -2,9 +2,9 @@
 
 MCo-op turns a Minecraft Java Edition singleplayer world into a co-op world shared between friends.
 
-**[Download the Windows x64 installer](https://github.com/jyoung2000/mCo-op/releases/download/installer-v0.1.3/MCo-op-Installer.exe)** · [Installer release notes](https://github.com/jyoung2000/mCo-op/releases/tag/installer-v0.1.3) · [Manual installation](#manual-installation)
+**[Download the Windows x64 installer](https://github.com/jyoung2000/mCo-op/releases/download/installer-v0.1.4/MCo-op-Installer.exe)** · [Installer release notes](https://github.com/jyoung2000/mCo-op/releases/tag/installer-v0.1.4) · [Manual installation](#manual-installation)
 
-Installer **0.1.3** lets you launch installed profiles and checks GitHub for new mod and installer releases. It includes the **MCo-op 0.1.0 pre-release** for offline installation. Back up important worlds before playing.
+Installer **0.1.4** lists profiles with a **Launch** button first in **All** and **Installed**. It checks GitHub for new mod and installer releases and includes the **MCo-op 0.1.0 pre-release** for offline installation. Back up important worlds before playing.
 
 - Every friend keeps a copy of the world. Whoever is playing hosts; friends drop in and out.
 - When the host quits, another player takes over without losing the world. If the host crashes, a friend takes over.
@@ -27,14 +27,14 @@ Choose a loader built for the exact Minecraft version in the table. Fabric also 
 ## Windows installation
 
 1. Set up a supported loader and Java version in your launcher. Start the profile once, then close Minecraft. Give different modded versions separate game directories.
-2. Run [MCo-op-Installer.exe](https://github.com/jyoung2000/mCo-op/releases/download/installer-v0.1.3/MCo-op-Installer.exe). It includes the .NET runtime, all five jars and the matching Fabric API builds.
+2. Run [MCo-op-Installer.exe](https://github.com/jyoung2000/mCo-op/releases/download/installer-v0.1.4/MCo-op-Installer.exe). It includes the .NET runtime, all five jars and the matching Fabric API builds.
 3. Find your profile in **All**. The installer checks common locations for Minecraft Launcher, Prism, MultiMC, CurseForge, Modrinth and ATLauncher. For a custom location, choose **Add folder** and browse or paste the path to your launcher or instance folder.
 4. Check the game version, loader and path. Click **Install** to add MCo-op and any missing Fabric API. If the installer flags e4mc, remove standalone e4mc first. MCo-op already includes its tunnel.
 5. Open **Installed**, choose **Launch** on the profile you want and select **Co-op Worlds** on the title screen. The launcher handles sign-in. For launchers that open their home screen, select the named profile and press **Play**.
 
 ## Updating and managing profiles
 
-The installer checks GitHub on startup and hourly while idle. In 0.1.2, click **Check updates** and then **Update installer 0.1.3**. If you have 0.1.1 or earlier, download the latest installer once to get automatic checks.
+The installer checks GitHub on startup and hourly while idle. In 0.1.2 or 0.1.3, click **Check updates** and then **Update installer 0.1.4**. If you have 0.1.1 or earlier, download the latest installer once to get automatic checks.
 
 | Control | What it does |
 | --- | --- |

@@ -72,7 +72,8 @@ public sealed class Scanner
             plans[i] = Installer.Inspect(p, shared, token, catalog);
             progress?.Report($"Checked {Interlocked.Increment(ref complete)} of {targets.Count} profiles");
         });
-        return new(plans.OrderBy(p => p.State).ThenBy(p => p.Profile.Name, Paths).ToList(), scan.notices);
+        return new(plans.OrderByDescending(p => p.CanLaunch)
+            .ThenBy(p => p.State).ThenBy(p => p.Profile.Name, Paths).ToList(), scan.notices);
     }
 
     // Accept a launcher, an instance, a game directory, mods, or a version subdirectory.

@@ -172,6 +172,14 @@ try {
         [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::AutomationIdProperty,'All'))
     Invoke-InstallerControl $all.Current.Name
     if ($Bulk) {
+        $controls = $window.FindAll([Windows.Automation.TreeScope]::Descendants,
+            [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::Button))
+        $actions = @($controls | ForEach-Object { $_.Current.Name } | Where-Object { $_ -match '^(Launch|Install) · ' })
+        if ($actions.Count -ne $replacements.Count + $cases.Count -or
+            ($actions | Select-Object -First $replacements.Count | Where-Object { $_ -notlike 'Launch · *' })) {
+            throw "Launchable profiles should come before new installations. Found $actions"
+        }
+        Write-Output "PASS launchable profiles first in All after update"
         Invoke-InstallerControl "Install all ($($cases.Count))"
         $null = Wait-InstallerControl '+ Add folder'
         $expected += $cases.Count

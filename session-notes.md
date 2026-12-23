@@ -713,3 +713,7 @@ core: `ledger/Deltas.java`, `ledger/Ledger.java` (`entries`, `hasMerged`, `trunc
 - User approved publishing 0.1.3 after testing. Added installer/Engine/ClientLauncher.cs, instance IDs and launch eligibility, a primary Launch button in App and launch checks in Checks. Alternate builds retain a separate backup and replace control. Updated version metadata and both READMEs.
 - Prism and MultiMC use the application root and instance folder ID. Modrinth uses the instance ID from its read-only launcher index. The existing launchers own login and Java startup. No game credentials are needed by the installer.
 - Both Prism and Modrinth started the correct local 26.3 Fabric clients through Launch. The Modrinth pack showed Co-op Worlds. The early Prism M0 build did not. Original jars were left in place. See docs/VERIFICATION.md for the remaining launcher limits.
+
+## Installer 0.1.4 — Launchable profiles first (2026-12-23)
+- Scanner orders profiles by CanLaunch first, then by the existing state and name order. All and Installed inherit the same order. Ready still lists profiles eligible for a new installation.
+- User approved publishing 0.1.4 after testing. Updated installer version metadata, both READMEs, scanner and GUI checks. Verified the packaged build on disposable profiles and the real profile list. See docs/VERIFICATION.md for results.

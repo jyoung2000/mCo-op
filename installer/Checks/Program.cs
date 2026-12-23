@@ -119,11 +119,16 @@ try
     Check(backup != null && Payload.Digest(backup) == oldHash && !File.Exists(old), "backup not retained");
     Check(Custom().State == State.Installed, "replacement failed");
     Check(Custom().HasMod && !Custom().CanInstall, "replacement should be installed and verified");
+    Check(Scanner.Scan([official]).Plans.First().CanLaunch, "new install sorted above a launchable profile");
     var apiFile = Directory.GetFiles(mods, "fabric-api*.jar").Single();
     File.Delete(apiFile);
     Check(Custom().Action == "Add API", "missing API repair");
     Check(!Custom().CanLaunch, "cannot launch without Fabric API");
     Check(Custom().HasMod && !Custom().IsNewInstall, "missing API hid the installed mod");
+    var installed = Scanner.Scan([official, matrix]).Plans.Where(p => p.HasMod).ToArray();
+    Check(installed.Length == all.Plans.Count + 1 && installed.Last().Profile.Folder == custom
+        && installed.SkipLast(1).All(p => p.CanLaunch),
+        "profile missing Fabric API sorted above launchable profiles in Installed");
     Jar(apiFile, "fabric-api", "0.92.6+1.20.1");
     Check(Custom().State == State.Blocked, "wrong API version");
     Check(Custom().HasMod && !Custom().CanInstall, "wrong API hid the mod or allowed a write");
@@ -147,6 +152,7 @@ try
     Check(!Custom().HasMod && Custom().IsNewInstall, "backup counted after active jar removal");
     Jar(sameName, "dropin");
     Check(Custom().CanLaunch && Custom().State == State.Different, "Launch available for alternate build");
+    Check(Scanner.Scan([official]).Plans.First().CanLaunch, "launchable alternate build should sort first");
     var sameNameHash = Payload.Digest(sameName);
     var replaced = Installer.Install(Custom(), [official]);
     Check(replaced != null && Payload.Digest(replaced) == sameNameHash, "same-name backup");
