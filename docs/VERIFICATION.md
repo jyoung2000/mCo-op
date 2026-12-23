@@ -653,3 +653,9 @@ iroh-java (0.1.0 to 0.1.2) is Java 17 class files (major 61) with `java.lang.Rec
 `netty-incubator-codec-classes-quic` 0.0.74 references 11 Netty classes that Forge's `netty-all` 4.1.9.Final lacks
 (`jdeps -verbose:class`). The owner chose to keep Cleanroom as the 1.12.2 build. The release notes say it does not load
 on regular Forge. Still not run: the release jar in a real Cleanroom install, `-Online`, `perf`, two real PCs.
+
+## MCo-op 0.1.1 release checks for 1.12.2 Cleanroom (2026-12-23)
+
+- Ran gradlew.bat build :core:test --rerun --console=plain --max-workers=2 and scripts/jarcheck.ps1. The build passed and the release archive includes dropin_coop.png and the client menu classes. 212 core tests passed with zero failures. The opt-in RealRelayOnlineTest was skipped.
+- Ran scripts/selftest.ps1 -Suite m1 -Only for each local scenario. Passed menu (18.0s), drop-in.cleanroom-cleanroom (29.2s). Each menu run reported the new button-ready message. The join used two local development clients. Public relay and full milestone coverage were outside this run.
+- MCo-op-0.1.1+mc1.12.2.jar SHA-256 5849e1ae94b256204f53c282c517636dd710ceaf38521bf55526b985e24eeeef

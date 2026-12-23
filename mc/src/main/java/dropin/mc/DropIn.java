@@ -10,6 +10,15 @@ import org.slf4j.LoggerFactory;
 /** Common entry point, called once by each loader's entry class. */
 public final class DropIn {
     public static final Logger LOGGER = LoggerFactory.getLogger("dropin");
+    private static boolean menuReported;
+
+    /** On the client thread, once per game launch, after adding the title button. */
+    public static void reportMenuReady() {
+        if (!menuReported) {
+            menuReported = true;
+            LOGGER.info("MCo-op: Co-op Worlds button ready");
+        }
+    }
 
     private static final DevSwitches SWITCHES = DevSwitches.fromSystemProperties(Agnos.isDevelopmentEnvironment());
     private static volatile Runnable clientTickHook;

@@ -880,3 +880,9 @@ Not run: -Online suites (need a 1.12.2 Forge mod list), perf, two PCs, productio
 Follow-ups: 26.3 and 1.21.1 sync-extras still sum both connections (passes only while B is idle); the hang watcher
 (`jstack` of a game whose log is silent 120 s) lived in a scratch script, worth a `-HangDump` switch in selftest.ps1;
 the integrity watchdog (1200 s) outlives the orchestrator's kill, so a hang there leaves no dump.
+
+## MCo-op 0.1.1 release checks for 1.12.2 Cleanroom (2026-12-23)
+
+- The legacy title hook runs at the end of GuiMainMenu.initGui() and uses actionPerformed for input.
+- The requested menu is always enabled on the standard title screen, including profiles with the former titleButton setting. Updated the design, CoopWorlds, TitleScreenMixin, DropIn, loader metadata, packaged icon, version and release checks. The loader logs menu readiness once after attaching the button.
+- The user approved publication after testing. See docs/VERIFICATION.md for the artifact, forced tests and development client checks. Keep the existing loader and Java requirements.
