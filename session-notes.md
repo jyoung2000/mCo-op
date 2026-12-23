@@ -730,3 +730,9 @@ core: `ledger/Deltas.java`, `ledger/Ledger.java` (`entries`, `hasMerged`, `trunc
 - The user approved publication after testing. See docs/VERIFICATION.md for the artifact, forced tests and development client checks. Keep the existing loader and Java requirements.
 - The 0.1.6 installer checks the Minecraft build, loader registration, menu classes and mixins before counting a profile. Automatic repairs run on scan and at Launch, preserve backups, protect open games and retry locked profiles. The UI disables Launch while busy and waits for a new button-ready log line. Updated Engine, App, Checks, catalog, version, READMEs and verification notes.
 - The two affected Prism jars shared a version label with later builds but were missing the entire screen. A first 26.3 development run also caught a Test World overlap. Preserve the left-hand placement and run the secondary loader menu checks when the title UI changes.
+
+## 26.3 right-side menu and MCo-op 0.1.2 (2026-12-23)
+
+- The user requested right-side placement and approved publishing the 26.3 mod and updating all three local 26.3 profiles after testing. This supersedes the previous left-side placement. Installer 0.1.6 can fetch the new release through Check updates. Its offline payload remains at 0.1.1.
+- Checked the NeoForge 26.3.0.103 patched TitleScreen source. In `private int createNormalMenuOptions(int topPos, int spacing)`, Singleplayer uses `.bounds(this.width / 2 - 100, topPos, 200, 20)`. Under `SharedConstants.IS_RUNNING_IN_IDE`, Test World uses `.bounds(singleplayerButton.getX() + singleplayerButton.getWidth() + 2, topPos, 20, 20)`. Reserve that extra 22 pixels only when it appears.
+- Changed TitleScreenMixin, the M1 menu scenario, gradle.properties, both READMEs and the verification notes. Keep the direct placement assertion and both menu runs in future checks.

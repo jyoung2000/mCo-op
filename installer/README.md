@@ -15,7 +15,9 @@ Scans and pre-launch checks look for missing loader code, an incorrect game buil
 
 Grey **Launch** means the installer is busy or the profile needs attention. Close Minecraft and leave the installer open to retry a locked repair automatically. If a profile stays grey, check **All** and **Scan details** for duplicates, shared folders, a newer incompatible build or conflicting dependencies. Resolve the conflict and click **Rescan**. Green means the files passed inspection. Other mods and your launcher's Java settings can still affect startup.
 
-During a direct launch the installer watches new output in that profile's `logs/latest.log` and checks for new client crash reports for up to two minutes. **Stop** stops the indicator and leaves the client running. MCo-op 0.1.1 reports when it adds the title button. Older builds may start without sending confirmation. On 26.3 the button appears to the left of **Singleplayer** and can read **Co** on small screens. The old `titleButton` setting no longer hides it. The Singleplayer world list also has a Co-op Worlds button.
+During a direct launch the installer watches new output in that profile's `logs/latest.log` and checks for new client crash reports for up to two minutes. **Stop** stops the indicator and leaves the client running. MCo-op 0.1.1 and later report when they add the title button. Older builds may start without sending confirmation.
+
+For Minecraft 26.3, use **Check updates** and then **Update** to get MCo-op **0.1.2**. It moves **Co-op Worlds** to the right of **Singleplayer**. The offline 0.1.1 build included in installer 0.1.6 places it on the left for 26.3. Both builds show **Co** on narrow screens and ignore the old `titleButton` setting. The Singleplayer world list also has a Co-op Worlds button.
 
 ### Removing or replacing MCo-op
 

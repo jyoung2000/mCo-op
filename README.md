@@ -6,6 +6,8 @@ MCo-op turns a Minecraft Java Edition singleplayer world into a co-op world shar
 
 Installer **0.1.6** detects vanilla and modded Minecraft Java profiles, lists playable ones first and checks GitHub for updates. It includes the **MCo-op 0.1.1 pre-release** and Fabric API for offline installation. Back up important worlds before playing.
 
+**Minecraft 26.3** now uses **MCo-op 0.1.2**. Close the game, click **Check updates** and then **Update** on your 26.3 profile to move Co-op Worlds to the right of Singleplayer. Existing installer 0.1.6 users can do this without downloading another installer.
+
 - Every friend keeps a copy of the world. Whoever is playing hosts; friends drop in and out.
 - When the host quits, another player takes over without losing the world. If the host crashes, a friend takes over.
 - Play offline on your own copy and your changes are merged back the next time you meet.
@@ -16,7 +18,7 @@ Installer **0.1.6** detects vanilla and modded Minecraft Java profiles, lists pl
 
 | Minecraft Java Edition | Supported mod loaders | Java | Manual download |
 | --- | --- | --- | --- |
-| 26.3 | Fabric Loader 0.20.1+ or NeoForge 26.3.0.103+ | 25 | [26.3 jar](https://github.com/jyoung2000/mCo-op/releases/tag/v0.1.1) |
+| 26.3 | Fabric Loader 0.20.1+ or NeoForge 26.3.0.103+ | 25 | [26.3 jar](https://github.com/jyoung2000/mCo-op/releases/tag/v0.1.2) |
 | 1.21.1 | Fabric Loader 0.20.1+ or NeoForge 21.1.200+ | 21 | [1.21.1 jar](https://github.com/jyoung2000/mCo-op/releases/tag/v0.1.1-mc1.21.1) |
 | 1.20.1 | Fabric Loader 0.20.1+ or Forge 47.4.29+ | 17 | [1.20.1 jar](https://github.com/jyoung2000/mCo-op/releases/tag/v0.1.1-mc1.20.1) |
 | 1.12.2 | Forge 14.23.5.2847+ | 8 | [1.12.2 Forge jar](https://github.com/jyoung2000/mCo-op/releases/tag/v0.1.1-mc1.12.2-forge) |
@@ -48,7 +50,7 @@ The installer checks GitHub on startup and hourly while idle. In 0.1.2 through 0
 
 **Installed** counts profiles that pass the file checks. **Verified** means the jar also matches the published download. When a scan finds a broken MCo-op installation, it backs up the old jar before replacing it and adds missing Fabric API when needed. If Minecraft is using the profile, leave the installer open and quit the game to let repair finish. **Scan details** lists results and backup paths. [Installer details and backup recovery](installer/README.md)
 
-**Launch** stays grey during checks, repair and startup. The progress bar and timer track startup. MCo-op 0.1.1 reports when it adds **Co-op Worlds** to the title screen. On 26.3, look to the left of **Singleplayer**. Narrow windows may show **Co**. If a modpack replaces the title screen, open **Singleplayer** to find the second button.
+**Launch** stays grey during checks, repair and startup. The progress bar and timer track startup. MCo-op 0.1.1 and later report when they add **Co-op Worlds** to the title screen. Look to the right of **Singleplayer**. Narrow windows may show **Co**. If a modpack replaces the title screen, open **Singleplayer** to find the second button.
 
 ## Manual installation
 

@@ -631,3 +631,11 @@ These checks used local development clients. Public relays, a full milestone swe
 - All 244 installer checks passed in disposable folders. Both packaged WPF runs (bulk and manual) checked installation, updating or replacing, removal, counts, backup hashes, a locked NeoForge profile with the screen class removed, disabled Launch and automatic repair after release of the lock.
 - Reproduced two early 26.3 jars that declared the mod but lacked the menu. A real Prism Fabric repair and a Modrinth update preserved the original hashes in backups. The packaged Launch command started both clients, the new log signal reached the installer, and Co-op Worlds was visible beside Singleplayer in both. The Modrinth client opened the co-op list with 227 mods loaded. The active NeoForge singleplayer profile was left alone while locked. NeoForge menu and join checks above used dedicated development clients.
 - A green button reports file readiness. Live confirmation uses new client log output. Custom title replacements, Java selection and unrelated modpack behavior are outside the installer checks.
+
+## 26.3 menu placement and MCo-op 0.1.2 (2026-12-23)
+
+- Confirmed the previously locked Prism NeoForge profile repaired itself after exit. The 0.1.6 installer reported one successful repair and three installed profiles. The backup matched the original incomplete jar and the new file matched the 0.1.1 release. Launching that profile loaded the button and opening it displayed Co-op Worlds.
+- MCo-op 0.1.2 moves the button to the right of Singleplayer on 26.3. The M1 test now requires the same row and right-side placement in addition to the existing bounds, overlap, click and list checks.
+- Ran `gradlew.bat build :core:test --rerun --console=plain --max-workers=2` and `scripts/jarcheck.ps1`. Both passed. 208 core tests passed and the opt-in public relay test was skipped.
+- `scripts/selftest.ps1 -Suite m1 -Only` passed for `menu.neoforge` (28.8s), `menu` (Fabric, 24.6s) and `drop-in.fabric-neoforge` (two local clients, 32.3s).
+- MCo-op-0.1.2.jar SHA-256 `98a926ac2f4b7bd50f193eedb8803bb276c0930bb331f18505fbb1b32e259f3a`

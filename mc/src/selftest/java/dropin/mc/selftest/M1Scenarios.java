@@ -197,6 +197,11 @@ final class M1Scenarios {
                 .step("title screen has the button", SHORT_TICKS, () -> titleButton(mc) != null)
                 .action("button overlaps nothing", () -> {
                     Button ours = titleButton(mc);
+                    Button singleplayer = buttonContaining(mc.gui.screen(),
+                            net.minecraft.network.chat.Component.translatable("menu.singleplayer").getString());
+                    require(singleplayer != null && ours.getY() == singleplayer.getY()
+                                    && ours.getX() >= singleplayer.getX() + singleplayer.getWidth(),
+                            "Co-op Worlds must sit to the right of Singleplayer on the same row");
                     require(ours.getX() >= 0 && ours.getX() + ours.getWidth() <= mc.gui.screen().width, "button is off screen");
                     for (GuiEventListener child : mc.gui.screen().children()) {
                         if (child instanceof AbstractWidget other && other != ours && other.visible && overlaps(ours, other)) {
