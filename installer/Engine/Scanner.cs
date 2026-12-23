@@ -15,11 +15,33 @@ public sealed class Scanner
     private static readonly HashSet<string> Skip = new(Paths)
     {
         "mods", "saves", "world", "logs", "assets", "libraries", "resourcepacks", "screenshots",
-        "cache", "caches", "config", "versions", "runtime", "shaderpacks", "backups", "node_modules",
-        ".git", "$Recycle.Bin", "System Volume Information", "Windows", "Program Files", "Program Files (x86)"
+        "cache", "caches", "config", "versions", "runtime", "shaderpacks", "backups", "MCo-op backups", "node_modules",
+        ".git", ".gradle", ".nuget", "$Recycle.Bin", "System Volume Information", "Windows", "Program Files", "Program Files (x86)"
+    };
+
+    private static readonly HashSet<string> DriveSkip = new(Skip, Paths)
+    {
+        "Temp", "tmp", ".cache", ".codex", ".claude", ".vscode", ".m2", ".cargo", ".rustup",
+        "site-packages", "__pycache__", ".venv", ".npm", "npm-cache", "pip", "Docker", "Android",
+        "build-logs", "WinSxS", "WindowsApps", "ProgramData", "Recovery", "PerfLogs"
     };
 
     private Scanner(CancellationToken token) => this.token = token;
+
+    public static IEnumerable<string> LocalDrives()
+    {
+        foreach (var drive in DriveInfo.GetDrives())
+        {
+            try
+            {
+                // Drive for desktop can report a Google Drive mount as a fixed disk.
+                if (drive.DriveType != DriveType.Fixed || !drive.IsReady ||
+                    drive.VolumeLabel.StartsWith("Google Drive", StringComparison.OrdinalIgnoreCase)) continue;
+            }
+            catch (Exception ex) when (Recoverable(ex)) { continue; }
+            yield return drive.Name;
+        }
+    }
 
     public static IEnumerable<string> Defaults()
     {
@@ -30,14 +52,99 @@ public sealed class Scanner
                      "ModrinthApp", "com.modrinth.theseus", "ATLauncher/instances",
                      "CurseForge/minecraft/Instances" })
             yield return Path.Combine(roaming, dir);
-        yield return Path.Combine(local, "ModrinthApp");
+        foreach (var dir in new[] { "ModrinthApp", "com.modrinth.theseus", "PrismLauncher/instances",
+                     "MultiMC/instances", "ATLauncher/instances", "CurseForge/minecraft/Instances" })
+            yield return Path.Combine(local, dir);
+        foreach (var dir in new[] { ".minecraft", "PrismLauncher/instances", "MultiMC/instances",
+                     "ModrinthApp", "ATLauncher/instances" })
+            yield return Path.Combine(home, dir);
+        yield return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Curse/Minecraft/Instances");
         yield return Path.Combine(home, "curseforge/minecraft/Instances");
         yield return Path.Combine(home, "Documents/Curse/Minecraft/Instances");
-        foreach (var drive in DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed))
+        // Standalone packs often ship a private Prism or MultiMC installation.
+        foreach (var folder in PortableInstances(local)) yield return folder;
+        foreach (var drive in LocalDrives())
         foreach (var parent in new[] { "", "Games" })
         foreach (var path in new[] { ".minecraft", "PrismLauncher/instances", "MultiMC/instances",
                      "ModrinthApp", "curseforge/minecraft/Instances", "ATLauncher/instances" })
-            yield return Path.Combine(drive.Name, parent, path);
+            yield return Path.Combine(drive, parent, path);
+    }
+
+    internal static IEnumerable<string> PortableInstances(string local)
+    {
+        var options = new EnumerationOptions
+        {
+            IgnoreInaccessible = true,
+            AttributesToSkip = FileAttributes.System | FileAttributes.ReparsePoint | FileAttributes.Offline
+        };
+        if (!Directory.Exists(local)) yield break;
+        foreach (var pack in Directory.EnumerateDirectories(local, "*", options))
+        {
+            foreach (var launcher in new[] { "Prism", "PrismLauncher", "MultiMC" })
+            {
+                var folder = Path.Combine(pack, launcher, "instances");
+                if (Directory.Exists(folder)) yield return folder;
+            }
+        }
+    }
+
+    private static bool ModrinthCache(string folder) =>
+        Paths.Equals(Path.GetFileName(folder), "meta") && Path.GetDirectoryName(folder) is {} app &&
+        File.Exists(Path.Combine(app, "app.db"));
+
+    // The optional wide search only collects launcher roots. Rechecks before a file
+    // change reuse these roots instead of traversing entire drives again.
+    public static string[] FindLaunchers(IEnumerable<string> drives, CancellationToken token, IProgress<string>? progress = null)
+    {
+        var roots = new System.Collections.Concurrent.ConcurrentDictionary<string, byte>(Paths);
+        var options = new EnumerationOptions
+        {
+            IgnoreInaccessible = true, RecurseSubdirectories = true,
+            AttributesToSkip = FileAttributes.System | FileAttributes.ReparsePoint | FileAttributes.Offline
+        };
+        var markers = new HashSet<string>(Paths) { "mmc-pack.json", "minecraftinstance.json",
+            "launcher_profiles.json", "launcher_profiles_microsoft_store.json", "app.db", "profile.json", "instance.json" };
+        Parallel.ForEach(drives, new ParallelOptions { MaxDegreeOfParallelism = 2, CancellationToken = token }, drive =>
+        {
+            int visited = 0;
+            progress?.Report($"Searching {drive} for Minecraft launchers…");
+            var entries = new System.IO.Enumeration.FileSystemEnumerable<string>(drive,
+                (ref System.IO.Enumeration.FileSystemEntry e) => e.ToFullPath(), options)
+            {
+                ShouldRecursePredicate = (ref System.IO.Enumeration.FileSystemEntry e) =>
+                {
+                    token.ThrowIfCancellationRequested();
+                    if (++visited % 4096 == 0) progress?.Report($"Searching {drive}  •  {visited:N0} folders checked");
+                    return !DriveSkip.Contains(e.FileName.ToString());
+                },
+                ShouldIncludePredicate = (ref System.IO.Enumeration.FileSystemEntry e) => e.IsDirectory
+                    ? e.FileName.Equals("versions", StringComparison.OrdinalIgnoreCase)
+                    : (e.FileName.EndsWith(".json", StringComparison.OrdinalIgnoreCase)
+                        || e.FileName.Equals("app.db", StringComparison.OrdinalIgnoreCase)) && markers.Contains(e.FileName.ToString())
+            };
+            foreach (var path in entries)
+            {
+                token.ThrowIfCancellationRequested();
+                var parent = Path.GetDirectoryName(path)!;
+                try
+                {
+                    bool matched = Path.GetFileName(path).ToLowerInvariant() switch
+                    {
+                        "app.db" => Directory.Exists(Path.Combine(parent, "profiles")),
+                        "profile.json" => Text(Field(Read(path), "metadata"), "game_version") != "",
+                        "instance.json" => Field(Read(path), "launcher").ValueKind == JsonValueKind.Object,
+                        "versions" => !ModrinthCache(parent) && Directory.EnumerateDirectories(path, "*", new EnumerationOptions
+                            { AttributesToSkip = options.AttributesToSkip }).Any(folder =>
+                            File.Exists(Path.Combine(folder, Path.GetFileName(folder) + ".json")) ||
+                            File.Exists(Path.Combine(folder, Path.GetFileName(folder) + ".jar"))),
+                        _ => true
+                    };
+                    if (matched) roots.TryAdd(parent, 0);
+                }
+                catch (Exception ex) when (Recoverable(ex)) { /* Ignore unreadable candidates outside known launcher roots. */ }
+            }
+        });
+        return roots.Keys.Order(Paths).ToArray();
     }
 
     public static ScanResult Scan(IEnumerable<string> roots, CancellationToken token = default,
@@ -56,7 +163,7 @@ public sealed class Scanner
         {
             token.ThrowIfCancellationRequested();
             var profiles = group.DistinctBy(p => (p.Game, p.Loader, p.Version)).ToArray();
-            var modded = profiles.Where(p => p.Loader != "Vanilla").ToArray();
+            var modded = profiles.Where(p => p.Loader != "Vanilla" && p.SetupIssue == null).ToArray();
             bool shared = modded.Select(p => (p.Game, p.Loader)).Distinct().Count() > 1;
             foreach (var p in profiles)
             {
@@ -104,7 +211,7 @@ public sealed class Scanner
             if (!seen.Add(dir)) continue;
             try
             {
-                if (File.GetAttributes(dir).HasFlag(FileAttributes.ReparsePoint)) continue;
+                if (File.GetAttributes(dir).HasFlag(FileAttributes.ReparsePoint) || ModrinthCache(dir)) continue;
                 if (File.Exists(Path.Combine(dir, "mmc-pack.json"))) { Prism(dir); continue; }
                 if (File.Exists(Path.Combine(dir, "minecraftinstance.json"))) { Curse(dir); continue; }
                 if (File.Exists(Path.Combine(dir, "app.db")) && Directory.Exists(Path.Combine(dir, "profiles")))
@@ -173,15 +280,22 @@ public sealed class Scanner
         var cfg = Path.Combine(dir, "instance.cfg");
         var name = File.Exists(cfg) ? File.ReadLines(cfg).Take(400).FirstOrDefault(l => l.StartsWith("name="))?[5..] : null;
         var gameDirs = new[] { "minecraft", ".minecraft" }.Select(s => Path.Combine(dir, s)).Where(Directory.Exists).ToArray();
-        if (gameDirs.Length != 1) throw new InvalidDataException("Launch this instance once and check its game directory.");
         var root = Directory.GetParent(dir)?.Parent;
         var launcher = root == null ? "Prism / MultiMC" :
             File.Exists(Path.Combine(root.FullName, "prismlauncher.cfg")) || Paths.Equals(root.Name, "PrismLauncher")
                 ? "Prism Launcher" :
             File.Exists(Path.Combine(root.FullName, "multimc.cfg")) || Paths.Equals(root.Name, "MultiMC")
                 ? "MultiMC" : "Prism / MultiMC";
-        found.Add(new(launcher, Or(name ?? "", Path.GetFileName(dir)), gameDirs[0], game, loader,
-            Profile.NormalizeVersion(version, game), Path.GetFileName(dir)));
+        found.Add(new(launcher, Or(name ?? "", Path.GetFileName(dir)), gameDirs.Length == 1 ? gameDirs[0] : dir, game, loader,
+            Profile.NormalizeVersion(version, game), Path.GetFileName(dir))
+        {
+            SetupIssue = gameDirs.Length switch
+            {
+                0 => "Launch this instance once to create its game folder, then rescan.",
+                1 => null,
+                _ => "Both minecraft and .minecraft exist. Check the game folder in your launcher."
+            }
+        });
     }
 
     private void Curse(string dir)
@@ -230,15 +344,25 @@ public sealed class Scanner
         {
             var path = Path.Combine(dir, config);
             if (!File.Exists(path)) continue;
-            var profiles = Field(Read(path), "profiles");
+            JsonElement profiles;
+            try { profiles = Field(Read(path), "profiles"); }
+            catch (Exception ex) when (Recoverable(ex))
+            {
+                notices.Add($"{path} — {ex.Message}");
+                continue;
+            }
             if (profiles.ValueKind != JsonValueKind.Object) continue;
             foreach (var entry in profiles.EnumerateObject())
             {
                 var id = Text(entry.Value, "lastVersionId");
                 if (id is "" or "." or ".." || id.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) continue;
-                ids.Add(id);
                 var gameDir = Or(Text(entry.Value, "gameDir"), dir);
-                if (!Path.IsPathFullyQualified(gameDir) || gameDir.StartsWith(@"\\") || !Directory.Exists(gameDir)) continue;
+                ids.Add(id);
+                if (!Path.IsPathFullyQualified(gameDir) || gameDir.StartsWith(@"\\") || !Directory.Exists(gameDir))
+                {
+                    notices.Add($"{id} — Check the game folder in Minecraft Launcher.");
+                    continue;
+                }
                 ReadVersion(versions, id, Or(Text(entry.Value, "name"), id), gameDir);
             }
         }
@@ -253,7 +377,13 @@ public sealed class Scanner
     private void ReadVersion(string versions, string id, string name, string dir)
     {
         var path = Path.Combine(versions, id, id + ".json");
-        if (!File.Exists(path)) return;
+        if (!File.Exists(path))
+        {
+            if (File.Exists(Path.ChangeExtension(path, ".jar")))
+                found.Add(new("Minecraft Launcher", name, dir, id, "Unknown", "")
+                    { SetupIssue = "Version metadata is missing. Run this version in the launcher, then rescan." });
+            return;
+        }
         try
         {
             var data = Read(path);
@@ -283,7 +413,7 @@ public sealed class Scanner
                 game = Or(game, match.Groups["g"].Value);
                 if (loader == "Vanilla") (loader, version) = (Profile.LoaderName(match.Groups["l"].Value), match.Groups["v"].Value);
             }
-            game = Or(game, Text(data, "id"));
+            game = Or(game, Or(Text(data, "id"), id));
             found.Add(new("Minecraft Launcher", name, Path.TrimEndingDirectorySeparator(Path.GetFullPath(dir)), game, loader,
                 Profile.NormalizeVersion(version, game)));
         }

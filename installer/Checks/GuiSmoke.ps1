@@ -34,6 +34,27 @@ function Invoke-InstallerControl([string]$Name) {
     Start-Sleep -Milliseconds 180
 }
 
+function Invoke-ProfileMenu([string]$Name, [string]$Action, [switch]$Verified) {
+    Invoke-InstallerControl "Manage MCo-op · $Name"
+    # WPF exposes context menus in a separate popup window on some systems.
+    $pidQuery = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ProcessIdProperty, $process.Id)
+    $kind = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::MenuItem)
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    do {
+        $windows = [Windows.Automation.AutomationElement]::RootElement.FindAll([Windows.Automation.TreeScope]::Children, $pidQuery)
+        $items = @($windows | ForEach-Object { $_.FindAll([Windows.Automation.TreeScope]::Descendants, $kind) })
+        $item = $items | Where-Object { $_.Current.Name -eq $Action -and $_.Current.IsEnabled } | Select-Object -First 1
+        if ($item) {
+            if ($Verified -and ($items | Where-Object { $_.Current.Name -eq 'Replace…' })) { throw 'Replacement on a verified profile' }
+            $item.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+            Start-Sleep -Milliseconds 180
+            return
+        }
+        Start-Sleep -Milliseconds 120
+    } while ($timer.Elapsed.TotalSeconds -lt 8)
+    throw "Missing menu action $Action on $Name"
+}
+
 function Assert-LaunchReady([string]$Name) {
     $null = Wait-InstallerControl "Launch · $Name" -Button
     # An installed profile must not allow a duplicate install, update or replacement.
@@ -154,7 +175,7 @@ try {
     Invoke-InstallerControl "Installed ($expected)"
     foreach ($case in $replacements) {
         if (!$Bulk) {
-            Invoke-InstallerControl "Replace… · $($case.Name)"
+            Invoke-ProfileMenu $case.Name 'Replace…'
             $dialog = Wait-InstallerControl 'Back up and replace MCo-op?'
             $details = $dialog.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.Condition]::TrueCondition)
             if (!($details | Where-Object { $_.Current.Name.Contains($case.Game) })) { throw 'Wrong replacement target' }
@@ -210,6 +231,31 @@ try {
     foreach ($case in $cases) { Assert-LaunchReady $case.Name }
     Write-Output "PASS Launch enabled and duplicate installs disabled after rescan"
     Write-Output "PASS rescan of $($cases.Count) installations and $($replacements.Count) replacements from baseline $baseline"
+    $fixture = $cases | Where-Object { $_.Files.Count -eq 2 } | Select-Object -First 1
+    $modPath = Join-Path $fixture.Mods $fixture.Files[0].name
+    $apiPath = Join-Path $fixture.Mods $fixture.Files[1].name
+    Invoke-ProfileMenu $fixture.Name 'Remove MCo-op…' -Verified
+    $dialog = Wait-InstallerControl 'Remove MCo-op?'
+    $details = $dialog.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.Condition]::TrueCondition)
+    if (!($details | Where-Object { $_.Current.Name -eq $modPath })) { throw 'Wrong removal target' }
+    Invoke-InstallerControl 'Cancel'
+    Assert-LaunchReady $fixture.Name
+    if (!(Test-Path -LiteralPath $modPath) -or (Get-InstalledCount) -ne $expected) { throw 'Cancel removed a mod' }
+    Invoke-ProfileMenu $fixture.Name 'Remove MCo-op…' -Verified
+    Invoke-InstallerControl 'Back up and remove'
+    $null = Wait-InstallerControl '+ Add folder'
+    if ((Get-InstalledCount) -ne ($expected - 1) -or (Test-Path -LiteralPath $modPath)) { throw 'Incorrect removal count or jar left behind' }
+    $copies = @(Get-ChildItem -LiteralPath (Join-Path (Split-Path $fixture.Mods) 'MCo-op backups') -Filter '*.bak')
+    if ($copies.Count -ne 1 -or (Get-FileHash -LiteralPath $copies[0].FullName).Hash -ne $fixture.Files[0].hash) { throw 'Wrong removal backup' }
+    if ((Get-FileHash -LiteralPath $apiPath).Hash -ne $fixture.Files[1].hash) { throw 'Removal changed Fabric API' }
+    Invoke-InstallerControl 'Rescan'
+    $null = Wait-InstallerControl '+ Add folder'
+    if ((Get-InstalledCount) -ne ($expected - 1)) { throw 'Wrong count after removal rescan' }
+    Invoke-InstallerControl $all.Current.Name
+    Invoke-InstallerControl "Install · $($fixture.Name)"
+    Assert-LaunchReady $fixture.Name
+    if ((Get-InstalledCount) -ne $expected) { throw 'Wrong count after reinstall' }
+    Write-Output 'PASS menu, cancel, remove, backup, Fabric API, installed count, rescan and reinstall'
 } finally {
     if ($process -and !$process.HasExited) {
         $null = $process.CloseMainWindow()

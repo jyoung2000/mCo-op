@@ -1,15 +1,19 @@
 # MCo-op Installer for Windows
 
-Run [MCo-op Installer 0.1.4](https://github.com/jyoung2000/mCo-op/releases/download/installer-v0.1.4/MCo-op-Installer.exe) on Windows 10 or 11 x64. It includes the .NET runtime and the five [MCo-op 0.1.0 pre-release jars](https://github.com/jyoung2000/mCo-op/releases). It works offline. The mod itself can download native libraries when first used.
+Run [MCo-op Installer 0.1.5](https://github.com/jyoung2000/mCo-op/releases/download/installer-v0.1.5/MCo-op-Installer.exe) on Windows 10 or 11 x64. It includes the .NET runtime, the five [MCo-op 0.1.0 pre-release jars](https://github.com/jyoung2000/mCo-op/releases) and matching Fabric API builds. It works offline. The mod itself can download native libraries when first used.
 
-1. Install a supported loader for Minecraft Java Edition and start the profile once. Close Minecraft and back up your worlds.
+1. Close Minecraft and back up your worlds. An existing supported modded profile is enough. For vanilla, follow the listed loader requirements in your launcher, start the profile once and rescan after closing Minecraft.
 2. Check the profile, game version, loader, and game directory. Use **Add folder** to browse or paste a path if your profile is missing. A custom location is remembered until the window closes.
 3. Click **Install**. Fabric profiles also get Fabric API when missing. **Installed** counts profiles with a recognized MCo-op jar, including different builds and profiles that need attention. **Verified** means the jar matches the published release.
 4. Profiles with **Launch** appear first in **All** and **Installed**. Click **Launch** and choose **Co-op Worlds** on the title screen. Profiles that need setup appear below the playable ones.
 
 **Launch** rechecks the profile and uses your own launcher and account. It leaves jars and worlds alone. Standard Prism and MultiMC instances launch by folder ID. Modern Modrinth uses its instance ID and ATLauncher uses the instance name. If prompted, locate your trusted launcher executable. For Minecraft Launcher, CurseForge, older Modrinth profiles or folders without a usable instance ID, choose the displayed profile inside the launcher and press **Play**.
 
-For an alternate build, **•••** asks before moving the old jar to `MCo-op backups` inside the game directory and installing the published build. To restore it, close Minecraft, remove the replacement jar, and put the original file back under its original name without the timestamp, identifier or `.bak` suffix.
+### Removing or replacing MCo-op
+
+Close Minecraft, open **Installed** and click **••• → Remove MCo-op**. Check the profile and full path, then select **Back up and remove**. The installer rechecks the file, moves it to `MCo-op backups` inside that game directory and refreshes the counts. Other mods, Fabric API, settings and worlds stay in place. Removal is disabled for ambiguous duplicates and shared modded folders. Resolve the conflict in the launcher and rescan.
+
+To reinstall, click **Install** on the profile in **All**. For a different build, **••• → Replace** backs up the old jar and installs the published build. To restore an original build, close Minecraft and move any replacement out of `mods`. Use the original path in **Scan details** and copy the backup there under its original name without the timestamp, identifier or `.bak` suffix.
 
 | Game | Loader | Java | Fabric API included if needed |
 | --- | --- | --- | --- |
@@ -33,6 +37,8 @@ The installer checks the public GitHub releases on startup, hourly when idle and
 ## Finding profiles
 
 The installer searches known Minecraft Launcher, Prism Launcher, MultiMC, CurseForge, Modrinth and ATLauncher locations, including common portable locations on fixed drives. It reads launcher metadata, including the Modrinth profile index through the Windows SQLite library in read-only mode. It checks jar manifests and hashes locally. No launcher passwords or account files are required.
+
+**Add folder → Scan drives** searches fixed local drives for launcher metadata, including vanilla versions, snapshots and custom modpacks. The search skips links, offline files, system folders, game saves and common cache and development folders. Cancel keeps the previous results. Add a specific folder to check a skipped or portable location. Installation is limited to compatible modded profiles.
 
 Choose the launcher or instance directory if a bare `mods` folder has no version metadata nearby. A manually selected tree is searched up to seven levels and 12,000 subdirectories. Saves, linked directories, and bulky content folders are excluded. **Scan details** lists locations and errors. If two different modded game versions or loaders share one directory, give them separate game directories in the launcher.
 

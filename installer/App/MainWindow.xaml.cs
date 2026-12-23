@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using Microsoft.Win32;
 
@@ -20,7 +21,7 @@ public partial class MainWindow : Window
     private long lastLaunchTime;
     private string lastReport = "";
     private readonly string[] arguments = Environment.GetCommandLineArgs().Skip(1).ToArray();
-    private string[] Roots => (arguments is ["--folder", var root] ? new[] { root } : Scanner.Defaults()).Concat(added).ToArray();
+    private string[] Roots { get; set; } = [];
 
     private sealed record Row(Plan Plan)
     {
@@ -34,9 +35,11 @@ public partial class MainWindow : Window
         public string Detail => Plan.Detail;
         public string Action => Plan.Action;
         public Visibility LaunchVisibility => Plan.CanLaunch ? Visibility.Visible : Visibility.Collapsed;
-        public Visibility FileVisibility => Plan.CanLaunch && !Plan.CanInstall ? Visibility.Collapsed : Visibility.Visible;
-        public string FileLabel => Plan.CanLaunch && Plan.State == State.Different ? "•••" : Action;
-        public int FileWidth => !Plan.CanLaunch ? 130 : Plan.CanUpdate ? 80 : 42;
+        public Visibility OptionsVisibility => Plan.HasMod ? Visibility.Visible : Visibility.Collapsed;
+        public string OptionsName => $"Manage MCo-op · {Name}";
+        public Visibility FileVisibility => Plan.State == State.Different || (Plan.CanLaunch && !Plan.CanInstall)
+            ? Visibility.Collapsed : Visibility.Visible;
+        public int FileWidth => Plan.CanLaunch ? 80 : 130;
         public string LaunchName => $"Launch · {Name}";
         public string LaunchHint => $"Play {Name} with {Profile.Launcher}\n{Folder}";
         public string Accessible => $"{Action} · {Name}";
@@ -54,8 +57,6 @@ public partial class MainWindow : Window
         {
             State.Update => "#426590",
             State.Ready => "#437829",
-            State.Different when Plan.CanLaunch => "#60636B",
-            State.Different => "#865933",
             State.Installed => "#286453",
             _ => "#52545E"
         };
@@ -96,7 +97,7 @@ public partial class MainWindow : Window
         Status.ToolTip = text;
     }
 
-    private async Task Refresh(bool check = false, string? manual = null)
+    private async Task Refresh(bool check = false, string? manual = null, bool searchDrives = false)
     {
         using var cts = new CancellationTokenSource();
         scanning = cts;
@@ -104,12 +105,22 @@ public partial class MainWindow : Window
         IncludeOther.IsChecked = false;
         Summary.Text = "Searching launcher folders…";
         Message("Checking profiles and mod files…");
-        var roots = Roots;
         var progress = new Progress<string>(s => { if (scanning == cts) Message(s); });
         try
         {
             if (check) await CheckGitHub(cts.Token);
+            var defaults = arguments is ["--folder", var root] ? [root] :
+                await Task.Run(() => Scanner.Defaults().ToArray(), cts.Token);
+            var roots = defaults.Union(added, StringComparer.OrdinalIgnoreCase).ToArray();
+            string[] discovered = [];
+            if (searchDrives)
+            {
+                discovered = await Task.Run(() => Scanner.FindLaunchers(Scanner.LocalDrives(), cts.Token, progress));
+                roots = roots.Union(discovered, StringComparer.OrdinalIgnoreCase).ToArray();
+            }
             result = await Task.Run(() => Scanner.Scan(roots, cts.Token, progress, catalog: catalog));
+            Roots = roots;
+            added.UnionWith(discovered);
             string summary = $"{result.Plans.Count} profiles checked";
             if (result.Notices.Count != 0) summary += $"  •  {result.Notices.Count} scan notices";
             if (manual != null)
@@ -230,12 +241,79 @@ public partial class MainWindow : Window
         }
     }
 
-    private async void InstallClick(object sender, RoutedEventArgs e)
+    private void OptionsClick(object sender, RoutedEventArgs e)
     {
-        var row = (Row)((Button)sender).DataContext;
+        var button = (Button)sender;
+        var row = (Row)button.DataContext;
+        if (!row.Plan.HasMod || scanning != null || installing || launching) return;
+        var menu = new ContextMenu
+        {
+            PlacementTarget = button, Placement = PlacementMode.Bottom,
+            BorderBrush = Brushes.Black, BorderThickness = new Thickness(2),
+            Background = new SolidColorBrush(Color.FromRgb(57, 56, 64)), Padding = new Thickness(2)
+        };
+        var style = (Style)FindResource("ProfileAction");
+        if (row.Plan.State == State.Different)
+        {
+            var replace = new MenuItem { Header = "Replace…", Style = style };
+            replace.Click += async (_, _) => await InstallRow(row);
+            menu.Items.Add(replace);
+        }
+        var remove = new MenuItem
+        {
+            Header = "Remove MCo-op…", Style = style, IsEnabled = row.Plan.Removable != null,
+            Foreground = new SolidColorBrush(Color.FromRgb(255, 174, 149)),
+            ToolTip = row.Plan.Removable?.Path ?? "Removal needs a single verified MCo-op file in an unshared game folder."
+        };
+        ToolTipService.SetShowOnDisabled(remove, true);
+        remove.Click += async (_, _) => await RemoveMod(row);
+        menu.Items.Add(remove);
+        menu.IsOpen = true;
+    }
+
+    private async void InstallClick(object sender, RoutedEventArgs e) => await InstallRow((Row)((Button)sender).DataContext);
+
+    private async Task InstallRow(Row row)
+    {
         if (!row.Active || scanning != null || installing || launching) return;
-        if (row.Plan.State == State.Different && !ConfirmReplacement(row)) return;
+        if (row.Plan.State == State.Different && !ConfirmBackup(row, remove: false)) return;
         await Apply([row.Plan]);
+    }
+
+    private async Task RemoveMod(Row row)
+    {
+        if (row.Plan.Removable == null || installing || scanning != null || launching) return;
+        if (!ConfirmBackup(row, remove: true)) return;
+        installing = true;
+        Busy(true);
+        Message($"Backing up MCo-op for {row.Name}…");
+        string? backup = null;
+        try
+        {
+            var roots = Roots;
+            backup = await Task.Run(() => Installer.Remove(row.Plan, roots, catalog));
+            lastReport = $"Last removal\n{row.Name}\nOriginal: {row.Plan.Removable.Path}\nBackup: {backup}\n\n";
+            Message($"Removed MCo-op from {row.Name}  •  See Scan details for the backup");
+        }
+        catch (Exception ex)
+        {
+            Message("Could not remove MCo-op. Close Minecraft and check this profile.");
+            MessageBox.Show(this, ex.Message, "Removal failed", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        try
+        {
+            result = await Task.Run(() => Scanner.Scan(Roots, catalog: catalog));
+            if (backup != null && result.Plans.SingleOrDefault(p => p.Profile == row.Plan.Profile)?.HasMod != false)
+                Message("Backup saved. Check the profile in Scan details before playing.");
+        }
+        catch (Exception ex) { Message($"Rescan failed. Check Scan details. {ex.Message}"); }
+        finally
+        {
+            installing = false;
+            IncludeOther.IsChecked = false;
+            Busy(false);
+            Render();
+        }
     }
 
     private async Task Apply(Plan[] plans)
@@ -285,13 +363,14 @@ public partial class MainWindow : Window
         Background = Background, Foreground = Foreground, FontSize = 14, Icon = Icon, Content = body
     };
 
-    private bool ConfirmReplacement(Row row)
+    private bool ConfirmBackup(Row row, bool remove)
     {
         var body = new DockPanel { Margin = new Thickness(18) };
-        var dialog = Dialog("Back up and replace MCo-op?", body, 650, 370);
+        var dialog = Dialog(remove ? "Remove MCo-op?" : "Back up and replace MCo-op?", body, 650, 370);
         var controls = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
         var cancel = new Button { Content = "Cancel", IsCancel = true, Margin = new Thickness(0, 0, 8, 0) };
-        var confirm = new Button { Content = "Back up and replace", Background = Brushes.SaddleBrown };
+        var confirm = new Button { Content = remove ? "Back up and remove" : "Back up and replace",
+            Background = remove ? Brushes.Maroon : Brushes.SaddleBrown };
         controls.Children.Add(cancel);
         controls.Children.Add(confirm);
         DockPanel.SetDock(controls, Dock.Bottom);
@@ -300,16 +379,22 @@ public partial class MainWindow : Window
         text.Children.Add(new TextBlock { Text = row.Name, Style = (Style)FindResource("Title"), TextWrapping = TextWrapping.Wrap });
         text.Children.Add(new TextBlock
         {
-            Text = "Move the current jar to “MCo-op backups” in this game folder? It may be a custom build.",
+            Text = remove ? "Close Minecraft first. Move this file out of mods and into “MCo-op backups” in this game folder?"
+                          : "Move the current jar to “MCo-op backups” in this game folder? It may be a custom build.",
             TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 6)
         });
-        text.Children.Add(new TextBlock { Text = row.Plan.Previous, Foreground = Brushes.Gold, TextWrapping = TextWrapping.Wrap });
+        text.Children.Add(new TextBlock { Text = row.Plan.Removable?.Path, Foreground = Brushes.Gold, TextWrapping = TextWrapping.Wrap });
         text.Children.Add(new TextBlock
         {
-            Text = "Then install and verify the following files in mods", Margin = new Thickness(0, 12, 0, 5)
+            Text = remove ? "Worlds, settings, Fabric API and other mods will stay in place. You can reinstall MCo-op later."
+                          : "Then install and verify the following files in mods",
+            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 5)
         });
-        foreach (var file in row.Plan.Files)
-            text.Children.Add(new TextBlock { Text = file.Name, FontFamily = new FontFamily("Consolas"), Foreground = Brushes.LightGreen });
+        if (!remove)
+        {
+            foreach (var file in row.Plan.Files)
+                text.Children.Add(new TextBlock { Text = file.Name, FontFamily = new FontFamily("Consolas"), Foreground = Brushes.LightGreen });
+        }
         body.Children.Add(new ScrollViewer { Content = text, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
         confirm.Click += (_, _) => dialog.DialogResult = true;
         dialog.Loaded += (_, _) => cancel.Focus();
@@ -324,15 +409,19 @@ public partial class MainWindow : Window
         var input = new TextBox { Padding = new Thickness(7), Margin = new Thickness(0, 12, 0, 8), FontSize = 15 };
         System.Windows.Automation.AutomationProperties.SetName(input, "Folder path");
         body.Children.Add(input);
-        var hint = new TextBlock { Text = "Paste a path or browse. Added folders stay in this session only.", TextWrapping = TextWrapping.Wrap, MinHeight = 46 };
+        var hint = new TextBlock { Text = "Paste a path or scan local drives for vanilla and modded profiles. Added folders stay in this session only.", TextWrapping = TextWrapping.Wrap, MinHeight = 52 };
         body.Children.Add(hint);
         var controls = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
         var browse = new Button { Content = "Browse…", Margin = new Thickness(0, 0, 8, 0) };
+        var drives = new Button { Content = "Scan drives", Margin = new Thickness(0, 0, 8, 0),
+            ToolTip = "Search fixed local drives for Minecraft launcher files. Cancel at any time." };
+        controls.Children.Add(drives);
         var submit = new Button { Content = "Scan folder", IsDefault = true, Background = Brushes.DarkOliveGreen };
         controls.Children.Add(browse);
         controls.Children.Add(submit);
         body.Children.Add(controls);
         string? folder = null;
+        drives.Click += (_, _) => dialog.DialogResult = true;
         browse.Click += (_, _) =>
         {
             var picker = new OpenFolderDialog { Title = "Choose a folder to search" };
@@ -351,10 +440,10 @@ public partial class MainWindow : Window
             dialog.DialogResult = true;
         };
         dialog.Loaded += (_, _) => input.Focus();
-        if (dialog.ShowDialog() != true || folder == null) return;
-        added.Add(folder);
+        if (dialog.ShowDialog() != true) return;
+        if (folder != null) added.Add(folder);
         filter = "All";
-        await Refresh(manual: folder);
+        await Refresh(manual: folder, searchDrives: folder == null);
     }
 
     private void ShowText(string title, string text)

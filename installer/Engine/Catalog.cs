@@ -47,6 +47,7 @@ public sealed record Release(string Game, int Java, Dictionary<string, string> L
 public sealed record Profile(string Launcher, string Name, string Folder, string Game, string Loader, string Version,
                              string? InstanceId = null)
 {
+    public string? SetupIssue { get; init; }
     public string Mods => Path.Combine(Folder, "mods");
     internal static string LoaderName(string value) => value.ToLowerInvariant() switch
     {
@@ -69,15 +70,20 @@ public sealed record Profile(string Launcher, string Name, string Folder, string
 
 public enum State { Update, Ready, Installed, Different, Blocked }
 
-public sealed record Plan(Profile Profile, State State, string Detail, Payload[] Files, bool HasMod,
-                          string? Previous = null, string? PreviousHash = null)
+public sealed record InstalledJar(string Path, string Hash);
+
+public sealed record Plan(Profile Profile, State State, string Detail, Payload[] Files, bool HasMod)
 {
     public bool CanInstall => State is State.Ready or State.Different or State.Update;
     public bool CanLaunch { get; init; }
+    public InstalledJar? Removable { get; init; }
+    public InstalledJar? Replacement => State is State.Different or State.Update ? Removable : null;
+    public string? Previous => Replacement?.Path;
+    public string? PreviousHash => Replacement?.Hash;
     public bool CanUpdate => State == State.Update;
     public bool SameVersionBuild { get; init; }
     public bool IsNewInstall => State == State.Ready && !HasMod;
-    public bool Incompatible => Release.For(Profile)?.Accepts(Profile) != true;
+    public bool Incompatible => Profile.SetupIssue != null || Release.For(Profile)?.Accepts(Profile) != true;
     public string Action => State switch
     {
         State.Update => "Update",

@@ -599,3 +599,21 @@ Built from the same base as `mcoop/main` (`9dafba6`) on Windows x64 with .NET SD
 - The packaged bulk GUI test confirmed that two updated profiles appeared ahead of eight new installation targets. Install all, Update all and the rescan checks passed.
 - The individual GUI test also passed for all eight new installations and two replacements, with backups and counts verified.
 - On the local machine, the All tab showed three Launch buttons above the three Install buttons on startup and after Rescan. No changes were made to the local Minecraft profiles.
+
+## Windows installer 0.1.5 and mod checks — 2026-12-23
+
+- The installer suite passed 225 checks in disposable folders. Coverage includes the six launcher layouts, vanilla versions and snapshots, conflicting or missing metadata, dependency installation, locked or changed jars, shared folders and removal followed by reinstall on all eight combinations. The public release check verified the hashes and metadata of all five downloaded mod jars.
+- The packaged GUI tests exercised the **•••** menu, replacement, cancellation, removal, backup contents, retained Fabric API, Installed count, rescan and reinstall. The drive search found three additional portable Prism profiles, which the default scan now also detects. The final default and wide searches each found 13 profiles on this machine, including three installed and seven incompatible. Cancel preserved the previous results. No mod files in user profiles were changed.
+- Each existing release artifact matched the bundled file by SHA-256 and passed its version-specific `scripts/jarcheck.ps1`. Ran `gradlew.bat :core:test --rerun --offline` for each source tree and checked newly generated JUnit results. The counts below exclude one opt-in public relay test per tree. Ran `scripts/selftest.ps1 -Suite m0` and the listed `-Suite m1 -Only drop-in.<pair>` scenarios in development clients. Both participants reported success in each drop-in scenario.
+
+| Minecraft | Core passed | M0 checks | M1 drop-in pair |
+| --- | ---: | ---: | --- |
+| 26.3 | 208 | 5 | fabric-neoforge |
+| 1.21.1 | 210 | 5 | fabric-neoforge |
+| 1.20.1 | 211 | 5 | fabric-forge |
+| 1.12.2 Forge | 218 | 3 | forge-forge |
+| 1.12.2 Cleanroom | 212 | 3 on retry | cleanroom-cleanroom |
+
+Cleanroom's first LAN host crashed during Kirino startup. LWJGL reported incompatible native libraries and a missing `FT_Get_BDF_Charset_ID`. The focused retry loaded FreeType 2.14.3 from the LWJGL native directory and passed. The normal M0 rerun and separate M1 drop-in passed. The original DLL selection was not captured, so the intermittent startup failure remains unexplained. The M0 rerun reused the cached production guard task. The core suites were executed separately with forced test execution.
+
+These checks used local development clients. Public relays, a full milestone sweep and production multiplayer across separate machines were outside this run. The release changes the installer only.

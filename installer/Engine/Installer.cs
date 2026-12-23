@@ -81,15 +81,18 @@ public static class Installer
     internal static Plan Inspect(Profile p, bool shared, CancellationToken token, UpdateCatalog? catalog = null)
     {
         var coop = new List<string>();
+        InstalledJar? removable = null;
         Plan Block(string reason) => new(p, State.Blocked,
-            coop.Count == 0 ? reason : $"MCo-op installed. {reason}", [], coop.Count != 0);
+            coop.Count == 0 ? reason : $"MCo-op installed. {reason}", [], coop.Count != 0) { Removable = removable };
+        if (p.SetupIssue != null) return Block(p.SetupIssue);
         var release = Release.For(p, catalog);
         Version? installedVersion = null;
         string? problem = null;
         if (release == null)
         {
-            var loaders = Release.All.Where(r => r.Game == p.Game).SelectMany(r => r.Loaders.Keys);
-            problem = loaders.Any() ? $"Set up {string.Join(" or ", loaders)} for {p.Game} first."
+            var loaders = Release.All.Where(r => r.Game == p.Game).SelectMany(r => r.Loaders)
+                .Select(l => $"{l.Key} {l.Value}{(l.Key == "Cleanroom" ? "" : "+")}").ToArray();
+            problem = loaders.Length > 0 ? $"Set up {string.Join(" or ", loaders)} for {p.Game} in your launcher, then rescan."
                 : $"No MCo-op release for Minecraft {p.Game}.";
             if (p.Loader == "Vanilla") return Block(problem);
         }
@@ -145,18 +148,21 @@ public static class Installer
                 }
             }
             if (coop.Count > 1) return Block("Multiple MCo-op jars found. Keep just one.");
+            if (coop.Count == 1 && !shared) removable = new(coop[0], Payload.Digest(coop[0]));
             if (problem != null || release == null) return Block(problem ?? "No compatible release.");
             bool addApi = p.Loader == "Fabric" && !api;
             var files = new List<Payload>();
-            string? previous = null, hash = null;
-            if (coop.Count == 0 || !release.Mod.Matches(coop[0]))
+            string? previous = null;
+            bool wrongBuild = false;
+            if (removable == null || !StringComparer.OrdinalIgnoreCase.Equals(release.Mod.Hash, removable.Hash))
             {
-                if (coop.Count == 1)
+                if (removable != null)
                 {
+                    wrongBuild = Release.All.Any(r => (r.Game != p.Game || !r.Loaders.ContainsKey(p.Loader))
+                        && StringComparer.OrdinalIgnoreCase.Equals(r.Mod.Hash, removable.Hash));
                     if (installedVersion > release.Version)
-                        return Block($"Keeping newer version {installedVersion}. Available here: {release.Version}.") with { CanLaunch = !addApi };
-                    previous = coop[0];
-                    hash = Payload.Digest(previous);
+                        return Block($"Keeping newer version {installedVersion}. Available here: {release.Version}.") with { CanLaunch = !addApi && !wrongBuild };
+                    previous = removable.Path;
                 }
                 files.Add(release.Mod);
             }
@@ -169,15 +175,16 @@ public static class Installer
             }
             bool update = previous != null && installedVersion != null && installedVersion < release.Version;
             string detail = files.Count == 0 ? $"Verified MCo-op {release.Version}" :
+                wrongBuild ? "MCo-op is for a different game or loader. Choose ••• to replace it." :
                 update ? $"Update {installedVersion} → {release.Version} • Backup included" :
                 previous != null ? (addApi ? "Different build installed. Fabric API is missing." : "MCo-op installed • Different build") :
                 addApi ? (files.Count == 1 ? "MCo-op installed. Fabric API is missing." : $"MCo-op {release.Version} • Includes Fabric API") :
                 $"Ready to install MCo-op {release.Version}";
             if (mixin && p.Game == "1.12.2" && p.Loader == "Forge") detail += "  •  Possible Mixin conflict";
             return new(p, files.Count == 0 ? State.Installed : update ? State.Update : previous != null ? State.Different : State.Ready,
-                detail, files.ToArray(), coop.Count != 0, previous, hash)
-                { SameVersionBuild = previous != null && installedVersion == release.Version,
-                  CanLaunch = coop.Count == 1 && !addApi };
+                detail, files.ToArray(), coop.Count != 0)
+                { Removable = removable, SameVersionBuild = previous != null && installedVersion == release.Version,
+                  CanLaunch = coop.Count == 1 && !addApi && !wrongBuild };
         }
         catch (Exception ex) when (Scanner.Recoverable(ex)) { return Block(ex.Message); }
     }
@@ -185,21 +192,51 @@ public static class Installer
     public static string? Install(Plan selected, IEnumerable<string> roots, UpdateCatalog? catalog = null, byte[]? downloaded = null)
     {
         if (!selected.CanInstall) throw new InvalidOperationException("Select a compatible installation.");
+        return WithInstallerLock(() =>
+        {
+            var fresh = Scanner.Scan(roots, only: selected.Profile, catalog: catalog).Plans.SingleOrDefault();
+            if (fresh == null || fresh.State != selected.State || !fresh.Files.SequenceEqual(selected.Files) ||
+                fresh.Removable != selected.Removable)
+                throw new IOException("Profile or mods changed. Scan again before installing.");
+            return Commit(fresh, downloaded);
+        });
+    }
+
+    public static string Remove(Plan selected, IEnumerable<string> roots, UpdateCatalog? catalog = null)
+    {
+        if (selected.Removable is not {} jar) throw new InvalidOperationException("No single MCo-op jar can be safely removed.");
+        return WithInstallerLock(() =>
+        {
+            var fresh = Scanner.Scan(roots, only: selected.Profile, catalog: catalog).Plans.SingleOrDefault();
+            if (fresh?.Removable != jar)
+                throw new IOException("Profile or MCo-op jar changed. Rescan before removing.");
+            return BackUp(fresh.Profile, jar);
+        });
+    }
+
+    private static T WithInstallerLock<T>(Func<T> action)
+    {
         using var mutex = new Mutex(false, @"Local\MCoopInstaller");
         try
         {
             if (!mutex.WaitOne(0)) throw new IOException("Another installation is in progress.");
         }
         catch (AbandonedMutexException) { /* Ownership passed to this process. */ }
-        try
-        {
-            var fresh = Scanner.Scan(roots, only: selected.Profile, catalog: catalog).Plans.SingleOrDefault();
-            if (fresh == null || fresh.State != selected.State || !fresh.Files.SequenceEqual(selected.Files) ||
-                fresh.Previous != selected.Previous || fresh.PreviousHash != selected.PreviousHash)
-                throw new IOException("Profile or mods changed. Scan again before installing.");
-            return Commit(fresh, downloaded);
-        }
+        try { return action(); }
         finally { mutex.ReleaseMutex(); }
+    }
+
+    private static string BackUp(Profile profile, InstalledJar jar)
+    {
+        var dir = Path.Combine(profile.Folder, "MCo-op backups");
+        CheckDirectory(dir);
+        Directory.CreateDirectory(dir);
+        string path = Path.Combine(dir, $"{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}-{Path.GetFileName(jar.Path)}.bak");
+        CheckDirectory(Path.GetDirectoryName(jar.Path)!);
+        if (File.GetAttributes(jar.Path).HasFlag(FileAttributes.ReparsePoint) || Payload.Digest(jar.Path) != jar.Hash)
+            throw new IOException("Existing mod changed. Scan again.");
+        File.Move(jar.Path, path);
+        return path;
     }
 
     private static string? Commit(Plan plan, byte[]? downloaded)
@@ -225,16 +262,7 @@ public static class Installer
                 }
                 if (!file.Matches(temp)) throw new IOException($"Integrity check failed for {file.Name}.");
             }
-            if (plan.Previous is {} previous)
-            {
-                var dir = Path.Combine(p.Folder, "MCo-op backups");
-                CheckDirectory(dir);
-                Directory.CreateDirectory(dir);
-                string path = Path.Combine(dir, $"{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}-{Path.GetFileName(previous)}.bak");
-                if (Payload.Digest(previous) != plan.PreviousHash) throw new IOException("Existing mod changed. Scan again.");
-                File.Move(previous, path);
-                backup = path;
-            }
+            if (plan.Replacement is {} previous) backup = BackUp(p, previous);
             foreach (var (file, temp, target) in staged)
             {
                 File.Move(temp, target);

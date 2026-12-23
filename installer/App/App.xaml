@@ -49,6 +49,28 @@
     </Setter.Value>
    </Setter>
   </Style>
+  <Style x:Key="ProfileAction" TargetType="MenuItem">
+   <Setter Property="FontFamily" Value="Consolas"/>
+   <Setter Property="FontWeight" Value="Bold"/>
+   <Setter Property="FontSize" Value="15"/>
+   <Setter Property="Foreground" Value="#FFFBEF"/>
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="MenuItem">
+      <Border Name="Item" BorderThickness="2" BorderBrush="#393840" Background="#393840" Padding="14,9">
+       <ContentPresenter ContentSource="Header"/>
+      </Border>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsHighlighted" Value="True">
+        <Setter TargetName="Item" Property="Background" Value="#515C78"/>
+        <Setter TargetName="Item" Property="BorderBrush" Value="#FFF2A9"/>
+       </Trigger>
+       <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Item" Property="Opacity" Value=".65"/></Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+  </Style>
   <Style x:Key="Title" TargetType="TextBlock">
    <Setter Property="Foreground" Value="#FFF8EC"/>
    <Setter Property="FontFamily" Value="Consolas"/>

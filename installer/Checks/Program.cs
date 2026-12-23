@@ -84,6 +84,7 @@ try
         var verified = Scanner.Scan([p.Mods]).Plans.Single();
         Check(verified.State == State.Installed, "mods path or recheck");
         Check(verified.CanLaunch && !verified.CanInstall, "installed profile must offer Launch only");
+        Check(verified.Removable is {} active && active.Hash == Payload.Digest(active.Path), "missing removal target");
         Check(ClientLauncher.Recheck(verified, [matrix], UpdateCatalog.Bundled) == p, "launch recheck selected wrong profile");
         Reject(() => Installer.Install(row, [matrix]), "repeat install succeeded");
         Console.WriteLine($"PASS {p.Game} {p.Loader} {p.Version}");
@@ -124,6 +125,7 @@ try
     File.Delete(apiFile);
     Check(Custom().Action == "Add API", "missing API repair");
     Check(!Custom().CanLaunch, "cannot launch without Fabric API");
+    Check(Custom().Removable?.Path == Path.Combine(mods, Release.For(target.Profile)!.Mod.Name), "repair profile cannot be removed");
     Check(Custom().HasMod && !Custom().IsNewInstall, "missing API hid the installed mod");
     var installed = Scanner.Scan([official, matrix]).Plans.Where(p => p.HasMod).ToArray();
     Check(installed.Length == all.Plans.Count + 1 && installed.Last().Profile.Folder == custom
@@ -142,6 +144,7 @@ try
     File.Delete(old);
     Jar(old, "dropin");
     Check(Custom().State == State.Blocked, "duplicate detection");
+    Reject(() => Installer.Remove(Custom(), [official]), "ambiguous jar removed");
     Check(Scanner.Scan([official]).Plans.Count(p => p.HasMod) == 1, "count profiles, not jar files");
     File.WriteAllText(old, "damaged");
     Check(Custom().State == State.Blocked, "damaged jar");
@@ -162,6 +165,12 @@ try
     Check(shared.Plans.Count == 2 && shared.Plans.All(r => r.State == State.Blocked), "shared mods directory");
     Reject(() => Installer.Install(target, [official]), "stale gameDir");
     Check(!Directory.Exists(Path.Combine(official, "mods")), "wrote to launcher root");
+    var sharedJar = Path.Combine(Dir(official, "mods"), "shared.jar");
+    Jar(sharedJar, "dropin");
+    var sharedMods = Scanner.Scan([official]).Plans;
+    Check(sharedMods.All(p => p.HasMod && p.Removable == null), "shared mods directory permits removal");
+    Reject(() => Installer.Remove(sharedMods.First(), [official]), "removed a shared jar");
+    Check(File.Exists(sharedJar), "shared jar disappeared");
 
     string curse = Dir(root, "curse");
     string config = Path.Combine(curse, "minecraftinstance.json");
@@ -190,6 +199,21 @@ try
     using (File.Open(previous, FileMode.Open, FileAccess.Read, FileShare.Read))
         Reject(() => Installer.Install(CursePlan(), [curse]), "locked mod was replaced");
     Check(Payload.Digest(previous) == before && !Directory.EnumerateFiles(Path.Combine(curse, "mods")).Any(), "locked mod cleanup");
+    var legacyPlan = CursePlan();
+    using (File.Open(previous, FileMode.Open, FileAccess.Read, FileShare.Read))
+        Reject(() => Installer.Remove(legacyPlan, [curse]), "removed a locked mod");
+    Check(Payload.Digest(previous) == before, "locked jar was modified");
+    var removed = Installer.Remove(legacyPlan, [curse]);
+    Check(Payload.Digest(removed) == before && !File.Exists(previous) && CursePlan().IsNewInstall,
+        "failed to back up the version-specific jar and restore Install");
+    Reject(() => Installer.Remove(legacyPlan, [curse]), "second removal accepted");
+    Jar(previous, "dropin", "0.0.9");
+    Reject(() => Installer.Remove(legacyPlan, [curse]), "stale removal after jar changed");
+    var changedPlan = CursePlan();
+    Check(changedPlan.CanUpdate && changedPlan.Removable?.Path == previous, "missing update removal");
+    Curse("1.20.1", "forge-47.4.29");
+    Reject(() => Installer.Remove(changedPlan, [curse]), "stale removal after profile changed");
+    Check(File.Exists(previous), "changed jar disappeared");
     var linkProfile = Dir(root, "linked");
     Json(Path.Combine(linkProfile, "minecraftinstance.json"), new { name = "Link", gameVersion = "1.20.1", baseModLoader = new { name = "forge-47.4.29" } });
     File.WriteAllText(Path.Combine(linkProfile, "mods"), "occupied");
@@ -207,6 +231,27 @@ try
     catch (OperationCanceledException) { checks++; }
     await UpdateChecks.Run(root, Check);
     LaunchChecks.Run(root, Check);
+    DiscoveryChecks.Run(root, Check);
+    foreach (var row in Scanner.Scan([matrix]).Plans)
+    {
+        var jar = row.Removable!;
+        string unrelated = Path.Combine(row.Profile.Mods, "other.jar");
+        Jar(unrelated, "somethingelse");
+        string settings = Path.Combine(Dir(row.Profile.Folder, "config"), "keep.txt");
+        string world = Path.Combine(Dir(row.Profile.Folder, "saves"), "keep.txt");
+        File.WriteAllText(settings, "config");
+        File.WriteAllText(world, "world");
+        var keep = Directory.EnumerateFiles(row.Profile.Mods).Where(f => f != jar.Path).ToDictionary(f => f, Payload.Digest);
+        string copy = Installer.Remove(row, [matrix]);
+        Check(Path.GetDirectoryName(copy) == Path.Combine(row.Profile.Folder, "MCo-op backups")
+              && Payload.Digest(copy) == jar.Hash && !File.Exists(jar.Path), "wrong backup contents or location");
+        Check(keep.All(kv => Payload.Digest(kv.Key) == kv.Value) && File.ReadAllText(settings) == "config"
+              && File.ReadAllText(world) == "world", "removed a dependency, unrelated mod, config or world");
+        var empty = Scanner.Scan([matrix], only: row.Profile).Plans.Single();
+        Check(empty.IsNewInstall && !empty.CanLaunch && empty.Removable == null, "profile not ready after removal");
+        Installer.Install(empty, [matrix]);
+        Check(Scanner.Scan([matrix], only: row.Profile).Plans.Single().CanLaunch, "reinstall after removal");
+    }
     Console.WriteLine($"PASS {checks} checks in disposable profiles");
 }
 finally

@@ -717,3 +717,8 @@ core: `ledger/Deltas.java`, `ledger/Ledger.java` (`entries`, `hasMerged`, `trunc
 ## Installer 0.1.4 — Launchable profiles first (2026-12-23)
 - Scanner orders profiles by CanLaunch first, then by the existing state and name order. All and Installed inherit the same order. Ready still lists profiles eligible for a new installation.
 - User approved publishing 0.1.4 after testing. Updated installer version metadata, both READMEs, scanner and GUI checks. Verified the packaged build on disposable profiles and the real profile list. See docs/VERIFICATION.md for results.
+
+## Installer 0.1.5 — Removal and profile discovery (2026-12-23)
+- User approved publishing 0.1.5 after testing and requested installation into existing modded profiles only. Detect vanilla and modded versions, explain loader requirements, and keep launcher settings unchanged. The three-dot menu backs up a verified target before removing it and retains replacement for alternate builds.
+- Changed installer/App, Engine, Checks, version metadata, both READMEs and docs/VERIFICATION.md. Added an optional drive scan and automatic detection of portable Prism packs. The local wide scan exposed Modrinth metadata caches and a development fixture that are now excluded. A known jar for another game or loader no longer enables Launch.
+- No Minecraft code or release jars changed. Tested the five matching release artifacts, forced core tests, M0 and one two-client co-op join per build. See docs/VERIFICATION.md for the first Cleanroom FreeType failure, passing retries and test limits. If the startup failure recurs, collect LWJGL debug loader output from the failing process before changing game code.
