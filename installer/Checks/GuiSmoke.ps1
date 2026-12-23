@@ -35,11 +35,18 @@ function Invoke-InstallerControl([string]$Name) {
 }
 
 function Invoke-ProfileMenu([string]$Name, [string]$Action, [switch]$Verified) {
-    Invoke-InstallerControl "Manage MCo-op · $Name"
+    # Opening a WPF popup on an offscreen button can dismiss it when the list scrolls.
+    $button = Wait-InstallerControl "Manage MCo-op · $Name" -Button
+    $button.SetFocus()
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    while ($button.Current.IsOffscreen -and $timer.Elapsed.TotalSeconds -lt 5) { Start-Sleep -Milliseconds 100 }
+    if ($button.Current.IsOffscreen) { throw "Manage button still offscreen on $Name" }
+    $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Start-Sleep -Milliseconds 180
     # WPF exposes context menus in a separate popup window on some systems.
     $pidQuery = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ProcessIdProperty, $process.Id)
     $kind = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::MenuItem)
-    $timer = [Diagnostics.Stopwatch]::StartNew()
+    $timer.Restart()
     do {
         $windows = [Windows.Automation.AutomationElement]::RootElement.FindAll([Windows.Automation.TreeScope]::Children, $pidQuery)
         $items = @($windows | ForEach-Object { $_.FindAll([Windows.Automation.TreeScope]::Descendants, $kind) })
