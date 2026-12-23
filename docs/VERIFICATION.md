@@ -551,3 +551,21 @@ Not run in a game: the red "sync could not start" chat line, `/coop code` for a 
 - `./gradlew build`: BUILD SUCCESSFUL.
 - Self-tests on this machine: `ui -Only pvp` PASS (60 s, includes new step "the host forces no game mode on members"); `ui -Online -Only pvp.online` PASS (85 s, real e4mc relay); `m1 -Online -Only drop-in.foreign-lan` PASS (68 s); `m1` 12/12 PASS.
 - Unverified: a real friend join across networks with the new jar on both sides; the race itself was not reproduced on demand (cause inferred from the owner's log and Netty 4.2.16 code).
+
+## Windows installer for MCo-op 0.1.0 — 2026-12-23
+
+Built from the same base as `mcoop/main` (`9dafba6`) on Windows x64 with .NET SDK 8.0.424. The installer packages the published pre-releases without rebuilding the mod. The GitHub asset digests match [the catalog](../installer/catalog.json).
+
+| Release tag | Release commit | Jar checks | Ledger tests |
+| --- | --- | --- | --- |
+| v0.1.0 | 9dafba6 | 9/9 | 10/10 |
+| v0.1.0-mc1.21.1 | d902b7c | 12/12 | 10/10 |
+| v0.1.0-mc1.20.1 | e63d375 | 12/12 | 10/10 |
+| v0.1.0-mc1.12.2-forge | 27277c9 | 25/25 | 10/10 |
+| v0.1.0-mc1.12.2-cleanroom | b6e0c13 | 14/14 | 10/10 |
+
+- Ran each release's unmodified `scripts/jarcheck.ps1` on its downloaded jar in isolation. The first Cleanroom check lacked its generated MCP mapping. Restoring the matching local `mcp2srg.tsrg` to the check directory allowed all 14 checks to run successfully.
+- Ran `.\gradlew.bat :core:test --tests 'dropin.core.ledger.*' --rerun-tasks --offline --max-workers=2` with 10 passes and no skips. The five release trees share the ledger implementation and test sources. JUnit Platform 1.11.4 then ran that test class against each actual release jar on JDK 25 with the compiled main classes excluded. Each run printed the jar supplying Ledger. No world files were involved.
+- `.\installer\build.ps1` passed 74 disposable profile checks and produced the self-contained executable. Tests cover all eight combinations, correct Fabric API, duplicate and renamed mods, e4mc, malformed metadata, changed profiles, locked files, shared folders, backups, and cancellation.
+- `.\installer\Checks\GuiSmoke.ps1` passed on the packaged executable. Windows UI Automation added a temporary parent path and invoked Install for eight profiles. All 11 jar hashes matched, repeat installation was disabled, and all eight stayed installed after Rescan. This included CurseForge's fabric-prefixed loader and the Forge component override used by the Cleanroom 0.7.16-alpha MultiMC archive.
+- A read-only scan found eight local profiles across Minecraft Launcher, Prism and Modrinth. Reviewed the running GUI. No installs into user profiles, modpack launches, Java 8 runtime tests, multiplayer self-tests or two-machine sessions were performed for this installer change.

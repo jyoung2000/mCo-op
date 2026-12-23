@@ -691,3 +691,10 @@ core: `ledger/Deltas.java`, `ledger/Ledger.java` (`entries`, `hasMerged`, `trunc
 - Menu: worlds not showing someone playing are looked up again every 5 s (`CoopWorldsScreen.tick`), one lookup per world at a time (`CoopStatus.IN_FLIGHT`).
 - Not fixed here: a player whose saved mode already became creative stays creative until `/gamemode survival`.
 - Files: `tunnel/.../dialtone/DialtoneChannel.java`, `DialtoneServerChannel.java`, `mc/.../coop/HostSession.java`, `mc/.../menu/CoopStatus.java`, `CoopWorldsScreen.java`, `mc/src/selftest/.../UiScenarios.java`, docs, CLAUDE.md.
+
+## Windows GUI installer (2026-12-23)
+- Local `dropin` started at `9dafba6`, the head of `jyoung2000/mCo-op` main. Added `installer/`, updated the manual install requirements in README and recorded evidence in docs/VERIFICATION.md. No Minecraft API calls, mod source changes, world edits or remote writes.
+- The WPF installer includes the five pinned GitHub 0.1.0 pre-release jars and Fabric API for the three Fabric targets. It discovers launcher profiles, handles gameDir, checks installed jar contents, and backs up a different build only after confirmation. Custom search paths last for the session.
+- A local launcher log showed a ledger sequence error in a build with a different hash. The release jars include the repeated-entry fix. Tests on each published jar passed, including repeated entries. The cause of the particular log entry remains unconfirmed.
+- Cleanroom's official MultiMC archive uses net.minecraftforge with a Cleanroom patch. CurseForge can use fabric-<version>. Both formats are exercised in the GUI check. Existing 1.12.2 packs may supply their own Mixin.
+- Build with `.\installer\build.ps1`, then use `.\installer\Checks\GuiSmoke.ps1` in an interactive session. The local executable is in `installer/publish`. The next release needs a fresh catalog and loader metadata check. Real gameplay with a newly installed profile remains unverified.

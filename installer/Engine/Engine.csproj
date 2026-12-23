@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <EmbeddedResource Include="../catalog.json" LogicalName="catalog.json" />
+    <EmbeddedResource Include="../payload/*.jar" LogicalName="%(Filename)%(Extension)" />
+    <InternalsVisibleTo Include="Checks" />
+  </ItemGroup>
+  <Target Name="RequirePayload" BeforeTargets="BeforeBuild" Condition="!Exists('../payload/MCo-op-0.1.0.jar')">
+    <Error Text="Run installer/build.ps1 to acquire and verify the release jars." />
+  </Target>
+</Project>

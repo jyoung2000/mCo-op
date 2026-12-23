@@ -1,0 +1,61 @@
+<Application x:Class="MCoop.App" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" StartupUri="MainWindow.xaml">
+ <Application.Resources>
+  <Style TargetType="Button">
+   <Setter Property="Foreground" Value="#FFFBEF"/>
+   <Setter Property="Background" Value="#60636B"/>
+   <Setter Property="BorderBrush" Value="#140F10"/>
+   <Setter Property="FontFamily" Value="Consolas"/>
+   <Setter Property="FontWeight" Value="Bold"/>
+   <Setter Property="FontSize" Value="15"/>
+   <Setter Property="MinHeight" Value="38"/>
+   <Setter Property="Padding" Value="12,4"/>
+   <Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="Button">
+      <Border x:Name="Outline" BorderThickness="2" BorderBrush="{TemplateBinding BorderBrush}" Background="{TemplateBinding Background}">
+       <Border x:Name="Light" BorderThickness="2,2,0,0" BorderBrush="#59FFFFFF">
+        <Border x:Name="Shadow" BorderThickness="0,0,2,3" BorderBrush="#80000000">
+         <Grid Background="Transparent">
+          <Border x:Name="Tint" Background="Transparent"/>
+          <ContentPresenter x:Name="Label" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}">
+           <ContentPresenter.Effect><DropShadowEffect ShadowDepth="2" Direction="315" BlurRadius="0" Opacity=".65"/></ContentPresenter.Effect>
+          </ContentPresenter>
+         </Grid>
+        </Border>
+       </Border>
+      </Border>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsMouseOver" Value="True">
+        <Setter TargetName="Outline" Property="BorderBrush" Value="#FFF2A9"/>
+        <Setter TargetName="Tint" Property="Background" Value="#3377A5FF"/>
+        <Setter Property="Foreground" Value="#FFFFAE"/>
+       </Trigger>
+       <Trigger Property="IsKeyboardFocused" Value="True">
+        <Setter TargetName="Outline" Property="BorderBrush" Value="White"/>
+       </Trigger>
+       <Trigger Property="IsPressed" Value="True">
+        <Setter TargetName="Light" Property="BorderBrush" Value="#70000000"/>
+        <Setter TargetName="Shadow" Property="BorderBrush" Value="#40FFFFFF"/>
+        <Setter TargetName="Tint" Property="Background" Value="#24000000"/>
+       </Trigger>
+       <Trigger Property="IsEnabled" Value="False">
+        <Setter TargetName="Outline" Property="Opacity" Value=".63"/>
+        <Setter Property="Cursor" Value="Arrow"/>
+       </Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+  </Style>
+  <Style x:Key="Title" TargetType="TextBlock">
+   <Setter Property="Foreground" Value="#FFF8EC"/>
+   <Setter Property="FontFamily" Value="Consolas"/>
+   <Setter Property="FontSize" Value="21"/>
+   <Setter Property="FontWeight" Value="Bold"/>
+   <Setter Property="VerticalAlignment" Value="Center"/>
+   <Setter Property="Effect"><Setter.Value><DropShadowEffect ShadowDepth="2" Direction="315" BlurRadius="0"/></Setter.Value></Setter>
+  </Style>
+ </Application.Resources>
+</Application>

@@ -1,0 +1,80 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace MCoop;
+
+public sealed record Payload(string Name, string Source, string Hash)
+{
+    internal Stream Open() => typeof(Payload).Assembly.GetManifestResourceStream(Name)
+        ?? throw new IOException($"Installer is missing {Name}. Download a fresh installer.");
+
+    internal static string Digest(string path)
+    {
+        using var stream = File.OpenRead(path);
+        return Convert.ToHexString(SHA256.HashData(stream));
+    }
+
+    internal bool Matches(string path) => Hash.Equals(Digest(path), StringComparison.OrdinalIgnoreCase);
+}
+
+public sealed record Release(string Game, int Java, Dictionary<string, string> Loaders, Payload Mod, Payload? Api)
+{
+    public static IReadOnlyList<Release> All { get; } = Load();
+
+    private static Release[] Load()
+    {
+        using var stream = typeof(Release).Assembly.GetManifestResourceStream("catalog.json")!;
+        return JsonSerializer.Deserialize<Release[]>(stream, new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
+    }
+
+    public static Release? For(Profile p) => All.FirstOrDefault(r => r.Game == p.Game && r.Loaders.ContainsKey(p.Loader));
+
+    internal bool Accepts(Profile p)
+    {
+        var min = Loaders[p.Loader];
+        if (p.Loader == "Cleanroom") return p.Version == min;
+        if (!Version.TryParse(p.Version, out var have) || !Version.TryParse(min, out var need)) return false;
+        if (p.Loader == "Forge" && (have.Major != need.Major || (Game == "1.12.2" && have.Minor != 23))) return false;
+        if (p.Loader == "NeoForge" && (have.Major != need.Major || have.Minor != need.Minor)) return false;
+        return have >= need;
+    }
+}
+
+public sealed record Profile(string Launcher, string Name, string Folder, string Game, string Loader, string Version)
+{
+    public string Mods => Path.Combine(Folder, "mods");
+    internal static string LoaderName(string value) => value.ToLowerInvariant() switch
+    {
+        "neoforge" or "net.neoforged" or "net.neoforged.neoforge" => "NeoForge",
+        "forge" or "net.minecraftforge" => "Forge",
+        "fabric" or "fabric-loader" or "net.fabricmc.fabric-loader" => "Fabric",
+        "cleanroom" or "com.cleanroommc" or "com.cleanroommc.cleanroom" => "Cleanroom",
+        "quilt" or "org.quiltmc.quilt-loader" => "Quilt",
+        _ => "Vanilla"
+    };
+
+    internal static string NormalizeVersion(string value, string game)
+    {
+        value = Regex.Replace(value, @"^(?:(?:neo)?forge|fabric(?:-loader)?|cleanroom)-", "", RegexOptions.IgnoreCase);
+        if (value.StartsWith(game + "-", StringComparison.Ordinal)) value = value[(game.Length + 1)..];
+        if (value.EndsWith("-" + game, StringComparison.Ordinal)) value = value[..^(game.Length + 1)];
+        return value;
+    }
+}
+
+public enum State { Ready, Installed, Different, Blocked }
+
+public sealed record Plan(Profile Profile, State State, string Detail, Payload[] Files,
+                          string? Previous = null, string? PreviousHash = null)
+{
+    public bool CanInstall => State is State.Ready or State.Different;
+    public string Action => State switch
+    {
+        State.Installed => "Installed",
+        State.Different => "Replace…",
+        State.Blocked => "Needs setup",
+        _ when Files.Length == 1 && Files[0].Name.StartsWith("fabric-api") => "Add API",
+        _ => "Install"
+    };
+}

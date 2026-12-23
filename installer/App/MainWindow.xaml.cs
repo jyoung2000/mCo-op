@@ -1,0 +1,272 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using Microsoft.Win32;
+
+namespace MCoop;
+
+public partial class MainWindow : Window
+{
+    private readonly HashSet<string> added = new(StringComparer.OrdinalIgnoreCase);
+    private ScanResult result = new([], []);
+    private string filter = "All";
+    private CancellationTokenSource? scanning;
+    private bool installing;
+    private string? lastBackup;
+    private string[] Roots => Scanner.Defaults().Concat(added).ToArray();
+
+    private sealed record Row(Plan Plan)
+    {
+        private Profile Profile => Plan.Profile;
+        public ImageSource Icon { get; } = PixelArt.Block(Plan.Profile.Game);
+        public string Name => Profile.Name;
+        public string Version => $"MC {Profile.Game}";
+        public string Requirements => $"{Profile.Launcher}   •   {Profile.Loader} {Profile.Version}" +
+            (Release.For(Profile) is {} r ? $"   •   Java {r.Java}" : "");
+        public string Folder => Profile.Folder;
+        public string Detail => Plan.Detail;
+        public string Action => Plan.Action;
+        public string Accessible => $"{Action} · {Name}";
+        public bool Active => Plan.CanInstall;
+        public string Hint => Active ? $"Install into {Profile.Mods}\n{string.Join("\n", Plan.Files.Select(f => f.Name))}" : Detail;
+        public string Tone => Plan.State switch
+        {
+            _ when Detail.Contains("Mixin conflict") => "#FFCA88",
+            State.Blocked or State.Different => "#FFCA88",
+            State.Installed => "#88EADA",
+            _ => "#B5E882"
+        };
+        public string ButtonColor => Plan.State switch
+        {
+            State.Ready => "#437829",
+            State.Different => "#865933",
+            State.Installed => "#286453",
+            _ => "#52545E"
+        };
+        public override string ToString() => $"{Name}, Minecraft {Version}, {Detail}";
+    }
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        Background = PixelArt.Dirt();
+        Scenery.Source = PixelArt.Landscape();
+        Logo.Source = PixelArt.Logo();
+        Icon = PixelArt.Block("26.3");
+        Height = Math.Min(Height, SystemParameters.WorkArea.Height - 24);
+        Width = Math.Min(Width, SystemParameters.WorkArea.Width - 24);
+    }
+
+    private async void OnLoaded(object sender, RoutedEventArgs e) => await Refresh();
+
+    private async void ScanClick(object sender, RoutedEventArgs e)
+    {
+        if (scanning != null) scanning.Cancel();
+        else await Refresh();
+    }
+
+    private void Busy(bool busy)
+    {
+        Progress.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
+        Cards.IsEnabled = Add.IsEnabled = Report.IsEnabled = !busy;
+        Rescan.IsEnabled = !installing;
+        Rescan.Content = scanning != null ? "Cancel" : "Rescan";
+    }
+
+    private void Message(string text)
+    {
+        Status.Text = text;
+        Status.ToolTip = text;
+    }
+
+    private async Task Refresh(string? success = null, string? manual = null)
+    {
+        using var cts = new CancellationTokenSource();
+        scanning = cts;
+        Busy(true);
+        Summary.Text = "Searching launcher folders…";
+        Message("Checking profiles and mod files…");
+        var roots = Roots;
+        var progress = new Progress<string>(s => { if (scanning == cts) Message(s); });
+        try
+        {
+            result = await Task.Run(() => Scanner.Scan(roots, cts.Token, progress));
+            string summary = $"{result.Plans.Count} profiles checked";
+            if (result.Notices.Count != 0) summary += $"  •  {result.Notices.Count} scan notices";
+            if (manual != null)
+            {
+                bool here = result.Plans.Any(p => ContainsPath(manual, p.Profile.Folder) || ContainsPath(p.Profile.Folder, manual));
+                summary = here ? $"Added {manual}" : $"No profile matched {manual}. Check Scan details.";
+            }
+            Message(success ?? summary);
+        }
+        catch (OperationCanceledException) { Message(success ?? "Scan canceled. Showing previous results."); }
+        catch (Exception ex) { Message($"Scan failed. {ex.Message}"); }
+        finally
+        {
+            scanning = null;
+            Busy(false);
+            Render();
+        }
+    }
+
+    private static bool ContainsPath(string parent, string child) =>
+        Path.GetFullPath(child).TrimEnd('\\').StartsWith(Path.GetFullPath(parent).TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(Path.TrimEndingDirectorySeparator(parent), Path.TrimEndingDirectorySeparator(child), StringComparison.OrdinalIgnoreCase);
+
+    private void Render()
+    {
+        var plans = result.Plans;
+        int ready = plans.Count(p => p.State == State.Ready);
+        int installed = plans.Count(p => p.State == State.Installed);
+        int different = plans.Count(p => p.State == State.Different);
+        Summary.Text = $"{ready} ready   •   {installed} installed   •   {different} other builds   •   {plans.Count - ready - installed - different} need setup";
+        foreach (var button in new[] { All, Ready, Installed })
+            button.Background = new SolidColorBrush((string)button.Tag == filter ? Color.FromRgb(64, 105, 64) : Color.FromRgb(76, 77, 86));
+        All.Content = $"All ({plans.Count})";
+        Ready.Content = $"Ready ({ready})";
+        Installed.Content = $"Installed ({installed})";
+        var rows = plans.Where(p => filter == "All" || p.State.ToString() == filter).Select(p => new Row(p)).ToArray();
+        Cards.ItemsSource = rows;
+        Empty.Visibility = rows.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        EmptyTitle.Text = plans.Count == 0 ? "No Minecraft profiles found" :
+            filter == "Ready" ? "No new installs ready" : "No verified installs yet";
+        EmptyText.Text = plans.Count == 0 ? "Launch a supported Minecraft instance once, then use Add folder to select your launcher or instance directory." :
+            "Choose All to see your other profiles and setup requirements.";
+        Report.Content = result.Notices.Count == 0 ? "Scan details" : $"Scan details ({result.Notices.Count})";
+    }
+
+    private void FilterClick(object sender, RoutedEventArgs e)
+    {
+        filter = (string)((Button)sender).Tag;
+        Render();
+        Results.ScrollToHome();
+    }
+
+    private void FolderClick(object sender, RoutedEventArgs e)
+    {
+        var path = ((Row)((Button)sender).DataContext).Folder;
+        try
+        {
+            if (!Directory.Exists(path)) throw new IOException("Game folder is missing. Scan again.");
+            Process.Start(new ProcessStartInfo("explorer.exe") { ArgumentList = { path } });
+        }
+        catch (Exception ex) { Message(ex.Message); }
+    }
+
+    private async void InstallClick(object sender, RoutedEventArgs e)
+    {
+        var row = (Row)((Button)sender).DataContext;
+        if (!row.Active || scanning != null || installing) return;
+        if (row.Plan.Previous != null && MessageBox.Show(this,
+            $"Replace this build with the published MCo-op 0.1.0 for {row.Name}?\n\n{row.Plan.Previous}\n\nThe original will be moved to “MCo-op backups” inside the game folder. This may replace a newer or custom build.",
+            "Back up and replace MCo-op?", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        installing = true;
+        Busy(true);
+        Message($"Checking and installing in {row.Name}…");
+        string outcome;
+        try
+        {
+            var roots = Roots;
+            var backup = await Task.Run(() => Installer.Install(row.Plan, roots));
+            if (backup != null) lastBackup = backup;
+            outcome = $"Installed in {row.Name}. " + (backup == null ? "Open Co-op Worlds from the title screen." : "Backup path in Scan details.");
+            if (filter == "Ready") filter = "Installed";
+        }
+        catch (Exception ex)
+        {
+            outcome = $"Installation failed for {row.Name}.";
+            MessageBox.Show(this, ex.Message, outcome, MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally { installing = false; }
+        await Refresh(outcome);
+    }
+
+    private void OnClosing(object? sender, CancelEventArgs e)
+    {
+        if (installing) { e.Cancel = true; Message("Finishing file verification before closing…"); }
+        else scanning?.Cancel();
+    }
+
+    private Window Dialog(string title, UIElement body, int width, int height) => new()
+    {
+        Title = title, Owner = this, Width = width, Height = Math.Min(height, SystemParameters.WorkArea.Height - 30),
+        MinWidth = 480, MinHeight = 240, WindowStartupLocation = WindowStartupLocation.CenterOwner,
+        Background = Background, Foreground = Foreground, FontSize = 14, Icon = Icon, Content = body
+    };
+
+    private async void AddClick(object sender, RoutedEventArgs e)
+    {
+        var body = new StackPanel { Margin = new Thickness(18) };
+        var dialog = Dialog("Add a Minecraft folder", body, 640, 273);
+        body.Children.Add(new TextBlock { Text = "Choose a launcher, instance, or parent folder", Style = (Style)FindResource("Title"), FontSize = 18, TextWrapping = TextWrapping.Wrap });
+        var input = new TextBox { Padding = new Thickness(7), Margin = new Thickness(0, 12, 0, 8), FontSize = 15 };
+        System.Windows.Automation.AutomationProperties.SetName(input, "Folder path");
+        body.Children.Add(input);
+        var hint = new TextBlock { Text = "Paste a path or browse. Added folders stay in this session only.", TextWrapping = TextWrapping.Wrap, MinHeight = 46 };
+        body.Children.Add(hint);
+        var controls = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+        var browse = new Button { Content = "Browse…", Margin = new Thickness(0, 0, 8, 0) };
+        var submit = new Button { Content = "Scan folder", IsDefault = true, Background = Brushes.DarkOliveGreen };
+        controls.Children.Add(browse);
+        controls.Children.Add(submit);
+        body.Children.Add(controls);
+        string? folder = null;
+        browse.Click += (_, _) =>
+        {
+            var picker = new OpenFolderDialog { Title = "Choose a folder to search" };
+            if (picker.ShowDialog(dialog) == true) input.Text = picker.FolderName;
+        };
+        submit.Click += (_, _) =>
+        {
+            var path = Environment.ExpandEnvironmentVariables(input.Text.Trim().Trim('"'));
+            if (!Path.IsPathFullyQualified(path) || !Directory.Exists(path))
+            {
+                hint.Text = "Enter the full path to an existing folder.";
+                hint.Foreground = Brushes.Gold;
+                return;
+            }
+            folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+            dialog.DialogResult = true;
+        };
+        dialog.Loaded += (_, _) => input.Focus();
+        if (dialog.ShowDialog() != true || folder == null) return;
+        added.Add(folder);
+        filter = "All";
+        await Refresh(manual: folder);
+    }
+
+    private void ShowText(string title, string text)
+    {
+        var body = new TextBox
+        {
+            Text = text, IsReadOnly = true, TextWrapping = TextWrapping.Wrap, FontFamily = new FontFamily("Consolas"),
+            Background = new SolidColorBrush(Color.FromRgb(39,38,45)), Foreground = Brushes.AntiqueWhite,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(15), Padding = new Thickness(14)
+        };
+        Dialog(title, body, 715, 490).ShowDialog();
+    }
+
+    private void ReportClick(object sender, RoutedEventArgs e)
+    {
+        string section = lastBackup == null ? "" : $"Last backup\n{lastBackup}\n\n";
+        ShowText("Scan details", section + "Launcher folders found\n" + string.Join("\n", Roots.Where(Directory.Exists)) +
+            "\n\nThe search skips saves, linked directories and large content folders. It searches up to seven levels deep. Add a more specific folder if needed.\n\n" +
+            (result.Notices.Count > 0 ? "Scan notices\n" + string.Join("\n", result.Notices) : "No scan errors.") +
+            "\n\n" + string.Join("\n\n", result.Plans.Select(p => $"{p.Profile.Name}  /  {p.Profile.Game}  /  {p.Profile.Loader}\n{p.Profile.Mods}\n{p.Detail}")));
+    }
+
+    private void InfoClick(object sender, RoutedEventArgs e)
+    {
+        using var license = new StreamReader(typeof(MainWindow).Assembly.GetManifestResourceStream("LICENSE")!);
+        var matrix = string.Join("\n", Release.All.Select(r =>
+            $"{r.Game,-8} Java {r.Java,-2}   " + string.Join(" or ", r.Loaders.Select(kv => $"{kv.Key} {kv.Value}{(kv.Key == "Cleanroom" ? "" : "+")}"))));
+        ShowText("Supported versions and credits", "MCo-op 0.1.0  /  Java Edition  /  Pre-release\n\n" + matrix +
+            "\n\nSet up a loader and the listed Java runtime in your launcher. Java versions are requirements, not checks of your launcher settings. Fabric API is included when missing. MCo-op includes e4mc. Remove standalone e4mc first.\n\n" +
+            "Use separate game folders for different modded versions. Forge 1.12.2 bundles Mixin and may conflict with other Mixin providers. Back up important worlds. The mod can download native libraries on first use.\n\n" +
+            "https://github.com/jyoung2000/mCo-op/releases\nFabric API • Apache 2.0 • license inside each API jar\n\n" + license.ReadToEnd());
+    }
+}

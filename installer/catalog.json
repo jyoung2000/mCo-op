@@ -1,0 +1,25 @@
+[
+  {
+    "game": "26.3", "java": 25, "loaders": { "Fabric": "0.20.1", "NeoForge": "26.3.0.103" },
+    "mod": { "name": "MCo-op-0.1.0.jar", "source": "v0.1.0", "hash": "cee33093853aabfb6335e9e0b19d91be5e1b5db627255a667b917df4d964b09f" },
+    "api": { "name": "fabric-api-0.166.2+26.3.jar", "source": "0.166.2+26.3", "hash": "e8acacc7836f39237c83c2a664b039647ee36f93822797acc40cda44666002ea" }
+  },
+  {
+    "game": "1.21.1", "java": 21, "loaders": { "Fabric": "0.20.1", "NeoForge": "21.1.200" },
+    "mod": { "name": "MCo-op-0.1.0+mc1.21.1.jar", "source": "v0.1.0-mc1.21.1", "hash": "ea60aa47c6e20b9048c22d659a811184ca7002f69ec60bd71e7d9b4e9facc8a4" },
+    "api": { "name": "fabric-api-0.116.7+1.21.1.jar", "source": "0.116.7+1.21.1", "hash": "08018cc48c97415a38016a00dbd5a2c7a460ba6b7a051690a8cb3dbb5e8482a4" }
+  },
+  {
+    "game": "1.20.1", "java": 17, "loaders": { "Fabric": "0.20.1", "Forge": "47.4.29" },
+    "mod": { "name": "MCo-op-0.1.0+mc1.20.1.jar", "source": "v0.1.0-mc1.20.1", "hash": "f3c90bca1512bf188ff1ff19ec22fd50f6e237c242b347ed319abb22938b3af1" },
+    "api": { "name": "fabric-api-0.92.6+1.20.1.jar", "source": "0.92.6+1.20.1", "hash": "0ece50476da3692111ab04b75945c5458e70d98cd069eefc044ab3e57977deeb" }
+  },
+  {
+    "game": "1.12.2", "java": 8, "loaders": { "Forge": "14.23.5.2847" },
+    "mod": { "name": "MCo-op-0.1.0+mc1.12.2-forge.jar", "source": "v0.1.0-mc1.12.2-forge", "hash": "75b3446f30d54c5119d7bb9a63dff05d8ebb40a218f1a0a69556217af368b9fa" }
+  },
+  {
+    "game": "1.12.2", "java": 25, "loaders": { "Cleanroom": "0.7.16-alpha" },
+    "mod": { "name": "MCo-op-0.1.0+mc1.12.2.jar", "source": "v0.1.0-mc1.12.2-cleanroom", "hash": "f84c854f59dd839850961866214f7075697c2d0d6fa9d81fc26f42de85df934e" }
+  }
+]

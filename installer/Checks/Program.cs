@@ -1,0 +1,170 @@
+using System.IO.Compression;
+using System.Text.Json;
+using MCoop;
+
+if (args is ["--scan"])
+{
+    var start = System.Diagnostics.Stopwatch.StartNew();
+    var scan = Scanner.Scan(Scanner.Defaults());
+    foreach (var row in scan.Plans)
+        Console.WriteLine($"{row.Profile.Launcher} {row.Profile.Game} {row.Profile.Loader} {row.State} {row.Detail}");
+    Console.WriteLine($"{scan.Plans.Count} profiles, {scan.Notices.Count} notices, {start.ElapsedMilliseconds} ms");
+    return;
+}
+
+int checks = 0;
+void Check(bool condition, string message)
+{
+    if (!condition) throw new InvalidOperationException(message);
+    checks++;
+}
+
+void Reject(Action operation, string message)
+{
+    try { operation(); }
+    catch (Exception ex) when (ex is IOException or InvalidOperationException) { checks++; return; }
+    throw new Exception(message);
+}
+
+static void Json(string file, object data) => File.WriteAllText(file, JsonSerializer.Serialize(data));
+static string Dir(string path, string child) => Directory.CreateDirectory(Path.Combine(path, child)).FullName;
+static void Jar(string path, string id, string version = "0.1.0")
+{
+    using var zip = ZipFile.Open(path, ZipArchiveMode.Create);
+    using var output = new StreamWriter(zip.CreateEntry("fabric.mod.json").Open());
+    output.Write(JsonSerializer.Serialize(new { id, version }));
+}
+
+var root = Dir(Path.GetTempPath(), "MCoop tests " + Guid.NewGuid().ToString("N"));
+try
+{
+    var matrix = Dir(root, "matrix");
+    var ids = new Dictionary<string, string> { ["Fabric"] = "net.fabricmc.fabric-loader", ["Forge"] = "net.minecraftforge",
+        ["NeoForge"] = "net.neoforged", ["Cleanroom"] = "com.cleanroommc" };
+    foreach (var r in Release.All)
+    foreach (var (loader, version) in r.Loaders)
+    {
+        string dir = Dir(matrix, $"{r.Game}-{loader}");
+        var uid = ids[loader];
+        if (loader == "Cleanroom")
+        {
+            uid = "net.minecraftforge";
+            Json(Path.Combine(Dir(dir, "patches"), "net.minecraftforge.json"), new { name = "Cleanroom", uid, version });
+        }
+        Json(Path.Combine(dir, "mmc-pack.json"), new { components = new[] {
+            new { uid = "net.minecraft", version = r.Game }, new { uid, version } } });
+        Dir(dir, loader == "Fabric" ? ".minecraft" : "minecraft");
+    }
+    var all = Scanner.Scan([matrix, matrix.ToUpperInvariant()]);
+    Check(all.Plans.Count == 8 && all.Notices.Count == 0, "catalog or discovery mismatch");
+    foreach (var row in all.Plans)
+    {
+        var p = row.Profile;
+        var r = Release.For(p)!;
+        Check(row.State == State.Ready && row.Files.Length == (p.Loader == "Fabric" ? 2 : 1), row.Detail);
+        Check(Installer.Install(row, [matrix]) == null, "unwanted backup");
+        Check(r.Mod.Matches(Path.Combine(p.Mods, r.Mod.Name)), "incorrect jar");
+        if (p.Loader == "Fabric") Check(r.Api!.Matches(Path.Combine(p.Mods, r.Api.Name)), "missing API");
+        Check(Scanner.Scan([p.Mods]).Plans.Single().State == State.Installed, "mods path or recheck");
+        Reject(() => Installer.Install(row, [matrix]), "repeat install succeeded");
+        Console.WriteLine($"PASS {p.Game} {p.Loader} {p.Version}");
+    }
+    Check(Scanner.Scan([matrix]).Plans.All(r => r.State == State.Installed), "installed state");
+
+    var official = Dir(root, "launcher");
+    var custom = Dir(root, "Game Ω");
+    var versions = Dir(official, "versions");
+    void VersionFile(string id, string game, string lib) =>
+        Json(Path.Combine(Dir(versions, id), id + ".json"), new { id, inheritsFrom = game, libraries = new[] { new { name = lib } } });
+    const string fabricId = "fabric-loader-0.20.1-1.21.1";
+    VersionFile(fabricId, "1.21.1", "net.fabricmc:fabric-loader:0.20.1");
+    VersionFile("1.20.1-forge-47.4.29", "1.20.1", "net.minecraftforge:forge:1.20.1-47.4.29");
+    var profileFile = Path.Combine(official, "launcher_profiles.json");
+    Json(profileFile, new { profiles = new { first = new { name = "Custom", lastVersionId = fabricId, gameDir = custom } } });
+    var parsed = Scanner.Scan([versions]);
+    Check(parsed.Plans.Count == 2 && parsed.Plans.All(r => r.State == State.Ready), "official discovery");
+    var target = parsed.Plans.Single(r => r.Profile.Name == "Custom");
+    Check(target.Profile.Folder == custom, "gameDir ignored");
+    var mods = Dir(custom, "mods");
+    var old = Path.Combine(mods, "renamed.jar");
+    Jar(old, "dropin");
+    var oldHash = Payload.Digest(old);
+    Reject(() => Installer.Install(target, [official]), "race with external mod change");
+    Plan Custom() => Scanner.Scan([official]).Plans.Single(r => r.Profile.Folder == custom);
+    var change = Custom();
+    Check(change.State == State.Different, "old jar not detected");
+    var backup = Installer.Install(change, [official]);
+    Check(backup != null && Payload.Digest(backup) == oldHash && !File.Exists(old), "backup not retained");
+    Check(Custom().State == State.Installed, "replacement failed");
+    var apiFile = Directory.GetFiles(mods, "fabric-api*.jar").Single();
+    File.Delete(apiFile);
+    Check(Custom().Action == "Add API", "missing API repair");
+    Jar(apiFile, "fabric-api", "0.92.6+1.20.1");
+    Check(Custom().State == State.Blocked, "wrong API version");
+    File.Delete(apiFile);
+    Jar(apiFile, "fabric-api", "0.116.0+1.21.1");
+    Check(Custom().State == State.Installed, "compatible existing API");
+    Jar(old, "e4mc");
+    Check(Custom().State == State.Blocked, "renamed e4mc");
+    File.Delete(old);
+    Jar(old, "dropin");
+    Check(Custom().State == State.Blocked, "duplicate detection");
+    File.WriteAllText(old, "damaged");
+    Check(Custom().State == State.Blocked, "damaged jar");
+    File.Delete(old);
+    File.Delete(profileFile);
+    var shared = Scanner.Scan([official]);
+    Check(shared.Plans.Count == 2 && shared.Plans.All(r => r.State == State.Blocked), "shared mods directory");
+    Reject(() => Installer.Install(target, [official]), "stale gameDir");
+    Check(!Directory.Exists(Path.Combine(official, "mods")), "wrote to launcher root");
+
+    string curse = Dir(root, "curse");
+    string config = Path.Combine(curse, "minecraftinstance.json");
+    void Curse(string version, string loader) => Json(config, new { name = "Test", gameVersion = version, baseModLoader = new { name = loader } });
+    Plan CursePlan() => Scanner.Scan([curse]).Plans.Single();
+    Curse("1.20.1", "forge-47.4.28");
+    Check(CursePlan().State == State.Blocked, "early Forge");
+    Curse("1.21.1", "neoforge-21.1.199");
+    Check(CursePlan().State == State.Blocked, "early NeoForge");
+    Curse("26.3", "fabric-0.19.1");
+    Check(CursePlan().State == State.Blocked, "early Fabric");
+    Curse("1.20.1", "fabric-0.20.1");
+    Check(CursePlan().State == State.Ready && CursePlan().Files.Length == 2, "CurseForge Fabric with API");
+    Curse("1.21.11", "fabric-0.20.1");
+    Check(CursePlan().State == State.Blocked, "substring match");
+    Curse("1.20.1", "forge-47.4.29");
+    var ready = CursePlan();
+    Check(ready.State == State.Ready, "CurseForge");
+    Curse("1.12.2", "forge-14.23.5.2860");
+    Reject(() => Installer.Install(ready, [curse]), "profile switched version");
+    var legacy = Dir(Dir(curse, "mods"), "1.12.2");
+    Jar(Path.Combine(legacy, "previous.jar"), "dropin");
+    Check(CursePlan().State == State.Different, "legacy version-specific mods");
+    var previous = Path.Combine(legacy, "previous.jar");
+    var before = Payload.Digest(previous);
+    using (File.Open(previous, FileMode.Open, FileAccess.Read, FileShare.Read))
+        Reject(() => Installer.Install(CursePlan(), [curse]), "locked mod was replaced");
+    Check(Payload.Digest(previous) == before && !Directory.EnumerateFiles(Path.Combine(curse, "mods")).Any(), "locked mod cleanup");
+    var linkProfile = Dir(root, "linked");
+    Json(Path.Combine(linkProfile, "minecraftinstance.json"), new { name = "Link", gameVersion = "1.20.1", baseModLoader = new { name = "forge-47.4.29" } });
+    File.WriteAllText(Path.Combine(linkProfile, "mods"), "occupied");
+    Check(Scanner.Scan([linkProfile]).Plans.Single().State == State.Blocked, "file at mods path");
+    File.Delete(Path.Combine(linkProfile, "minecraftinstance.json"));
+    File.WriteAllText(config, "{");
+    var bad = Scanner.Scan([curse, matrix]);
+    Check(bad.Notices.Count == 1 && bad.Plans.Count == 8, "malformed profile isolation");
+    var saves = Dir(root, "saves");
+    Json(Path.Combine(Dir(saves, "ignored"), "minecraftinstance.json"), new { gameVersion = "1.20.1" });
+    Check(Scanner.Scan([root]).Plans.Count == 10, "included saves");
+    using var cancel = new CancellationTokenSource();
+    cancel.Cancel();
+    try { Scanner.Scan([root], cancel.Token); throw new Exception("cancellation ignored"); }
+    catch (OperationCanceledException) { checks++; }
+    Console.WriteLine($"PASS {checks} checks in disposable profiles");
+}
+finally
+{
+    var temp = Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.GetTempPath()));
+    if (StringComparer.OrdinalIgnoreCase.Equals(Path.GetDirectoryName(root), temp) &&
+        Path.GetFileName(root).StartsWith("MCoop tests ", StringComparison.Ordinal)) Directory.Delete(root, true);
+}

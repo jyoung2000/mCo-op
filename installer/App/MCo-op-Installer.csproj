@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>MCoop</RootNamespace>
+    <Product>MCo-op Installer</Product>
+    <Description>Offline MCo-op installer for Minecraft Java Edition</Description>
+    <ApplicationIcon>Camp.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Engine/Engine.csproj" />
+    <EmbeddedResource Include="../../LICENSE" LogicalName="LICENSE" />
+  </ItemGroup>
+</Project>

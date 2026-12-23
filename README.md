@@ -10,7 +10,11 @@ Turns a singleplayer world into a drop-in co-op world shared between friends, fo
 
 ## Install
 
-1. Install Fabric Loader or NeoForge for Minecraft 26.3.
+On Windows x64 the [MCo-op Installer](installer/README.md) can find profiles and install a matching [0.1.0 pre-release](https://github.com/jyoung2000/mCo-op/releases) for 26.3, 1.21.1, 1.20.1 or 1.12.2. It includes Fabric API for Fabric profiles. Back up your worlds before playing.
+
+For manual installation of this branch on Minecraft 26.3, use Java 25.
+
+1. Install Fabric Loader 0.20.1 or newer with Fabric API, or NeoForge 26.3.0.103 or newer for Minecraft 26.3.
 2. Put `MCo-op-<version>.jar` in your `mods` folder. The same jar works on both loaders.
 3. Open the **Co-op Worlds** screen from the title menu.
 
