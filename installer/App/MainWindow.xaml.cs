@@ -15,6 +15,9 @@ public partial class MainWindow : Window
     private string filter = "All";
     private CancellationTokenSource? scanning;
     private bool installing;
+    private bool launching;
+    private string? lastLaunch;
+    private long lastLaunchTime;
     private string lastReport = "";
     private readonly string[] arguments = Environment.GetCommandLineArgs().Skip(1).ToArray();
     private string[] Roots => (arguments is ["--folder", var root] ? new[] { root } : Scanner.Defaults()).Concat(added).ToArray();
@@ -30,9 +33,15 @@ public partial class MainWindow : Window
         public string Folder => Profile.Folder;
         public string Detail => Plan.Detail;
         public string Action => Plan.Action;
+        public Visibility LaunchVisibility => Plan.CanLaunch ? Visibility.Visible : Visibility.Collapsed;
+        public Visibility FileVisibility => Plan.CanLaunch && !Plan.CanInstall ? Visibility.Collapsed : Visibility.Visible;
+        public string FileLabel => Plan.CanLaunch && Plan.State == State.Different ? "•••" : Action;
+        public int FileWidth => !Plan.CanLaunch ? 130 : Plan.CanUpdate ? 80 : 42;
+        public string LaunchName => $"Launch · {Name}";
+        public string LaunchHint => $"Play {Name} with {Profile.Launcher}\n{Folder}";
         public string Accessible => $"{Action} · {Name}";
         public bool Active => Plan.CanInstall;
-        public string Hint => Active ? $"Install into {Profile.Mods}\n{string.Join("\n", Plan.Files.Select(f => f.Name))}" : Detail;
+        public string Hint => Active ? $"{(Plan.Previous == null ? "Install" : "Back up and replace")} in {Profile.Mods}\n{string.Join("\n", Plan.Files.Select(f => f.Name))}" : Detail;
         public string Tone => Plan.State switch
         {
             State.Update => "#94CEFF",
@@ -45,6 +54,7 @@ public partial class MainWindow : Window
         {
             State.Update => "#426590",
             State.Ready => "#437829",
+            State.Different when Plan.CanLaunch => "#60636B",
             State.Different => "#865933",
             State.Installed => "#286453",
             _ => "#52545E"
@@ -76,7 +86,7 @@ public partial class MainWindow : Window
         Progress.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
         CheckUpdates.IsEnabled = SelfUpdate.IsEnabled = Cards.IsEnabled = Add.IsEnabled = Report.IsEnabled = !busy;
         InstallAll.IsEnabled = UpdateAll.IsEnabled = IncludeOther.IsEnabled = false;
-        Rescan.IsEnabled = !installing;
+        Rescan.IsEnabled = !installing && !launching;
         Rescan.Content = scanning != null ? "Cancel" : "Rescan";
     }
 
@@ -173,10 +183,57 @@ public partial class MainWindow : Window
         catch (Exception ex) { Message(ex.Message); }
     }
 
+    private async void LaunchClick(object sender, RoutedEventArgs e)
+    {
+        var row = (Row)((Button)sender).DataContext;
+        if (!row.Plan.CanLaunch || installing || scanning != null || launching) return;
+        if (lastLaunch == row.Folder && Environment.TickCount64 - lastLaunchTime < 8000)
+        {
+            Message($"Launch already requested for {row.Name}. Check the launcher window.");
+            return;
+        }
+        launching = true;
+        Busy(true);
+        Message($"Checking {row.Name} before launch…");
+        try
+        {
+            var roots = Roots;
+            var profile = await Task.Run(() => ClientLauncher.Recheck(row.Plan, roots, catalog));
+            if (!IsLoaded) return;
+            var request = ClientLauncher.Resolve(profile);
+            if (request == null)
+            {
+                var picker = new OpenFileDialog
+                {
+                    Title = $"Locate {profile.Launcher} to play {row.Name}",
+                    Filter = "Windows launcher (*.exe)|*.exe", CheckFileExists = true
+                };
+                if (picker.ShowDialog(this) != true) { Message("Launch canceled."); return; }
+                request = ClientLauncher.Resolve(profile, picker.FileName)!;
+            }
+            using var process = Process.Start(request.Command) ?? throw new IOException($"Could not start {request.Launcher}.");
+            lastLaunch = row.Folder;
+            lastLaunchTime = Environment.TickCount64;
+            Message(request.Direct ? $"Requested {row.Name} in {request.Launcher}. Check the launcher for any prompts." :
+                $"Select {row.Name} in {request.Launcher} and click Play.");
+        }
+        catch (Exception ex)
+        {
+            Message($"Could not launch {row.Name}. {ex.Message}");
+            if (IsLoaded) MessageBox.Show(this, ex.Message, "Could not launch Minecraft", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            launching = false;
+            Busy(false);
+            UpdateButtons();
+        }
+    }
+
     private async void InstallClick(object sender, RoutedEventArgs e)
     {
         var row = (Row)((Button)sender).DataContext;
-        if (!row.Active || scanning != null || installing) return;
+        if (!row.Active || scanning != null || installing || launching) return;
         if (row.Plan.State == State.Different && !ConfirmReplacement(row)) return;
         await Apply([row.Plan]);
     }

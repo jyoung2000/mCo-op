@@ -1,11 +1,15 @@
 # MCo-op Installer for Windows
 
-Run [MCo-op Installer 0.1.2](https://github.com/jyoung2000/mCo-op/releases/download/installer-v0.1.2/MCo-op-Installer.exe) on Windows 10 or 11 x64. It includes the .NET runtime and the five [MCo-op 0.1.0 pre-release jars](https://github.com/jyoung2000/mCo-op/releases). It works offline. The mod itself can download native libraries when first used.
+Run [MCo-op Installer 0.1.3](https://github.com/jyoung2000/mCo-op/releases/download/installer-v0.1.3/MCo-op-Installer.exe) on Windows 10 or 11 x64. It includes the .NET runtime and the five [MCo-op 0.1.0 pre-release jars](https://github.com/jyoung2000/mCo-op/releases). It works offline. The mod itself can download native libraries when first used.
 
 1. Install a supported loader for Minecraft Java Edition and start the profile once. Close Minecraft and back up your worlds.
 2. Check the profile, game version, loader, and game directory. Use **Add folder** to browse or paste a path if your profile is missing. A custom location is remembered until the window closes.
-3. Click **Install**. Fabric profiles also get Fabric API when missing. **Installed** counts profiles with a recognized MCo-op jar, including different builds and profiles that need attention. **Verified** means the jar matches the published release. **Replace** asks before moving a different build to `MCo-op backups` inside the game directory. To restore it, close Minecraft, remove the replacement jar, and put the original file back under its original name without the timestamp, identifier or `.bak` suffix.
-4. Start the same profile and choose **Co-op Worlds** on the title screen.
+3. Click **Install**. Fabric profiles also get Fabric API when missing. **Installed** counts profiles with a recognized MCo-op jar, including different builds and profiles that need attention. **Verified** means the jar matches the published release.
+4. In **Installed**, click **Launch** and choose **Co-op Worlds** on the title screen. Resolve any setup warnings first.
+
+**Launch** rechecks the profile and uses your own launcher and account. It leaves jars and worlds alone. Standard Prism and MultiMC instances launch by folder ID. Modern Modrinth uses its instance ID and ATLauncher uses the instance name. If prompted, locate your trusted launcher executable. For Minecraft Launcher, CurseForge, older Modrinth profiles or folders without a usable instance ID, choose the displayed profile inside the launcher and press **Play**.
+
+For an alternate build, **•••** asks before moving the old jar to `MCo-op backups` inside the game directory and installing the published build. To restore it, close Minecraft, remove the replacement jar, and put the original file back under its original name without the timestamp, identifier or `.bak` suffix.
 
 | Game | Loader | Java | Fabric API included if needed |
 | --- | --- | --- | --- |

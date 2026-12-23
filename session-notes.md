@@ -708,3 +708,8 @@ core: `ledger/Deltas.java`, `ledger/Ledger.java` (`entries`, `hasMerged`, `trunc
 - User approved publishing this update to `jyoung2000/mCo-op`. Release tag `installer-v0.1.2` targets the installer. The bundled mod remains 0.1.0.
 - Updated installer/Engine, App, Checks, version metadata, READMEs and docs/VERIFICATION.md. GitHub checks run on launch, hourly while idle and manually. Downloads require an action. Install all handles ready folders. Update all covers known older builds and optionally different builds of the same version. Not compatible includes unsupported game versions, snapshots and missing or outdated loaders.
 - For future releases, keep the tag and filename patterns in installer/catalog.json and version the installer assembly to match the release. See installer/README.md for the isolated GUI tests and live release check. The 0.1.1 installer predates self-update, so users need to get 0.1.2 once manually.
+
+## Installer 0.1.3 — Launch (2026-12-23)
+- User approved publishing 0.1.3 after testing. Added installer/Engine/ClientLauncher.cs, instance IDs and launch eligibility, a primary Launch button in App and launch checks in Checks. Alternate builds retain a separate backup and replace control. Updated version metadata and both READMEs.
+- Prism and MultiMC use the application root and instance folder ID. Modrinth uses the instance ID from its read-only launcher index. The existing launchers own login and Java startup. No game credentials are needed by the installer.
+- Both Prism and Modrinth started the correct local 26.3 Fabric clients through Launch. The Modrinth pack showed Co-op Worlds. The early Prism M0 build did not. Original jars were left in place. See docs/VERIFICATION.md for the remaining launcher limits.

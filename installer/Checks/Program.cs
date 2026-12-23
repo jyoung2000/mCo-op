@@ -77,10 +77,14 @@ try
         var p = row.Profile;
         var r = Release.For(p)!;
         Check(row.State == State.Ready && row.Files.Length == (p.Loader == "Fabric" ? 2 : 1), row.Detail);
+        Check(!row.CanLaunch, "profile without MCo-op can launch");
         Check(Installer.Install(row, [matrix]) == null, "unwanted backup");
         Check(r.Mod.Matches(Path.Combine(p.Mods, r.Mod.Name)), "incorrect jar");
         if (p.Loader == "Fabric") Check(r.Api!.Matches(Path.Combine(p.Mods, r.Api.Name)), "missing API");
-        Check(Scanner.Scan([p.Mods]).Plans.Single().State == State.Installed, "mods path or recheck");
+        var verified = Scanner.Scan([p.Mods]).Plans.Single();
+        Check(verified.State == State.Installed, "mods path or recheck");
+        Check(verified.CanLaunch && !verified.CanInstall, "installed profile must offer Launch only");
+        Check(ClientLauncher.Recheck(verified, [matrix], UpdateCatalog.Bundled) == p, "launch recheck selected wrong profile");
         Reject(() => Installer.Install(row, [matrix]), "repeat install succeeded");
         Console.WriteLine($"PASS {p.Game} {p.Loader} {p.Version}");
     }
@@ -118,6 +122,7 @@ try
     var apiFile = Directory.GetFiles(mods, "fabric-api*.jar").Single();
     File.Delete(apiFile);
     Check(Custom().Action == "Add API", "missing API repair");
+    Check(!Custom().CanLaunch, "cannot launch without Fabric API");
     Check(Custom().HasMod && !Custom().IsNewInstall, "missing API hid the installed mod");
     Jar(apiFile, "fabric-api", "0.92.6+1.20.1");
     Check(Custom().State == State.Blocked, "wrong API version");
@@ -127,6 +132,7 @@ try
     Check(Custom().State == State.Installed, "compatible existing API");
     Jar(old, "e4mc");
     Check(Custom().State == State.Blocked, "renamed e4mc");
+    Check(!Custom().CanLaunch, "cannot launch with e4mc conflict");
     Check(Custom().HasMod && !Custom().CanInstall, "conflict hid the installed mod");
     File.Delete(old);
     Jar(old, "dropin");
@@ -137,8 +143,10 @@ try
     File.Delete(old);
     var sameName = Path.Combine(mods, Release.For(target.Profile)!.Mod.Name);
     File.Delete(sameName);
+    Reject(() => ClientLauncher.Recheck(change, [official], UpdateCatalog.Bundled), "stale launch after removal");
     Check(!Custom().HasMod && Custom().IsNewInstall, "backup counted after active jar removal");
     Jar(sameName, "dropin");
+    Check(Custom().CanLaunch && Custom().State == State.Different, "Launch available for alternate build");
     var sameNameHash = Payload.Digest(sameName);
     var replaced = Installer.Install(Custom(), [official]);
     Check(replaced != null && Payload.Digest(replaced) == sameNameHash, "same-name backup");
@@ -192,6 +200,7 @@ try
     try { Scanner.Scan([root], cancel.Token); throw new Exception("cancellation ignored"); }
     catch (OperationCanceledException) { checks++; }
     await UpdateChecks.Run(root, Check);
+    LaunchChecks.Run(root, Check);
     Console.WriteLine($"PASS {checks} checks in disposable profiles");
 }
 finally

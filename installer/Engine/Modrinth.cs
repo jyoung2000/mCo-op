@@ -25,9 +25,9 @@ internal static class Modrinth
         const int readOnly = 1, row = 100, done = 101;
         string[] queries =
         [
-            "SELECT i.path,i.name,c.game_version,c.loader,c.loader_version FROM instances i " +
+            "SELECT i.path,i.name,c.game_version,c.loader,c.loader_version,i.id FROM instances i " +
             "JOIN instance_content_sets c ON i.applied_content_set_id=c.id LIMIT 2000",
-            "SELECT path,name,game_version,mod_loader,mod_loader_version FROM profiles LIMIT 2000"
+            "SELECT path,name,game_version,mod_loader,mod_loader_version,NULL FROM profiles LIMIT 2000"
         ];
         int rc = sqlite3_open_v2(Path.Combine(root, "app.db"), out var db, readOnly, IntPtr.Zero);
         try
@@ -46,7 +46,7 @@ internal static class Modrinth
                         var folder = Path.Combine(root, "profiles", path);
                         if (!Directory.Exists(folder)) continue;
                         yield return new Profile("Modrinth", Col(1), folder, Col(2), Profile.LoaderName(Col(3)),
-                            Profile.NormalizeVersion(Col(4), Col(2)));
+                            Profile.NormalizeVersion(Col(4), Col(2)), Col(5));
                     }
                     if (rc != done) throw new IOException("Modrinth is busy. Close the launcher and scan again.");
                     yield break;

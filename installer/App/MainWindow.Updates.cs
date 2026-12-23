@@ -13,7 +13,7 @@ public partial class MainWindow
     {
         updateTimer.Tick += async (_, _) =>
         {
-            if (IsEnabled && !installing && scanning == null) await Refresh(check: true);
+            if (IsEnabled && !installing && !launching && scanning == null) await Refresh(check: true);
         };
         updateTimer.Start();
         await Refresh(check: true);
@@ -44,7 +44,7 @@ public partial class MainWindow
 
     private void UpdateButtons()
     {
-        bool idle = !installing && scanning == null;
+        bool idle = !installing && !launching && scanning == null;
         int other = result.Plans.Count(p => p.SameVersionBuild);
         IncludeOther.Visibility = other > 0 ? Visibility.Visible : Visibility.Collapsed;
         IncludeOther.IsEnabled = idle;

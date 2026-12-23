@@ -146,6 +146,7 @@ public static class Installer
             }
             if (coop.Count > 1) return Block("Multiple MCo-op jars found. Keep just one.");
             if (problem != null || release == null) return Block(problem ?? "No compatible release.");
+            bool addApi = p.Loader == "Fabric" && !api;
             var files = new List<Payload>();
             string? previous = null, hash = null;
             if (coop.Count == 0 || !release.Mod.Matches(coop[0]))
@@ -153,13 +154,12 @@ public static class Installer
                 if (coop.Count == 1)
                 {
                     if (installedVersion > release.Version)
-                        return Block($"Keeping newer version {installedVersion}. Available here: {release.Version}.");
+                        return Block($"Keeping newer version {installedVersion}. Available here: {release.Version}.") with { CanLaunch = !addApi };
                     previous = coop[0];
                     hash = Payload.Digest(previous);
                 }
                 files.Add(release.Mod);
             }
-            bool addApi = p.Loader == "Fabric" && !api;
             if (addApi) files.Add(release.Api!);
             foreach (var file in files)
             {
@@ -170,13 +170,14 @@ public static class Installer
             bool update = previous != null && installedVersion != null && installedVersion < release.Version;
             string detail = files.Count == 0 ? $"Verified MCo-op {release.Version}" :
                 update ? $"Update {installedVersion} → {release.Version} • Backup included" :
-                previous != null ? "Installed • Different build. Replacement keeps a backup." :
+                previous != null ? (addApi ? "Different build installed. Fabric API is missing." : "MCo-op installed • Different build") :
                 addApi ? (files.Count == 1 ? "MCo-op installed. Fabric API is missing." : $"MCo-op {release.Version} • Includes Fabric API") :
                 $"Ready to install MCo-op {release.Version}";
             if (mixin && p.Game == "1.12.2" && p.Loader == "Forge") detail += "  •  Possible Mixin conflict";
             return new(p, files.Count == 0 ? State.Installed : update ? State.Update : previous != null ? State.Different : State.Ready,
                 detail, files.ToArray(), coop.Count != 0, previous, hash)
-                { SameVersionBuild = previous != null && installedVersion == release.Version };
+                { SameVersionBuild = previous != null && installedVersion == release.Version,
+                  CanLaunch = coop.Count == 1 && !addApi };
         }
         catch (Exception ex) when (Scanner.Recoverable(ex)) { return Block(ex.Message); }
     }

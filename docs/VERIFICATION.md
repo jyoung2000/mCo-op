@@ -585,3 +585,10 @@ Built from the same base as `mcoop/main` (`9dafba6`) on Windows x64 with .NET SD
 - The packaged GUI bulk test ran with only a temporary folder in scope. Update all upgraded two older-version fixtures and retained both backups. Install all filled eight fresh profiles. The incompatible profile remained untouched. All ten installed profiles remained verified after a rescan.
 - The individual GUI suite also passed with three temporary copies of prior local builds. The same-version toggle added and removed six eligible profiles without writing to the originals. A desktop scan showed ten profiles and four under Not compatible, including two snapshots.
 - Installer verification covered file changes and GUI behavior. No Minecraft world or multiplayer session was started.
+
+## Windows installer 0.1.3 — 2026-12-23
+
+- Invoked Launch through the WPF interface on two real profiles. Prism Launcher 11.1.0 started the selected Minecraft 26.3 Fabric instance by folder ID. Its game log showed Fabric Loader 0.20.1 and dropin 0.1.0. The older M0 build reached the title screen without a Co-op Worlds button.
+- Modrinth App 0.23.5 started the selected Minecraft 26.3 Fabric modpack using the instance ID in its launcher database. The game log showed dropin 0.1.0 and the title screen displayed Co-op Worlds. Closed both test clients without opening a world or installing a replacement.
+- The 145 installer checks covered argument handling, profile rechecks, missing dependencies, conflicts, alternate builds, all eight game and loader combinations and prior update checks. Packaged UI Automation verified an enabled Launch control and no enabled duplicate installation for each verified profile after installation, replacement and rescan.
+- MultiMC and ATLauncher command construction was tested with fixtures. The Minecraft Launcher, CurseForge and older Modrinth fallback paths open the launcher for profile selection. Those launchers were not exercised end to end. No multiplayer session was tested.

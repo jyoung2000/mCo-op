@@ -44,7 +44,8 @@ public sealed record Release(string Game, int Java, Dictionary<string, string> L
     }
 }
 
-public sealed record Profile(string Launcher, string Name, string Folder, string Game, string Loader, string Version)
+public sealed record Profile(string Launcher, string Name, string Folder, string Game, string Loader, string Version,
+                             string? InstanceId = null)
 {
     public string Mods => Path.Combine(Folder, "mods");
     internal static string LoaderName(string value) => value.ToLowerInvariant() switch
@@ -72,6 +73,7 @@ public sealed record Plan(Profile Profile, State State, string Detail, Payload[]
                           string? Previous = null, string? PreviousHash = null)
 {
     public bool CanInstall => State is State.Ready or State.Different or State.Update;
+    public bool CanLaunch { get; init; }
     public bool CanUpdate => State == State.Update;
     public bool SameVersionBuild { get; init; }
     public bool IsNewInstall => State == State.Ready && !HasMod;

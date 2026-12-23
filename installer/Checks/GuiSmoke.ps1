@@ -34,6 +34,16 @@ function Invoke-InstallerControl([string]$Name) {
     Start-Sleep -Milliseconds 180
 }
 
+function Assert-LaunchReady([string]$Name) {
+    $null = Wait-InstallerControl "Launch · $Name" -Button
+    # An installed profile must not allow a duplicate install, update or replacement.
+    foreach ($action in 'Install', 'Update', 'Replace…', 'Add API') {
+        $query = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, "$action · $Name")
+        $element = $window.FindFirst([Windows.Automation.TreeScope]::Descendants, $query)
+        if ($element -and $element.Current.IsEnabled) { throw "$action still enabled on verified $Name" }
+    }
+}
+
 function Get-InstalledCount {
     $id = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::AutomationIdProperty, 'Installed')
     $tab = $window.FindFirst([Windows.Automation.TreeScope]::Descendants, $id)
@@ -150,7 +160,7 @@ try {
             if (!($details | Where-Object { $_.Current.Name.Contains($case.Game) })) { throw 'Wrong replacement target' }
             Invoke-InstallerControl 'Back up and replace'
         }
-        $null = Wait-InstallerControl "Installed · $($case.Name)" $false
+        Assert-LaunchReady $case.Name
         if ((Get-InstalledCount) -ne $expected) { throw 'Replacement changed the profile count' }
         $backups = @(Get-ChildItem -LiteralPath (Join-Path $case.Game 'MCo-op backups') -Filter '*.bak')
         if ($backups.Count -ne 1 -or (Get-FileHash -LiteralPath $backups[0].FullName).Hash -ne $case.Hash) { throw 'Backup mismatch' }
@@ -175,7 +185,7 @@ try {
             Invoke-InstallerControl "Install · $($case.Name)"
             $expected++
         }
-        $null = Wait-InstallerControl "Installed · $($case.Name)" $false
+        Assert-LaunchReady $case.Name
         if ((Get-InstalledCount) -ne $expected) { throw 'New install did not increment the profile count' }
         $installed = @(Get-ChildItem -LiteralPath $case.Mods -File)
         if ($installed.Count -ne $case.Files.Count) { throw "Wrong file count in $($case.Mods)" }
@@ -188,8 +198,9 @@ try {
     Invoke-InstallerControl 'Rescan'
     $null = Wait-InstallerControl '+ Add folder'
     Invoke-InstallerControl "Installed ($expected)"
-    foreach ($case in $replacements) { $null = Wait-InstallerControl "Installed · $($case.Name)" $false }
-    foreach ($case in $cases) { $null = Wait-InstallerControl "Installed · $($case.Name)" $false }
+    foreach ($case in $replacements) { Assert-LaunchReady $case.Name }
+    foreach ($case in $cases) { Assert-LaunchReady $case.Name }
+    Write-Output "PASS Launch enabled and duplicate installs disabled after rescan"
     Write-Output "PASS rescan of $($cases.Count) installations and $($replacements.Count) replacements from baseline $baseline"
 } finally {
     if ($process -and !$process.HasExited) {

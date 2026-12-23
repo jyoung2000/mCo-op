@@ -173,8 +173,14 @@ public sealed class Scanner
         var name = File.Exists(cfg) ? File.ReadLines(cfg).Take(400).FirstOrDefault(l => l.StartsWith("name="))?[5..] : null;
         var gameDirs = new[] { "minecraft", ".minecraft" }.Select(s => Path.Combine(dir, s)).Where(Directory.Exists).ToArray();
         if (gameDirs.Length != 1) throw new InvalidDataException("Launch this instance once and check its game directory.");
-        found.Add(new("Prism / MultiMC", Or(name ?? "", Path.GetFileName(dir)), gameDirs[0], game, loader,
-            Profile.NormalizeVersion(version, game)));
+        var root = Directory.GetParent(dir)?.Parent;
+        var launcher = root == null ? "Prism / MultiMC" :
+            File.Exists(Path.Combine(root.FullName, "prismlauncher.cfg")) || Paths.Equals(root.Name, "PrismLauncher")
+                ? "Prism Launcher" :
+            File.Exists(Path.Combine(root.FullName, "multimc.cfg")) || Paths.Equals(root.Name, "MultiMC")
+                ? "MultiMC" : "Prism / MultiMC";
+        found.Add(new(launcher, Or(name ?? "", Path.GetFileName(dir)), gameDirs[0], game, loader,
+            Profile.NormalizeVersion(version, game), Path.GetFileName(dir)));
     }
 
     private void Curse(string dir)
