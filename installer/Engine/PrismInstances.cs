@@ -32,6 +32,8 @@ public static class PrismInstances
     {
         if (p.Loader != "Vanilla" || p.InstanceId == null || p.SetupIssue != null ||
             p.Launcher is not ("Prism Launcher" or "Prism / MultiMC")) return false;
+        // Prism may sort or rewrite instance.cfg. Our own library can always play plain vanilla.
+        if (IntegratedPrism.Default.Owns(p)) return true;
         var cfg = Path.Combine(p.Folder, "..", "instance.cfg");
         try { return File.Exists(cfg) && File.ReadLines(cfg).Take(10).Contains("MCoopVanilla=true"); }
         catch (Exception e) when (Scanner.Recoverable(e)) { return false; }

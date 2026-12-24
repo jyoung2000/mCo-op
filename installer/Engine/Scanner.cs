@@ -45,6 +45,7 @@ public sealed class Scanner
 
     public static IEnumerable<string> Defaults()
     {
+        yield return IntegratedPrism.Default.Instances;
         string roaming = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
         string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);

@@ -4,6 +4,10 @@
     <EmbeddedResource Include="../payload/*.jar" LogicalName="%(Filename)%(Extension)" />
     <EmbeddedResource Include="../bedrock.json" LogicalName="bedrock.json" />
     <EmbeddedResource Include="../payload/MCo-op-Bedrock-26.3-win-x64.zip" LogicalName="MCo-op-Bedrock-26.3-win-x64.zip" />
+    <EmbeddedResource Include="../payload/PrismPlay.zip" LogicalName="PrismPlay.zip" />
+    <EmbeddedResource Include="../payload/Editor.zip" LogicalName="Editor.zip" Condition="Exists('../payload/Editor.zip')" />
+    <EmbeddedResource Include="../Notices/LICENSE" LogicalName="Prism.LICENSE" />
+    <EmbeddedResource Include="../Notices/COPYING.md" LogicalName="Prism.COPYING" />
     <InternalsVisibleTo Include="Checks" />
   </ItemGroup>
   <Target Name="RequirePayload" BeforeTargets="BeforeBuild" Condition="!Exists('../payload/MCo-op-0.1.4.jar')">

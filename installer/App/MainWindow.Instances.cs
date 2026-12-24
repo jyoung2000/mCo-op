@@ -29,7 +29,7 @@ public partial class MainWindow
     {
         if (installing || launching || scanning != null) return;
         var root = prismRoot ?? (arguments is ["--new-instance", var folder] ? folder :
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PrismLauncher"));
+            IntegratedPrism.Default.Library);
         var surface = new StackPanel { Margin = new Thickness(18) };
         var panel = new Border { Background = new SolidColorBrush(Color.FromRgb(42, 41, 47)), Child = surface,
             BorderThickness = new Thickness(3), BorderBrush = Brushes.Black, Margin = new Thickness(14) };
@@ -38,7 +38,7 @@ public partial class MainWindow
         dialog.Width = Math.Min(dialog.Width, SystemParameters.WorkArea.Width - 20);
         var heading = new StackPanel { Orientation = Orientation.Horizontal };
         heading.Children.Add(new Image { Source = PixelArt.Block("26.3"), Width = 42, Height = 42, Margin = new Thickness(0,0,12,0) });
-        heading.Children.Add(new TextBlock { Text = "Create a Prism instance", Style = (Style)FindResource("Title") });
+        heading.Children.Add(new TextBlock { Text = "Create an instance", Style = (Style)FindResource("Title") });
         surface.Children.Add(heading);
 
         TextBlock Label(string text)
@@ -108,7 +108,7 @@ public partial class MainWindow
             }
             menu.IsOpen = true;
         };
-        Label("Prism Launcher data folder");
+        Label("Library folder");
         var path = Field(root, "Prism data folder");
         var location = new DockPanel();
         var browse = new Button { Content = "Browse…", Margin = new Thickness(6,0,0,0), Padding = new Thickness(10,3,10,3) };
@@ -121,7 +121,20 @@ public partial class MainWindow
         location.Children.Add(browse);
         location.Children.Add(path);
         surface.Children.Add(location);
-        var note = Label("Prism handles sign-in, Java and the first game download. Use an empty name slot and a separate folder for each instance.");
+        var note = Label("");
+        void DescribeFolder()
+        {
+            bool builtIn = path.Text.Trim().TrimEnd('\\', '/').Equals(IntegratedPrism.Default.Library, StringComparison.OrdinalIgnoreCase);
+            note.Text = builtIn
+                ? "Includes the instance editor and Prism for Microsoft sign-in, Java and game downloads. No separate launcher installation needed."
+                : "External library. Use the matching launcher for this folder, or choose MCo-op library for the included editor and sign-in.";
+        }
+        var reset = new Button { Content = "MCo-op library", Margin = new Thickness(6,0,0,0), Padding = new Thickness(10,3,10,3) };
+        DockPanel.SetDock(reset, Dock.Right);
+        location.Children.Insert(0, reset);
+        reset.Click += (_,_) => path.Text = IntegratedPrism.Default.Library;
+        path.TextChanged += (_,_) => DescribeFolder();
+        DescribeFolder();
         note.Foreground = Brushes.LightGray;
         var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0,12,0,0) };
         var cancel = new Button { Content = "Cancel", IsCancel = true, Width = 96, Margin = new Thickness(0,0,8,0) };
@@ -154,6 +167,8 @@ public partial class MainWindow
         ProfileSearch.Text = name.Text.Trim();
         await Refresh();
         if (result.Plans.Any(p => p.Profile.Folder.StartsWith(created + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)))
-            Message($"Created {name.Text.Trim()}  •  Launch with Prism. Restart Prism if its instance list was open.");
+            Message(Directory.GetParent(created)!.FullName.Equals(IntegratedPrism.Default.Instances, StringComparison.OrdinalIgnoreCase)
+                ? $"Created {name.Text.Trim()}  •  Choose Launch to play or ••• to edit."
+                : $"Created {name.Text.Trim()}  •  Restart your external launcher if its list was open.");
     }
 }

@@ -57,6 +57,7 @@
       </DockPanel>
       <DockPanel Background="#25242A" LastChildFill="True">
        <Button x:Name="NewInstance" DockPanel.Dock="Right" Content="+ New instance" Background="#40772C" Margin="6,0,6,7" Height="34" Padding="10,2" Click="NewInstanceClick"/>
+       <Button Name="OpenLibrary" Content="Library &amp; sign-in" DockPanel.Dock="Right" Background="#516689" Margin="4,0,4,7" Height="34" Click="LibraryClick" Padding="10,2" ToolTip="Manage your Microsoft account and library using the included Prism runtime"/>
        <Button Content="Clear" DockPanel.Dock="Right" Margin="4,0,0,7" Height="34" Click="ClearProfileSearch" Padding="10,2" AutomationProperties.Name="Clear profile search"/>
        <Grid Margin="6,0,2,7">
         <TextBox Name="ProfileSearch" Background="#17171C" Foreground="#FFFBEF" CaretBrush="White" VerticalContentAlignment="Center" BorderBrush="#777883" BorderThickness="2" Padding="9,3" TextChanged="SearchProfiles" AutomationProperties.Name="Search profiles"/>
@@ -94,7 +95,7 @@
               <Path Data="M0,2 H8 V4 H20 V17 H0 Z" Fill="#EDB94E" Stroke="#271E1B" StrokeThickness="2" Width="22" Height="20" Stretch="Uniform"/>
              </Button>
              <Button Content="•••" Visibility="{Binding OptionsVisibility}" Click="OptionsClick" Width="42" Height="40"
-                     Margin="6,0,0,0" Padding="0" AutomationProperties.Name="{Binding OptionsName}" ToolTip="Manage MCo-op"/>
+                     Margin="6,0,0,0" Padding="0" AutomationProperties.Name="{Binding OptionsName}" ToolTip="Manage this instance"/>
              <Button Content="{Binding Action}" Visibility="{Binding FileVisibility}" IsEnabled="{Binding Active}" Background="{Binding ButtonColor}" Click="InstallClick"
                      Width="{Binding FileWidth}" Height="40" Margin="6,0,0,0" Padding="4,3" AutomationProperties.Name="{Binding Accessible}" ToolTip="{Binding Hint}" ToolTipService.ShowOnDisabled="True"/>
              <Button Content="{Binding GameAction}" Visibility="{Binding GameVisibility}" Click="GameClick" Background="{Binding GameColor}"

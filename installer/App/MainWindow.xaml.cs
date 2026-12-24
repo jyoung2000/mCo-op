@@ -29,7 +29,9 @@ public partial class MainWindow : Window
         public ImageSource Icon { get; } = PixelArt.Block(Plan.Profile.Game);
         public string Name => Profile.Name;
         public string Version => $"MC {Profile.Game}";
-        public string Requirements => $"{Profile.Launcher}   •   {Profile.Loader} {Profile.Version}" +
+        public bool BuiltIn => IntegratedPrism.Default.Owns(Profile);
+        private string LauncherName => BuiltIn ? "MCo-op library" : Profile.Launcher;
+        public string Requirements => $"{LauncherName}   •   {Profile.Loader} {Profile.Version}" +
             (Release.For(Profile) is {} r ? $"   •   Java {r.Java}" : "");
         public string Folder => Profile.Folder;
         public bool Managed { get; } = Installer.SupportsBedrock(Plan.Profile) && Installer.BedrockManaged(Plan.Profile);
@@ -56,13 +58,13 @@ public partial class MainWindow : Window
         public string GameName => $"{GameAction} · {Name}";
         public Visibility GameVisibility => Session == null ? Visibility.Collapsed : Visibility.Visible;
         public Visibility LaunchVisibility => (Plan.HasMod || Plan.CanLaunch) && Session == null ? Visibility.Visible : Visibility.Collapsed;
-        public Visibility OptionsVisibility => Plan.HasMod && Session == null ? Visibility.Visible : Visibility.Collapsed;
+        public Visibility OptionsVisibility => (Plan.HasMod || BuiltIn) && Session == null ? Visibility.Visible : Visibility.Collapsed;
         public string OptionsName => $"Manage MCo-op · {Name}";
         public Visibility FileVisibility => Session != null || (Plan.State == State.Different && !Plan.NeedsRepair) || (Plan.CanLaunch && !Plan.CanInstall)
             ? Visibility.Collapsed : Visibility.Visible;
         public int FileWidth => Plan.HasMod && Plan.CanInstall ? 80 : 130;
         public string LaunchName => $"Launch · {Name}";
-        public string LaunchHint => Plan.CanLaunch ? $"Play {Name} with {Profile.Launcher}\n{Folder}" : Detail;
+        public string LaunchHint => Plan.CanLaunch ? $"Play {Name} with {LauncherName}\n{Folder}" : Detail;
         public string Accessible => $"{Action} · {Name}";
         public bool Active => Plan.CanInstall;
         public string Hint => Active ? $"{(Plan.Previous == null ? "Install" : "Back up and replace")} in {Profile.Mods}\n{string.Join("\n", Plan.Files.Select(f => f.Name))}" : Detail;
@@ -88,7 +90,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         Title = $"MCo-op Installer {GitHubUpdates.Current}";
-        VersionBadge.Text = $"INSTALLER {GitHubUpdates.Current}  •  JAVA EDITION";
+        VersionBadge.Text = $"PREVIEW {GitHubUpdates.Current}  •  JAVA EDITION";
         Background = PixelArt.Dirt();
         Scenery.Source = PixelArt.Landscape();
         Logo.Source = PixelArt.Logo();
@@ -108,7 +110,7 @@ public partial class MainWindow : Window
         Progress.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
         All.IsEnabled = Ready.IsEnabled = Installed.IsEnabled = Incompatible.IsEnabled = !busy;
         CheckUpdates.IsEnabled = SelfUpdate.IsEnabled = Cards.IsEnabled = Add.IsEnabled = Report.IsEnabled = !busy;
-        NewInstance.IsEnabled = ProfileSearch.IsEnabled = !busy;
+        OpenLibrary.IsEnabled = NewInstance.IsEnabled = ProfileSearch.IsEnabled = !busy;
         InstallAll.IsEnabled = UpdateAll.IsEnabled = IncludeOther.IsEnabled = false;
         Rescan.IsEnabled = !installing && !launching;
         Rescan.Content = scanning != null ? "Cancel" : "Rescan";
@@ -224,7 +226,7 @@ public partial class MainWindow : Window
         EmptyTitle.Text = query.Length != 0 ? "No matching profiles" : plans.Count == 0 ? "No Minecraft profiles found" :
             filter == "Ready" ? "No new installs ready" :
             filter == "Incompatible" ? "All game and loader versions are supported" : "No playable MCo-op installations";
-        EmptyText.Text = query.Length != 0 ? "Try a name, Minecraft version or loader, or clear the search." : plans.Count == 0 ? "Launch a supported Minecraft instance once, then use Add folder to select your launcher or instance directory." :
+        EmptyText.Text = query.Length != 0 ? "Try a name, Minecraft version or loader, or clear the search." : plans.Count == 0 ? "Choose + New instance to start your library. Use Add folder to find an existing installation." :
             "Choose All to see your other profiles and setup requirements.";
         Report.Content = result.Notices.Count == 0 ? "Scan details" : $"Scan details ({result.Notices.Count})";
         SelfUpdate.Visibility = catalog.Installer != null ? Visibility.Visible : Visibility.Collapsed;
@@ -285,7 +287,15 @@ public partial class MainWindow : Window
             if (current?.CanLaunch != true) throw new IOException(current?.Detail ?? "Profile changed. Rescan before launching.");
             var profile = current.Profile;
             if (!IsLoaded) return;
-            var request = ClientLauncher.Resolve(profile);
+            LaunchRequest? request;
+            if (IntegratedPrism.Default.Owns(profile))
+            {
+                Message("Verifying the included play runtime…");
+                request = await Task.Run(() => IntegratedPrism.Default.Play(profile));
+                await Task.Run(() => ClientLauncher.Recheck(current, roots, catalog));
+                if (!IsLoaded) return;
+            }
+            else request = ClientLauncher.Resolve(profile);
             if (request == null)
             {
                 var picker = new OpenFileDialog
@@ -342,7 +352,7 @@ public partial class MainWindow : Window
     {
         var button = (Button)sender;
         var row = (Row)button.DataContext;
-        if (!row.Plan.HasMod || scanning != null || installing || launching) return;
+        if ((!row.Plan.HasMod && !row.BuiltIn) || row.Session != null || scanning != null || installing || launching) return;
         var menu = new ContextMenu
         {
             PlacementTarget = button, Placement = PlacementMode.Bottom,
@@ -350,6 +360,12 @@ public partial class MainWindow : Window
             Background = new SolidColorBrush(Color.FromRgb(57, 56, 64)), Padding = new Thickness(2)
         };
         var style = (Style)FindResource("ProfileAction");
+        if (row.BuiltIn)
+        {
+            var edit = new MenuItem { Header = "Edit instance…", Style = style, ToolTip = "Manage mods, versions, worlds and settings" };
+            edit.Click += async (_, _) => await OpenIntegrated(row.Plan.Profile);
+            menu.Items.Add(edit);
+        }
         if (row.Managed || (Installer.SupportsBedrock(row.Plan.Profile) && row.Plan.State == State.Installed))
         {
             var bridge = new MenuItem { Header = row.Managed ? "Disable Bedrock LAN…" : "Enable Bedrock LAN…", Style = style };
@@ -370,7 +386,7 @@ public partial class MainWindow : Window
         };
         ToolTipService.SetShowOnDisabled(remove, true);
         remove.Click += async (_, _) => await RemoveMod(row);
-        menu.Items.Add(remove);
+        if (row.Plan.HasMod) menu.Items.Add(remove);
         menu.IsOpen = true;
     }
 
@@ -579,10 +595,14 @@ public partial class MainWindow : Window
         using var license = new StreamReader(typeof(MainWindow).Assembly.GetManifestResourceStream("LICENSE")!);
         var matrix = string.Join("\n", catalog.Mods.Select(r =>
             $"{r.Game,-8} Java {r.Java,-2}   " + string.Join(" or ", r.Loaders.Select(kv => $"{kv.Key} {kv.Value}{(kv.Key == "Cleanroom" ? "" : "+")}")) + $"   •   Mod {r.Version}"));
+        using var prism = new StreamReader(typeof(IntegratedPrism).Assembly.GetManifestResourceStream("Prism.COPYING")!);
+        using var gpl = new StreamReader(typeof(IntegratedPrism).Assembly.GetManifestResourceStream("Prism.LICENSE")!);
         ShowText("Supported versions and credits", "MCo-op  /  Java Edition  /  Includes pre-releases\n\n" + matrix +
-            "\n\nSet up a loader and the listed Java runtime in your launcher. Java versions are requirements, not checks of your launcher settings. Fabric API is included when missing. MCo-op includes e4mc. Remove standalone e4mc first.\n\n" +
+            "\n\nChoose New instance to create a managed profile. The included Prism Launcher 12.0.0 handles accounts, Java and downloads. The separate MCo-op Editor is an unofficial Prism fork. Fabric API is included when missing. MCo-op includes e4mc. Remove standalone e4mc first.\n\n" +
             "For Java 26.3, install MCo-op and use the profile menu to enable the Bedrock LAN preview. It includes Geyser, Floodgate and BedrockLAN. See the Bedrock tools release ZIP for licenses and helper source.\n\n" +
             "Use separate game folders for different modded versions. Forge 1.12.2 bundles Mixin and may conflict with other Mixin providers. Back up important worlds. The mod can download native libraries on first use.\n\n" +
-            "https://github.com/jyoung2000/mCo-op/releases\nFabric API • Apache 2.0 • license inside each API jar\n\n" + license.ReadToEnd());
+            "https://github.com/jyoung2000/mCo-op/releases\nFabric API • Apache 2.0 • license inside each API jar\n\n" + license.ReadToEnd() +
+            "\n\nPrism Launcher 12.0.0 • GPL-3.0-only\nhttps://github.com/PrismLauncher/PrismLauncher/tree/12.0.0\n" +
+            "Editor changes and pinned source • installer/Companion in the accompanying sources\n" + prism.ReadToEnd() + "\n" + gpl.ReadToEnd());
     }
 }
