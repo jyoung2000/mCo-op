@@ -1,21 +1,88 @@
-name: Verify MCo-op 0.1.3 release inputs
+name: Publish MCo-op 0.1.3 and installer 0.1.7
 on:
   push:
     branches: ['release/0.1.3-installer-0.1.7']
 permissions:
-  contents: read
+  contents: write
+concurrency:
+  group: mcoop-0.1.3-release
+  cancel-in-progress: false
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
+  SOURCE: b2190028ff367256f3c6168ae1806bccffa32baf
 jobs:
-  check:
+  package:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
-      - name: Check main and the release tags
+      - name: Check out release inputs and the exact main commit
+        run: |
+          git init -q
+          git remote add origin https://github.com/jyoung2000/mCo-op.git
+          git fetch -q --no-tags --depth=1 origin "$GITHUB_SHA" "$SOURCE"
+          git checkout -q --detach "$SOURCE"
+          git restore --source="$GITHUB_SHA" -- .release
+      - name: Use the pinned .NET SDK
+        run: |
+          cd "$RUNNER_TEMP"
+          curl --retry 4 -fsSL https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0.405/dotnet-sdk-10.0.405-linux-x64.tar.gz -o sdk.tgz
+          echo '04194d97c08e371b9a91fa0617ad23dc6b228d3f7c776201c01af1433d569f95f3f30c88c6617c3bbc70f54eb8b4c4333a8b02bdb3ec80fb684dce54e2a37da5  sdk.tgz' | sha512sum -c
+          mkdir sdk
+          tar -xzf sdk.tgz -C sdk
+          echo "$RUNNER_TEMP/sdk" >> "$GITHUB_PATH"
+          echo "DOTNET_ROOT=$RUNNER_TEMP/sdk" >> "$GITHUB_ENV"
+      - name: Rebuild advertiser and verify the Bedrock archive and mod
+        run: |
+          mkdir "$RUNNER_TEMP/bridge"
+          cd "$RUNNER_TEMP/bridge"
+          python3 "$GITHUB_WORKSPACE/.release/package.py" source
+          # Match the original portable debug paths for a byte-identical helper.
+          dotnet publish BedrockLAN-master/src/BedrockLanAdvertiser -c Release -r win-x64 --self-contained true -o publish -p:GenerateProtocolConfig=false -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -m:1 -p:PathMap="$PWD/BedrockLAN-master=/workspace/scratch/95b33e676881/BedrockLAN-master"
+          python3 "$GITHUB_WORKSPACE/.release/package.py" pack "$GITHUB_WORKSPACE/installer"
+      - name: Stage the verified mod and host tools as a draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .release/release.py mod
+  windows:
+    needs: package
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out the target commit and the release scripts
+        run: |
+          git init -q
+          git config core.autocrlf false
+          git remote add origin https://github.com/jyoung2000/mCo-op.git
+          git fetch -q --no-tags --depth=1 origin $env:GITHUB_SHA $env:SOURCE
+          git checkout -q --detach $env:SOURCE
+          git restore --source=$env:GITHUB_SHA -- .release
+      - name: Verify downloaded draft assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python .release/release.py download
+      - name: Build and test the Windows x64 installer
+        run: |
+          if (!(dotnet --list-sdks | Select-String '^10\.0\.405 ')) {
+            $sdk = Join-Path $env:RUNNER_TEMP 'sdk.zip'
+            Invoke-WebRequest -Uri 'https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0.405/dotnet-sdk-10.0.405-win-x64.zip' -OutFile $sdk
+            if ((Get-FileHash $sdk -Algorithm SHA512).Hash -ne '0f6f74b00a3a610520f722ae54ef00fdd5039df797eae23f42ed705a0d7d156759ca4aedbf888f5039d60d75e9a547e330e03e3f73a567a06c519fb09237c282') { throw 'SDK mismatch' }
+            $env:DOTNET_ROOT = Join-Path $env:RUNNER_TEMP 'sdk'
+            [IO.Compression.ZipFile]::ExtractToDirectory($sdk,$env:DOTNET_ROOT)
+            $env:PATH = "$env:DOTNET_ROOT;$env:PATH"
+          }
+          '{"sdk":{"version":"10.0.405","rollForward":"disable"}}' | Set-Content global.json
+          ./installer/build.ps1
+          $app = Get-Item installer/publish/MCo-op-Installer.exe
+          if ($app.VersionInfo.FileVersion -ne '0.1.7.0' -or $app.VersionInfo.ProductName -ne 'MCo-op Installer' -or $app.Length -gt 256MB) { throw 'Incorrect installer metadata' }
+      - name: Test the installer UI on temporary profiles
+        run: |
+          ./installer/Checks/GuiSmoke.ps1
+          ./installer/Checks/GuiSmoke.ps1 -Bulk
+      - name: Check the uploaded executable and publish both releases
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          set -eu
-          repo="repos/jyoung2000/mCo-op"
-          test "$(gh api "$repo/commits/main" --jq .sha)" = "b2190028ff367256f3c6168ae1806bccffa32baf"
-          for tag in v0.1.3 installer-v0.1.7; do
-            test -z "$(gh api "$repo/git/matching-refs/tags/$tag" --jq '.[].ref')"
-          done
+          python .release/release.py installer
+          if ($LASTEXITCODE) { throw 'Installer draft failed' }
+          python .release/release.py publish
