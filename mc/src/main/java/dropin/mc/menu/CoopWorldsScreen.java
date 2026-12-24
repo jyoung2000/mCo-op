@@ -47,7 +47,7 @@ public class CoopWorldsScreen extends Screen {
     private static final int ROW_HEIGHT = 58;
     private static final int ROW_PITCH = 60;
     private static final int HEAD = 12;
-    private static final int LIST_TOP = 50;
+    private static final int LIST_TOP = 74;
     private static final int ICON = 32;
     private static final int GOLD = 0xFFFFAA00;
     private static final int AQUA = 0xFF55FFFF;
@@ -113,6 +113,9 @@ public class CoopWorldsScreen extends Screen {
     private final List<Glyph> glyphs = new ArrayList<>();
     private String selected;
     private int page;
+    private String query = "";
+    private final List<Button> results = new ArrayList<>();
+    private List<CoopWorld> matches = List.of();
     private Component notice = Component.empty();
     private int ticks;
 
@@ -184,15 +187,40 @@ public class CoopWorldsScreen extends Screen {
         top(K + "button.join", left + third + gap, third, () -> this.minecraft.gui.setScreen(new JoinInviteScreen(this)));
         top(K + "button.import", left + 2 * (third + gap), third, () -> this.minecraft.gui.setScreen(new ImportScreen(this)));
 
+        results.clear();
+        addRenderableWidget(MenuSearch.field(font, (this.width - listWidth) / 2, 49, listWidth, K + "search.worlds", query, value -> {
+            query = value;
+            page = 0;
+            layoutResults();
+        }));
+        layoutResults();
+    }
+
+    private Button addResult(Button button) {
+        results.add(button);
+        return addRenderableWidget(button);
+    }
+
+    private void layoutResults() {
+        results.forEach(this::removeWidget);
+        results.clear();
+        int listWidth = Math.min(340, this.width - 20);
+        int left = (this.width - listWidth) / 2;
+        glyphs.clear();
+        matches = worlds.stream().filter(w -> MenuSearch.matches(query, w.name(),
+                folders.getOrDefault(w.worldId(), ""), roleOf(w.worldId()).name())).toList();
+        if (matches.stream().noneMatch(w -> w.worldId().equals(selected))) {
+            selected = matches.isEmpty() ? null : matches.get(0).worldId();
+        }
         int perPage = Math.max(1, (this.height - LIST_TOP - 44) / ROW_PITCH);
-        int pages = Math.max(1, (worlds.size() + perPage - 1) / perPage);
+        int pages = Math.max(1, (matches.size() + perPage - 1) / perPage);
         this.pages = pages;
         page = Math.min(page, pages - 1);
-        for (int i = 0; i < perPage && page * perPage + i < worlds.size(); i++) {
-            CoopWorld world = worlds.get(page * perPage + i);
+        for (int i = 0; i < perPage && page * perPage + i < matches.size(); i++) {
+            CoopWorld world = matches.get(page * perPage + i);
             int y = LIST_TOP + i * ROW_PITCH;
             boolean owner = roleOf(world.worldId()) == Role.OWNER;
-            this.addRenderableWidget(new WorldRow(left, y, listWidth - (owner ? 48 : 24), world));
+            addResult(new WorldRow(left, y, listWidth - (owner ? 48 : 24), world));
             int infoX = left + listWidth - (owner ? 44 : 20);
             glyph(infoX, y + 19, K + "tooltip.info", INFO_ICON,
                     () -> this.minecraft.gui.setScreen(new WorldInfoScreen(this, world.worldId())));
@@ -202,12 +230,12 @@ public class CoopWorldsScreen extends Screen {
                         () -> this.minecraft.gui.setScreen(new WorldSettingsScreen(this, world, folderOf(world.worldId()))));
             }
         }
-        this.addRenderableWidget(Button.builder(CommonComponents.GUI_BACK, button -> onClose())
+        addResult(Button.builder(CommonComponents.GUI_BACK, button -> onClose())
                 .bounds(this.width / 2 - 100, this.height - 26, 200, 20).build());
         if (pages > 1) {
-            this.addRenderableWidget(Button.builder(Component.literal("<"), button -> turnPage(-1, pages))
+            addResult(Button.builder(Component.literal("<"), button -> turnPage(-1, pages))
                     .bounds(this.width / 2 - 124, this.height - 26, 20, 20).build());
-            this.addRenderableWidget(Button.builder(Component.literal(">"), button -> turnPage(1, pages))
+            addResult(Button.builder(Component.literal(">"), button -> turnPage(1, pages))
                     .bounds(this.width / 2 + 104, this.height - 26, 20, 20).build());
         }
     }
@@ -221,7 +249,7 @@ public class CoopWorldsScreen extends Screen {
     private void glyph(int x, int y, String key, String[] pixels, Runnable action) {
         Button button = Button.builder(Component.empty(), pressed -> action.run()).bounds(x, y, 20, 20).build();
         button.setTooltip(Tooltip.create(Component.translatable(key)));
-        glyphs.add(new Glyph(this.addRenderableWidget(button), pixels));
+        glyphs.add(new Glyph(addResult(button), pixels));
     }
 
     /** The world's folder under saves/, or null if this PC has no copy of it. */
@@ -406,7 +434,9 @@ public class CoopWorldsScreen extends Screen {
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
         super.extractRenderState(graphics, mouseX, mouseY, a);
         graphics.centeredText(this.font, this.title, this.width / 2, 9, -1);
-        if (worlds.isEmpty()) {
+        if (matches.isEmpty() && !query.isBlank()) {
+            graphics.centeredText(this.font, Component.translatable(K + "search.empty"), this.width / 2, LIST_TOP + 20, GRAY);
+        } else if (worlds.isEmpty()) {
             graphics.centeredText(this.font, Component.translatable(K + "empty"), this.width / 2, LIST_TOP + 20, GRAY);
             graphics.centeredText(this.font, Component.translatable(K + "drop_hint"), this.width / 2, LIST_TOP + 34, GRAY);
         }

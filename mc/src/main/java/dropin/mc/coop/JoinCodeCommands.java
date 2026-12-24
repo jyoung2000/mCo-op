@@ -47,7 +47,7 @@ public final class JoinCodeCommands {
                     ? K + "sync_failed" : K + "not_coop"));
             return null;
         }
-        if (!sync.holdsWorldKey(player.getUUID().toString())) {
+        if (BedrockBridge.isBedrockPlayer(player.getUUID()) || !sync.holdsWorldKey(player.getUUID().toString())) {
             source.sendFailure(Component.translatable(K + "not_holder"));
             return null;
         }
@@ -69,9 +69,22 @@ public final class JoinCodeCommands {
     }
 
     private static int show(CommandSourceStack source) {
+        ServerPlayer player = source.getPlayer();
+        if (player != null && BedrockBridge.isBedrockPlayer(player.getUUID())) {
+            HostSync active = HostSync.current();
+            CoopWorld world = active == null ? HostSync.unsyncedWorld(source.getServer()) : active.world();
+            if (world == null) {
+                source.sendFailure(Component.literal("This world is not a co-op world."));
+                return 0;
+            }
+            // Floodgate guests do not have the Java language assets or the world key.
+            player.sendSystemMessage(Component.literal(bedrock(HostSession.bedrockFor(source.getServer(), world)).getString()));
+            return 1;
+        }
         CoopWorld unsynced = HostSync.current() == null ? unsyncedForHost(source) : null;
         if (unsynced != null) {
             source.sendSuccess(() -> Component.translatable(K + "show", unsynced.name(), code(unsynced)), false);
+            source.sendSuccess(() -> bedrock(HostSession.bedrockFor(source.getServer(), unsynced)), false);
             source.sendSuccess(() -> Component.translatable(K + "sync_failed").withStyle(ChatFormatting.RED), false);
             return 1;
         }
@@ -80,8 +93,22 @@ public final class JoinCodeCommands {
             return 0;
         }
         source.sendSuccess(() -> Component.translatable(K + "show", sync.world().name(), code(sync.world())), false);
+        source.sendSuccess(() -> bedrock(HostSession.bedrockFor(source.getServer(), sync.world())), false);
         source.sendSuccess(() -> Component.translatable(K + "warning").withStyle(ChatFormatting.GRAY), false);
         return 1;
+    }
+
+    static Component bedrock(BedrockBridge.Endpoint endpoint) {
+        if (endpoint == null || endpoint.port() < 0) {
+            return Component.translatable(K + "bedrock_off").withStyle(ChatFormatting.GRAY);
+        }
+        if (endpoint.port() == 0) {
+            return Component.translatable(K + "bedrock_pending").withStyle(ChatFormatting.YELLOW);
+        }
+        String port = Integer.toString(endpoint.port());
+        return endpoint.address() == null
+                ? Component.translatable(K + "bedrock_list", copy(port)).withStyle(ChatFormatting.AQUA)
+                : Component.translatable(K + "bedrock", copy(endpoint.address()), copy(port)).withStyle(ChatFormatting.AQUA);
     }
 
     private static int share(CommandSourceStack source) {
@@ -92,7 +119,7 @@ public final class JoinCodeCommands {
         Component message = Component.translatable(K + "shared", source.getPlayer().getDisplayName(), sync.world().name(), code(sync.world()));
         int sent = 0;
         for (ServerPlayer player : source.getServer().getPlayerList().getPlayers()) {
-            if (sync.holdsWorldKey(player.getUUID().toString())) {
+            if (sync.holdsWorldKey(player.getUUID().toString()) && !BedrockBridge.isBedrockPlayer(player.getUUID())) {
                 player.sendSystemMessage(message);
                 sent++;
             }
@@ -107,7 +134,10 @@ public final class JoinCodeCommands {
 
     /** The code, green and underlined; clicking it copies it, hovering says so. */
     private static MutableComponent code(CoopWorld world) {
-        String code = world.invite().encode();
+        return copy(world.invite().encode());
+    }
+
+    private static MutableComponent copy(String code) {
         return Component.literal(code).withStyle(style -> style.withColor(ChatFormatting.GREEN).withUnderlined(true)
                 .withClickEvent(new ClickEvent.CopyToClipboard(code))
                 .withHoverEvent(new HoverEvent.ShowText(Component.translatable(K + "click_to_copy"))));

@@ -24,6 +24,7 @@ public partial class MainWindow
         };
         updateTimer.Start();
         await Refresh(check: true);
+        if (IsLoaded && arguments is ["--new-instance", _]) NewInstanceClick(this, new RoutedEventArgs());
     }
 
     private void WaitForClose(Plan plan)
@@ -59,12 +60,12 @@ public partial class MainWindow
     private void UpdateButtons()
     {
         bool idle = !installing && !launching && scanning == null;
-        int other = result.Plans.Count(p => p.SameVersionBuild && !p.NeedsRepair);
+        int other = IdleProfiles.Count(p => p.SameVersionBuild && !p.NeedsRepair);
         IncludeOther.Visibility = other > 0 ? Visibility.Visible : Visibility.Collapsed;
         IncludeOther.IsEnabled = idle;
         IncludeOther.Content = $"Include same-version builds ({other})";
-        var installs = InstallBatch.Targets(result.Plans, update: false);
-        var updates = InstallBatch.Targets(result.Plans, update: true, IncludeOther.IsChecked == true);
+        var installs = InstallBatch.Targets(BatchProfiles, update: false);
+        var updates = InstallBatch.Targets(BatchProfiles, update: true, IncludeOther.IsChecked == true);
         InstallAll.IsEnabled = idle && installs.Length > 0;
         UpdateAll.IsEnabled = idle && updates.Length > 0;
         InstallAll.Content = $"Install all ({installs.Length})";
@@ -78,10 +79,10 @@ public partial class MainWindow
     private void IncludeOtherChanged(object sender, RoutedEventArgs e) => UpdateButtons();
 
     private async void InstallAllClick(object sender, RoutedEventArgs e) =>
-        await Apply(InstallBatch.Targets(result.Plans, update: false));
+        await Apply(InstallBatch.Targets(BatchProfiles, update: false));
 
     private async void UpdateAllClick(object sender, RoutedEventArgs e) =>
-        await Apply(InstallBatch.Targets(result.Plans, update: true, IncludeOther.IsChecked == true));
+        await Apply(InstallBatch.Targets(BatchProfiles, update: true, IncludeOther.IsChecked == true));
 
     private async void SelfUpdateClick(object sender, RoutedEventArgs e)
     {

@@ -68,7 +68,7 @@ public sealed record Profile(string Launcher, string Name, string Folder, string
     }
 }
 
-public enum State { Update, Ready, Installed, Different, Blocked }
+public enum State { Update, Ready, Installed, Different, Blocked, Standalone }
 
 public sealed record InstalledJar(string Path, string Hash);
 
@@ -85,7 +85,7 @@ public sealed record Plan(Profile Profile, State State, string Detail, Payload[]
     public bool CanUpdate => State == State.Update;
     public bool SameVersionBuild { get; init; }
     public bool IsNewInstall => State == State.Ready && !HasMod;
-    public bool Incompatible => Profile.SetupIssue != null || Release.For(Profile)?.Accepts(Profile) != true;
+    public bool Incompatible => State != State.Standalone && (Profile.SetupIssue != null || Release.For(Profile)?.Accepts(Profile) != true);
     public string Action => State switch
     {
         State.Different or State.Update when NeedsRepair => "Repair",

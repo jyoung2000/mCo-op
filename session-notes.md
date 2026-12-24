@@ -748,3 +748,9 @@ core: `ledger/Deltas.java`, `ledger/Ledger.java` (`entries`, `hasMerged`, `trunc
 - Updated the 26.3 catalog and added a per-profile Bedrock LAN option with verified offline payloads. Older game lines keep their previous releases. A recognized mod for another game version can be repaired even when it has a higher release number.
 - Publish the mod and host tools with v0.1.3 and the self-contained Windows x64 installer with installer-v0.1.7. Keep new host tool versions in sync with the Java fingerprints, installer payload, backup receipt handling and documentation.
 - Run Windows UI smoke tests and a real two-device LAN test before treating the Bedrock preview as verified.
+
+## Installer 0.1.8 and mod 0.1.4, 2026-12-24
+
+- Minecraft 26.3 javap confirmed EditBox(Font,int,int,int,int,Component), void setHint(Component), void setResponder(java.util.function.Consumer<String>), protected void Screen.removeWidget(GuiEventListener), void CommandSourceStack.sendSuccess(java.util.function.Supplier<Component>, boolean) and static MutableComponent Component.literal(String). FloodgateApi has static getInstance() and boolean isFloodgatePlayer(java.util.UUID).
+- Keep bridge settings out of the Java save key. The host worker records a verified local IPv4 address and the live port. Confirmed Floodgate players receive only the LAN information. The Mods and Co-op Worlds search boxes replace result widgets without losing the search cursor.
+- Windows now tracks a new Java log owner by PID and creation time with a retained process handle. The game and launcher are separate processes. The installer creates ordinary Prism profiles directly. The optional companion source fork based on Prism commit 40dc36e340238f6966c5f343d2ecd05712079fbc has its own upstream licensing and configuration.

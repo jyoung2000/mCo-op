@@ -53,6 +53,13 @@ public final class HostSession implements Runnable {
         return bedrock.port();
     }
 
+    static BedrockBridge.Endpoint bedrockFor(net.minecraft.server.MinecraftServer server, CoopWorld world) {
+        HostSession session = current;
+        if (session == null || session.cancelled || session.world != world
+                || session.mc.getSingleplayerServer() != server) return null;
+        return session.bedrock.endpoint();
+    }
+
     private volatile String announcedState = "";
     private volatile String announcedAddr = "";
 

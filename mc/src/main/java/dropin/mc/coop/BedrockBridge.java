@@ -23,12 +23,25 @@ import java.util.concurrent.TimeUnit;
  */
 final class BedrockBridge implements AutoCloseable {
     private static final String HELPER_SHA256 = "48f511bcdfca0fada0dd60a184092a270f95aad31ffc229380983f713f2a9cab";
-    private volatile int port;
+    record Endpoint(int port, String address) {}
+    private volatile Endpoint endpoint = new Endpoint(0, null);
     private Process discovery;
     private boolean attempted;
     private boolean warned;
 
-    int port() { return port; }
+    int port() { return endpoint.port(); }
+    Endpoint endpoint() { return endpoint; }
+
+    static boolean isBedrockPlayer(java.util.UUID id) {
+        try {
+            Class<?> api = Class.forName("org.geysermc.floodgate.api.FloodgateApi");
+            Object instance = api.getMethod("getInstance").invoke(null);
+            return instance != null && Boolean.TRUE.equals(
+                    api.getMethod("isFloodgatePlayer", java.util.UUID.class).invoke(instance, id));
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException unavailable) {
+            return false;
+        }
+    }
 
     void check(Object server, String lan) {
         int now;
@@ -43,14 +56,23 @@ final class BedrockBridge implements AutoCloseable {
                 DropIn.LOGGER.warn("Cannot check the optional Geyser bridge. Java hosting continues.", e);
             }
         }
-        if (now != port) {
+        if (now != port()) {
             close();
             attempted = false;
-            port = now;
         }
+        // Cache a verified local endpoint on the host worker, including hosts without the Windows helper.
+        String target = null;
+        if (now > 0) {
+            try {
+                target = localTarget(lan, now);
+            } catch (IOException | RuntimeException unavailable) {
+                // The LAN list can still work without a suitable IPv4 address.
+            }
+        }
+        endpoint = new Endpoint(now, target == null ? null : target.substring(0, target.lastIndexOf(':')));
         if (discovery != null && !discovery.isAlive()) {
             discovery = null;
-            DropIn.LOGGER.warn("Bedrock discovery stopped. Direct LAN join may still work on port {}", port);
+            DropIn.LOGGER.warn("Bedrock discovery stopped. Direct LAN join may still work on port {}", now);
         }
         if (now <= 0 || attempted || !System.getProperty("os.name", "").startsWith("Windows")) return;
         attempted = true;
@@ -62,7 +84,6 @@ final class BedrockBridge implements AutoCloseable {
                 DropIn.LOGGER.warn("Bedrock discovery helper hash mismatch. Leaving it off.");
                 return;
             }
-            String target = localTarget(lan, port);
             if (target == null) {
                 DropIn.LOGGER.warn("No private LAN IPv4 address for Bedrock discovery.");
                 return;
@@ -71,7 +92,7 @@ final class BedrockBridge implements AutoCloseable {
                     .directory(dir.toFile()).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD);
             launch.environment().put("MCOOP_WATCH_STDIN", "1");
             discovery = launch.start();
-            DropIn.LOGGER.info("Started local Bedrock LAN discovery for port {}", port);
+            DropIn.LOGGER.info("Started local Bedrock LAN discovery for port {}", now);
         } catch (IOException | RuntimeException e) {
             DropIn.LOGGER.warn("Could not start Bedrock discovery. Direct LAN join may still work.", e);
         }
@@ -123,7 +144,7 @@ final class BedrockBridge implements AutoCloseable {
 
     @Override
     public void close() {
-        port = 0;
+        endpoint = new Endpoint(0, null);
         if (discovery == null) return;
         Process process = discovery;
         discovery = null;
