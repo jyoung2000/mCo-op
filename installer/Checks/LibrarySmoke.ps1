@@ -52,6 +52,12 @@ function Wait-RuntimeWindow($kind, $expected, $flag) {
                 throw "Incorrect $kind instance or data directory."
             }
             if ($kind -eq 'editor' -and !$p.MainWindowTitle.Contains($profileName)) { continue }
+            # Get-Process discovered a child owned by the launcher. Keep its handle so
+            # Windows still has an exit code after the editor and its parent release it.
+            $null = $p.Handle
+            $null = $p.WaitForInputIdle(15000)
+            $p.Refresh()
+            Write-Output "Found $kind window '$($p.MainWindowTitle)' PID $($p.Id)" | Out-Host
             return $p
         }
         Start-Sleep -Milliseconds 300
@@ -79,12 +85,20 @@ try {
     $edit = Find-UI 'Edit instance…' 15 ([Windows.Automation.ControlType]::MenuItem)
     $edit.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
     $editor = Wait-RuntimeWindow 'editor' $editorData '--show'
-    if (!$editor.CloseMainWindow() -or !$editor.WaitForExit(20000) -or $editor.ExitCode -ne 0) { throw 'Editor did not close normally' }
+    $editorPath = $editor.Path
+    $closed = $editor.CloseMainWindow()
+    $ended = $editor.WaitForExit(20000)
+    if (!$closed -or !$ended -or $editor.ExitCode -ne 0) {
+        Get-ChildItem "$editorData/logs" -File -Filter '*.log' -ErrorAction SilentlyContinue |
+            ForEach-Object { Get-Content $_.FullName -Tail 22 | Out-Host }
+        throw "Editor close request $closed, exited $ended, code '$($editor.ExitCode)', window '$($editor.MainWindowTitle)'"
+    }
+    Write-Output "Editor exited with code $($editor.ExitCode)"
     $null = Find-UI "Launch · $profileName"
     Write-Output 'PASS opened the native fork on the correct instance, closed it and rescanned'
     Click-UI "Launch · $profileName"
     $play = Wait-RuntimeWindow 'play' $library '-l'
-    if ($play.Path -eq $editor.Path) { throw 'Play and editor binaries must be separate' }
+    if ($play.Path -eq $editorPath) { throw 'Play and editor binaries must be separate' }
     $null = Find-UI "Cancel wait · $profileName"
     Click-UI "Cancel wait · $profileName"
     if ($play.HasExited) { throw 'Cancel wait terminated the runtime' }
