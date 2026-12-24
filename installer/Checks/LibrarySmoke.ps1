@@ -72,7 +72,7 @@ function Wait-RuntimeWindow($kind, $expected, $flag) {
             if (!$p.Path -or !$p.Path.StartsWith($prefix,[StringComparison]::OrdinalIgnoreCase)) { continue }
             $gui.Refresh()
             $caption = [HostedSurface]::Title($gui.MainWindowHandle,$p.Id)
-            if (!$caption -or $p.MainWindowHandle) { continue }
+            if (!$caption -or $p.MainWindowHandle -ne [IntPtr]::Zero) { continue }
             $line = (Get-CimInstance Win32_Process -Filter "ProcessId = $($p.Id)").CommandLine
             if (!$line.Contains($expected) -or !$line.Contains($flag) -or !$line.Contains($profileName)) {
                 throw "Incorrect $kind instance or data directory."
@@ -88,6 +88,7 @@ function Wait-RuntimeWindow($kind, $expected, $flag) {
         }
         Start-Sleep -Milliseconds 300
     } while ($timer.Elapsed.TotalSeconds -lt 45)
+    Write-Host "Last hosted caption [$caption] in $($gui.MainWindowHandle)"
     Get-Process prismlauncher -ErrorAction SilentlyContinue | Select-Object Path,MainWindowTitle | Out-Host
     Get-ChildItem $expected -Recurse -Filter '*.log' -ErrorAction SilentlyContinue |
         ForEach-Object { Get-Content $_.FullName -Tail 60 | Select-String 'Instance path|Showing window|not found|Failed|Error|Loading Instances' | Out-Host }
