@@ -109,7 +109,14 @@ try {
     $gui = Start-Process $app -PassThru
     $null = $gui.WaitForInputIdle(30000)
     $null = Find-UI "Launch · $profileName"
-    $null = Find-UI "Modpacks"
+    Click-UI 'Modpacks'
+    $null = Find-UI 'Search modpacks'
+    $null = Find-UI 'Modrinth'
+    Type-UI 'Search modpacks' 'Skies'
+    Click-UI 'Feed The Beast'
+    $null = Find-UI 'Pack search results'
+    Click-UI 'Done'
+    Write-Host 'PASS in-app pack search, provider controls and return to library'
     $null = Find-UI "Microsoft sign-in"
     Write-Output 'PASS created an instance with no installed launcher and rediscovered it on restart'
     Click-UI "Manage MCo-op · $profileName"
@@ -130,6 +137,13 @@ try {
     Click-UI "Launch · $profileName"
     $play = Wait-RuntimeWindow 'play' $library '-l'
     if ($play.Path -eq $editorPath) { throw 'Play and editor binaries must be separate' }
+    foreach ($data in @($library,$editorData)) {
+        if (!(Test-Path "$data/themes/mcoop/themeStyle.css") -or
+            !(Select-String -LiteralPath "$data/prismlauncher.cfg" -Pattern '^ApplicationTheme=mcoop$' -Quiet)) {
+            throw 'MCo-op theme missing from a fresh runtime'
+        }
+    }
+    Write-Host 'PASS both private runtimes use the MCo-op theme'
     Click-UI 'Return to instances'
     $null = Find-UI "Cancel wait · $profileName"
     Click-UI "Cancel wait · $profileName"

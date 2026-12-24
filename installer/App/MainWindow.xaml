@@ -25,11 +25,12 @@
    </Grid>
   </Border>
   <Grid Grid.Row="1" Margin="24,15,24,13">
-   <StackPanel VerticalAlignment="Center">
+   <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+   <StackPanel VerticalAlignment="Center" Margin="0,0,8,0">
     <TextBlock Style="{StaticResource Title}" Text="Your instances"/>
-    <TextBlock Name="Summary" Margin="0,3,0,0" Text="Searching launcher folders…" Foreground="#EDDFD0" FontSize="13"/>
+    <TextBlock Name="Summary" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" Margin="0,3,0,0" Text="Searching launcher folders…" Foreground="#EDDFD0" FontSize="13"/>
    </StackPanel>
-   <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+   <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right">
     <Button Name="CheckUpdates" Content="Check updates" Click="CheckClick" Margin="0,0,8,0" ToolTip="Check GitHub for MCo-op and installer releases"/>
     <Button Name="Rescan" Content="Rescan" Click="ScanClick" Width="94" Margin="0,0,8,0" ToolTip="Search launcher folders and any folders you added"/>
     <Button Name="Add" Content="+ Add folder" Click="AddClick" Width="140" Background="#516689" ToolTip="Browse or paste a launcher or instance path"/>
@@ -62,7 +63,7 @@
        <Button Content="Clear" DockPanel.Dock="Right" Margin="4,0,0,7" Height="34" Click="ClearProfileSearch" Padding="10,2" AutomationProperties.Name="Clear profile search"/>
        <Grid Margin="6,0,2,7">
         <TextBox Name="ProfileSearch" Background="#17171C" Foreground="#FFFBEF" CaretBrush="White" VerticalContentAlignment="Center" BorderBrush="#777883" BorderThickness="2" Padding="9,3" TextChanged="SearchProfiles" AutomationProperties.Name="Search profiles"/>
-        <TextBlock Text="Search profiles, versions, loaders or launchers" IsHitTestVisible="False" VerticalAlignment="Center" Margin="12,0" Foreground="#BABBC8">
+        <TextBlock Text="Search instances…" IsHitTestVisible="False" VerticalAlignment="Center" Margin="12,0" Foreground="#BABBC8">
          <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers>
           <DataTrigger Binding="{Binding Text, ElementName=ProfileSearch}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger>
          </Style.Triggers></Style></TextBlock.Style>

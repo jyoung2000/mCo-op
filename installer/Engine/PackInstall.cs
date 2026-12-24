@@ -23,12 +23,14 @@ public sealed partial class PackCatalog
         return path;
     }
 
-    private static InstanceType Pin(PackBuild build,string requested)
+    internal static InstanceType Pin(PackBuild build,string requested)
     {
         var required = Supported(build.Game,build.Loader) ?? throw new IOException("Unsupported modpack.");
         requested = Profile.NormalizeVersion(requested, build.Game);
         if (!Version.TryParse(requested, out var have)) throw new IOException("Unknown mod loader version.");
-        var selected = have < Version.Parse(required.LoaderVersion) ? required : required with { LoaderVersion = requested };
+        var minimum = Version.Parse(required.LoaderVersion);
+        if (!Release.SameSeries(build.Loader,have,minimum)) throw new IOException("Unsupported loader series.");
+        var selected = have < minimum ? required : required with { LoaderVersion = requested };
         var p = new Profile("Prism Launcher","Pack","",selected.Game,selected.Loader,selected.LoaderVersion);
         if (Release.For(p)?.Accepts(p)!=true) throw new IOException("Unsupported loader series.");
         return selected;

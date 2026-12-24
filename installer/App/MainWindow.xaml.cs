@@ -97,7 +97,9 @@ public partial class MainWindow : Window
         InitializeComponent();
         ConfigureHost();
         Title = $"MCo-op Installer {GitHubUpdates.Current}";
-        VersionBadge.Text = $"PREVIEW {GitHubUpdates.Current}  •  JAVA EDITION";
+        var version = typeof(MainWindow).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute),false)
+            .OfType<System.Reflection.AssemblyInformationalVersionAttribute>().FirstOrDefault()?.InformationalVersion.Split('+')[0];
+        VersionBadge.Text = $"{version ?? GitHubUpdates.Current.ToString()}  •  JAVA EDITION";
         Background = PixelArt.Dirt();
         Scenery.Source = PixelArt.Landscape();
         Logo.Source = PixelArt.Logo();
@@ -153,7 +155,10 @@ public partial class MainWindow : Window
             result = await Task.Run(() => Scanner.Scan(roots, cts.Token, progress, catalog: catalog));
             Roots = roots;
             added.UnionWith(discovered);
-            var repairs = InstallBatch.Repairs(IdleProfiles);
+            var repairs = InstallBatch.Repairs(IdleProfiles)
+                .Concat(IdleProfiles.Where(IntegratedPrism.Default.NeedsFirstInstall))
+                .DistinctBy(p => p.Profile.Mods, StringComparer.OrdinalIgnoreCase).ToArray();
+            bool includesNew = repairs.Any(p => p.IsNewInstall);
             retryTimer.Stop();
             waitingForClose.Clear();
             int repaired = 0;
@@ -164,11 +169,11 @@ public partial class MainWindow : Window
                 Busy(true);
                 Rescan.Content = "Rescan";
                 Render();
-                Message($"Checking and repairing {repairs.Length} MCo-op profile(s)…");
+                Message($"Setting up {repairs.Length} MCo-op profile(s)…");
                 var outcomes = await Task.Run(() => InstallBatch.RunAsync(repairs, roots, catalog, github, progress));
                 repaired = outcomes.Count(o => o.Error == null);
-                lastReport = "Automatic repair\n" + string.Join("\n", outcomes.Select(o =>
-                    $"{o.Before.Profile.Name} — {o.Error ?? "Repaired"}\n{o.Before.Profile.Mods}" +
+                lastReport = (includesNew ? "Automatic setup\n" : "Automatic repair\n") + string.Join("\n", outcomes.Select(o =>
+                    $"{o.Before.Profile.Name} — {o.Error ?? (o.Before.IsNewInstall ? "Installed" : "Repaired")}\n{o.Before.Profile.Mods}" +
                     (o.Backup == null ? "" : $"\nBackup: {o.Backup}"))) + "\n\n";
                 result = await Task.Run(() => Scanner.Scan(roots, catalog: catalog));
                 foreach (var failure in outcomes.Where(o => o.Error != null))
@@ -188,7 +193,7 @@ public partial class MainWindow : Window
                 bool here = result.Plans.Any(p => ContainsPath(manual, p.Profile.Folder) || ContainsPath(p.Profile.Folder, manual));
                 summary = here ? $"Added {manual}" : $"No profile matched {manual}. Check Scan details.";
             }
-            if (repairs.Length > 0) summary += $"  •  Repaired {repaired} of {repairs.Length}  •  See Scan details";
+            if (repairs.Length > 0) summary += $"  •  {(includesNew ? "Set up" : "Repaired")} {repaired} of {repairs.Length}  •  See Scan details";
             Message(summary);
         }
         catch (OperationCanceledException) { Message("Scan canceled. Showing previous results."); }
@@ -209,7 +214,7 @@ public partial class MainWindow : Window
     private void TilesResized(object sender, SizeChangedEventArgs e)
     {
         var tiles = (UniformGrid)sender;
-        int columns = Math.Clamp((int)e.NewSize.Width / 356, 1, 4);
+        int columns = Math.Clamp((int)e.NewSize.Width / 392, 1, 4);
         if (tiles.Columns != columns) tiles.Columns = columns;
     }
 

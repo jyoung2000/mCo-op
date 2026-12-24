@@ -22,24 +22,38 @@ public partial class MainWindow
 
     private void HostRuntime(Process process, string title, bool editing = false)
     {
-        RuntimeTitle.Text = title;
-        RuntimeNote.Text = editing ? "Close the editor to return to your refreshed library." :
-            "Sign in through Microsoft in your browser. The included Prism runtime handles accounts and game downloads.";
+        PanelHeading(title, editing);
         runtimeDock.Watch(process);
         if (runtimeDock.HasWindow) RuntimeLayer.Visibility = Visibility.Visible;
     }
 
-    private void ReturnToLibrary(object sender, RoutedEventArgs e)
+    private void PanelHeading(string title, bool editing = false)
+    {
+        RuntimeTitle.Text = title;
+        RuntimeNote.Text = editing ? "Close the editor to return to your refreshed library." :
+            "Choose Add Microsoft account and follow the Microsoft prompts. The included Prism runtime handles accounts and game downloads.";
+    }
+
+    private async void ReturnToLibrary(object sender, RoutedEventArgs e)
     {
         if (editorOpen) runtimeDock.CloseCurrent();
-        else RuntimeLayer.Visibility = Visibility.Hidden;
+        else
+        {
+            RuntimeLayer.Visibility = Visibility.Hidden;
+            if (!launching && !installing && scanning == null && games.Count == 0) await Refresh();
+        }
     }
 
     private void CloseRuntime(object sender, RoutedEventArgs e) => runtimeDock.CloseCurrent();
 
     private async void LibraryClick(object sender, RoutedEventArgs e)
     {
-        if (runtimeDock.HasWindow) { RuntimeLayer.Visibility = Visibility.Visible; return; }
+        if (runtimeDock.HasWindow)
+        {
+            PanelHeading("Microsoft sign-in");
+            RuntimeLayer.Visibility = Visibility.Visible;
+            return;
+        }
         await OpenIntegrated(null);
     }
 

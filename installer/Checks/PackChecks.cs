@@ -1,0 +1,137 @@
+using System.IO.Compression;
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using MCoop;
+
+internal static class PackChecks
+{
+    private sealed class Provider : HttpMessageHandler
+    {
+        internal bool Corrupt;
+        private static readonly byte[] FileBytes = [1,2,3];
+        private readonly byte[] archive;
+        internal Provider()
+        {
+            using var output = new MemoryStream();
+            using (var zip = new ZipArchive(output,ZipArchiveMode.Create,true))
+            {
+                void Write(string path,string data)
+                {
+                    using var entry = zip.CreateEntry(path).Open();
+                    entry.Write(Encoding.UTF8.GetBytes(data));
+                }
+                var index = new
+                {
+                    game = "minecraft", formatVersion = 1,
+                    dependencies = new Dictionary<string,string> { ["minecraft"]="1.21.1", ["fabric-loader"]="0.16.10" },
+                    files = new object[] {
+                        new { path = "config/test.txt", fileSize = FileBytes.Length, downloads = new[] { "https://cdn.modrinth.com/blob" },
+                              hashes = new { sha512 = Convert.ToHexString(SHA512.HashData(FileBytes)) } },
+                        new { path = "mods/server-only.jar", env = new { client = "unsupported" } }
+                    }
+                };
+                Write("modrinth.index.json",JsonSerializer.Serialize(index));
+                Write("overrides/config/priority.txt","common");
+                Write("client-overrides/config/priority.txt","client");
+                Write("server-overrides/config/other.txt","server");
+            }
+            archive = output.ToArray();
+        }
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            var targets = new[] { new { name = "minecraft", version = "1.21.1", type = "game" },
+                                  new { name = "neoforge", version = "21.1.222", type = "modloader" } };
+            const string ftb = "/v1/modpacks/public/modpack";
+            object data = request.RequestUri!.AbsolutePath switch
+            {
+                "/v2/search" => new { hits = new[] { new { project_id = "abc", title = "Demo" } } },
+                "/v2/project/abc/version" => new[] { new { version_number = "r1", version_type = "release",
+                    game_versions = new[] {"1.21.1", "1.13"}, loaders = new[] {"fabric","quilt"},
+                    files = new[] { new { filename = "test.mrpack", url = "https://cdn.modrinth.com/pack",
+                        size = archive.Length, hashes = new { sha512 = Convert.ToHexString(SHA512.HashData(archive)) } } } } },
+                "/pack" => archive,
+                "/blob" => Corrupt ? new byte[] { 1, 2, 4 } : FileBytes,
+                ftb+"/search/20" => new { packs = new[] { 7 } },
+                ftb+"/7" => new { status = "success", name = "Test pack", art = Array.Empty<object>(),
+                                   versions = new[] { new { id = 42, name = "r2", targets } } },
+                ftb+"/7/42" => new { id = 42, targets, files = new object[] {
+                    new { path = "./config", name = "test.txt", url = "https://files.feed-the-beast.com/blob",
+                        size = FileBytes.Length, hashes = new { sha256 = Convert.ToHexString(SHA256.HashData(FileBytes)) } },
+                    new { serveronly = true, name = "server-only.jar" } } },
+                _ => throw new Exception($"Unexpected request {request.RequestUri}")
+            };
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) {
+                Content = new ByteArrayContent(data as byte[] ?? JsonSerializer.SerializeToUtf8Bytes(data)) });
+        }
+    }
+
+    public static async Task Run(string root, Action<bool,string> check, Action<Action,string> reject)
+    {
+        var runtime = new IntegratedPrism(Path.Combine(root,"Pack tests"));
+        var handler = new Provider();
+        using var http = new HttpClient(handler);
+        var catalog = new PackCatalog(http);
+        var ct = CancellationToken.None;
+        foreach (var source in new[] { PackCatalog.MR, PackCatalog.Ftb })
+        {
+            var result = (await catalog.Search(source,"Demo",ct)).Single();
+            var build = (await catalog.Versions(result,ct)).Single();
+            var folder = await catalog.Install(build,runtime.Library,source,null,ct);
+            var plan = Scanner.Scan([folder]).Plans.Single();
+            var p = plan.Profile;
+            var release = Release.For(p)!;
+            check(plan.HasMod && plan.CanLaunch && runtime.Owns(p) && !runtime.NeedsFirstInstall(plan), "Unplayable " + source);
+            check(File.ReadAllBytes(Path.Combine(p.Folder,"config","test.txt")).SequenceEqual(new byte[]{1,2,3}), "missing file");
+            check(Directory.GetFiles(p.Mods).Length == (source == PackCatalog.MR ? 2 : 1), "mod count");
+            check(release.Mod.Matches(Path.Combine(p.Mods,release.Mod.Name)), "wrong MCo-op jar");
+            if (source == PackCatalog.MR)
+            {
+                check(File.ReadAllText(Path.Combine(p.Folder,"config","priority.txt")) == "client", "client override priority");
+                check(!File.Exists(Path.Combine(p.Folder,"config","other.txt")), "server override");
+                check(p.Version == release.Loaders["Fabric"] && release.Api!.Matches(Path.Combine(p.Mods,release.Api.Name)),
+                    "Fabric minimum or API");
+            }
+            else
+            {
+                check(p.Version == "21.1.222", "downgraded pack loader");
+                reject(() => PackCatalog.Pin(build, "20.1.1"), "accepted mismatched NeoForge");
+            }
+            handler.Corrupt = true;
+            try
+            {
+                await catalog.Install(build,runtime.Library,"Broken",null,ct);
+                throw new Exception("Accepted corrupted download");
+            }
+            catch (IOException ex) when (ex.Message.Contains("verification failed")) { handler.Corrupt = false; }
+            check(!Directory.Exists(Path.Combine(runtime.Instances,"Broken")) &&
+                !Directory.EnumerateDirectories(runtime.Library,".mcoop-create-*").Any(), "published incomplete instance");
+            using var cancelled = new CancellationTokenSource();
+            cancelled.Cancel();
+            try
+            {
+                await catalog.Install(build,runtime.Library,"Cancelled",null,cancelled.Token);
+                throw new Exception("Ignored cancellation");
+            }
+            catch (OperationCanceledException) { check(!Directory.Exists(Path.Combine(runtime.Instances,"Cancelled")), "published cancelled instance"); }
+
+            // A fresh imported pack is eligible. Explicit removal with backup is respected.
+            string jar = Path.Combine(p.Mods,release.Mod.Name);
+            File.Delete(jar);
+            var imported = Scanner.Scan([folder]).Plans.Single();
+            check(runtime.NeedsFirstInstall(imported) && !IntegratedPrism.Default.NeedsFirstInstall(imported), "automatic setup scope");
+            Installer.Install(imported,[folder]);
+            Installer.Remove(Scanner.Scan([folder]).Plans.Single(),[folder]);
+            check(!runtime.NeedsFirstInstall(Scanner.Scan([folder]).Plans.Single()), "removal undone");
+        }
+        var vanilla = PrismInstances.Create(runtime.Library,"Vanilla",PrismInstances.Vanilla);
+        check(!runtime.NeedsFirstInstall(Scanner.Scan([vanilla]).Plans.Single()), "vanilla included");
+        foreach (var path in new[] { "../escape", "C:/unsafe", @"config\..\bad", "bin/app.cmd", "con.txt", "mods/x.jar:hidden" })
+            reject(() => PackCatalog.Relative(path), "unsafe path " + path);
+        foreach (var url in new[] { "http://cdn.modrinth.com/blob", "https://localhost/", "https://cdn.modrinth.com.example.org" })
+            reject(() => PackCatalog.Checked(url), "unsafe URL");
+        Console.WriteLine("PASS Modrinth and FTB search, download verification, loader pins, automatic setup, removal and rollback");
+    }
+}

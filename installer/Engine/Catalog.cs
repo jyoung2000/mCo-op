@@ -38,10 +38,15 @@ public sealed record Release(string Game, int Java, Dictionary<string, string> L
         var min = Loaders[p.Loader];
         if (p.Loader == "Cleanroom") return p.Version == min;
         if (!Version.TryParse(p.Version, out var have) || !Version.TryParse(min, out var need)) return false;
-        if (p.Loader == "Forge" && (have.Major != need.Major || (Game == "1.12.2" && have.Minor != 23))) return false;
-        if (p.Loader == "NeoForge" && (have.Major != need.Major || have.Minor != need.Minor)) return false;
-        return have >= need;
+        return SameSeries(p.Loader, have, need) && have >= need;
     }
+
+    internal static bool SameSeries(string loader, Version have, Version need) => loader switch
+    {
+        "Forge" => have.Major == need.Major && (need.Major != 14 || have.Minor == need.Minor),
+        "NeoForge" => have.Major == need.Major && have.Minor == need.Minor,
+        _ => true
+    };
 }
 
 public sealed record Profile(string Launcher, string Name, string Folder, string Game, string Loader, string Version,

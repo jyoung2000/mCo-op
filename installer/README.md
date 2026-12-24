@@ -1,6 +1,6 @@
 # MCo-op Installer for Windows
 
-**Test branch.** See [the integrated launcher preview](Preview.md) for the self-contained editor, built-in profile library and sign-in instructions. The installation instructions below are for stable 0.1.8.
+**Test branch.** See [the integrated launcher preview](Preview.md) for the themed Microsoft sign-in and editor panels, instance cards, Modrinth and Feed The Beast downloads, and automatic MCo-op setup. The installation instructions below are for stable 0.1.8.
 
 Run [MCo-op Installer 0.1.8](https://github.com/jyoung2000/mCo-op/releases/download/installer-v0.1.8/MCo-op-Installer.exe) on Windows 10 or 11 x64. It includes the .NET runtime, [MCo-op 0.1.4 for 26.3 and 0.1.1 for older versions](https://github.com/jyoung2000/mCo-op/releases) and matching Fabric API builds. It works offline. The mod itself can download native libraries when first used.
 

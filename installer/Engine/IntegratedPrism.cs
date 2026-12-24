@@ -30,6 +30,13 @@ public sealed class IntegratedPrism
             string.Equals(parent.Parent?.FullName, Instances, StringComparison.OrdinalIgnoreCase);
     }
 
+    // A prior removal or replacement leaves a backup here. Respect that history,
+    // including instances managed by older previews, even if the jar is now absent.
+    public bool NeedsFirstInstall(Plan plan) => plan.IsNewInstall && Owns(plan.Profile) &&
+        plan.Profile.Loader != "Vanilla" &&
+        !Directory.Exists(Path.Combine(plan.Profile.Folder, "MCo-op backups")) &&
+        !Installer.InUse(plan.Profile);
+
     public LaunchRequest Play(Profile? profile = null) => Prepare(profile, false);
     public LaunchRequest Edit(Profile profile) => Prepare(profile, true);
 
