@@ -1,6 +1,6 @@
 # MCo-op Installer for Windows
 
-Run [MCo-op Installer 0.1.7](https://github.com/jyoung2000/mCo-op/releases/download/installer-v0.1.7/MCo-op-Installer.exe) on Windows 10 or 11 x64. It includes the .NET runtime, [MCo-op 0.1.3 for 26.3 and 0.1.1 for older versions](https://github.com/jyoung2000/mCo-op/releases) and matching Fabric API builds. It works offline. The mod itself can download native libraries when first used.
+Run [MCo-op Installer 0.1.8](https://github.com/jyoung2000/mCo-op/releases/download/installer-v0.1.8/MCo-op-Installer.exe) on Windows 10 or 11 x64. It includes the .NET runtime, [MCo-op 0.1.4 for 26.3 and 0.1.1 for older versions](https://github.com/jyoung2000/mCo-op/releases) and matching Fabric API builds. It works offline. The mod itself can download native libraries when first used.
 
 1. Close Minecraft and back up your worlds. An existing supported modded profile is enough. For vanilla, follow the listed loader requirements in your launcher, start the profile once and rescan after closing Minecraft.
 2. Check the profile, game version, loader, and game directory. Use **Add folder** to browse or paste a path if your profile is missing. A custom location is remembered until the window closes.
@@ -9,15 +9,32 @@ Run [MCo-op Installer 0.1.7](https://github.com/jyoung2000/mCo-op/releases/downl
 
 **Launch** rechecks the profile and uses your own launcher and account. Standard Prism and MultiMC instances launch by folder ID. Modern Modrinth uses its instance ID and ATLauncher uses the instance name. If prompted, locate your trusted launcher executable. For Minecraft Launcher, CurseForge, older Modrinth profiles or folders without a usable instance ID, choose the displayed profile inside the launcher and press **Play**.
 
+## New instances and search
+
+Select **+ New instance**, enter a unique name, choose the Prism data folder and click **Create instance**. The default folder is under AppData/Roaming/PrismLauncher. For a portable installation, select its own data folder. Existing instances are left alone. Add a custom folder again if it is outside the default launcher search locations. [Prism Launcher](https://prismlauncher.org/) handles Microsoft sign-in, Java and game downloads. Restart Prism if its instance list was already open.
+
+| Preset | Contents |
+| --- | --- |
+| MCo-op only | NeoForge 26.3 with MCo-op as the only mod |
+| Bedrock LAN | The same game plus Geyser, Floodgate and Windows LAN discovery |
+| Custom | A supported game and loader selected from the menu, with MCo-op and Fabric API where required |
+| Vanilla | Plain 26.4.1, the latest Java release at build time, without MCo-op or the Bedrock bridge |
+
+The creator uses Prism's instance format. Cleanroom still requires the existing launcher setup. The [optional companion source fork](https://github.com/jyoung2000/mCo-op/releases/tag/installer-v0.1.8) adds a Windows shortcut inside Prism's own instance dialog. A normal Prism installation works with the installer. The separate fork has no upstream service credentials.
+
+Profile search matches all typed words across name, loader, version, launcher and folder. **Clear** resets it. The bulk controls use the search across tabs and skip profiles the installer is currently tracking.
+
 ## Automatic repair and launch status
 
 Scans and pre-launch checks look for missing loader code, an incorrect game build, missing Co-op Worlds screens or menu hooks, and missing Fabric API. With a single identifiable broken MCo-op jar, the installer backs it up in the profile’s `MCo-op backups` folder, restores a compatible build and checks the result. A truncated archive can be recovered under the exact release filename. If only Fabric API is missing, the installer adds it without replacing the mod. Empty profiles stay empty until you choose to install.
 
 Grey **Launch** means the installer is busy or the profile needs attention. Close Minecraft and leave the installer open to retry a locked repair automatically. If a profile stays grey, check **All** and **Scan details** for duplicates, shared folders, a newer incompatible build or conflicting dependencies. Resolve the conflict and click **Rescan**. Green means the files passed inspection. Other mods and your launcher's Java settings can still affect startup.
 
-During a direct launch the installer watches new output in that profile's `logs/latest.log` and checks for new client crash reports for up to two minutes. **Stop** stops the indicator and leaves the client running. MCo-op 0.1.1 and later report when they add the title button. Older builds may start without sending confirmation.
+The installer watches the profile log for up to five minutes after launch, including when the launcher asks you to press Play manually. **Cancel wait** ends tracking and leaves Minecraft open. When a new Java process owns that log and the game window or Co-op Worlds menu is recognized, **Stop** asks Minecraft to close normally. Give the world time to save. If the window is unavailable or the process is still running ten seconds later, **Force quit** requires explicit confirmation. It can damage unsaved worlds and disconnect guests. The installer never force quits automatically.
 
-For Minecraft 26.3, use **Check updates** and **Update** to get MCo-op **0.1.3**. Look for **Co-op Worlds** to the right of **Singleplayer**. Narrow windows may show **Co**.
+Tracking continues across rescans in the same installer session. Closing the installer leaves games running. An ambiguous log owner, an older process or an inaccessible game stays outside these controls. Use Minecraft's own quit option in that case.
+
+For Minecraft 26.3, use **Check updates** and **Update** to get MCo-op **0.1.4**. Look for **Co-op Worlds** to the right of **Singleplayer**. Narrow windows may show **Co**.
 
 ## Optional Bedrock LAN preview
 

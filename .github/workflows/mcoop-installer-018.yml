@@ -1,21 +1,24 @@
-name: MCo-op 0.1.8 Windows tests
+name: MCo-op 0.1.8 Windows build and release
 on:
   push:
     branches: ['release/0.1.4-installer-0.1.8']
 permissions:
-  contents: read
+  contents: write
+env:
+  SOURCE: 55566a93121111e09239dce5661bb24314ae5301
 jobs:
   windows:
     runs-on: windows-latest
     timeout-minutes: 18
     steps:
-      - name: Check out the exact test commit
+      - name: Check out the tested source commit and release files
         run: |
           git init -q
           git config core.autocrlf false
           git remote add origin https://github.com/jyoung2000/mCo-op.git
-          git fetch -q --no-tags --depth=1 origin $env:GITHUB_SHA
-          git checkout -q --detach $env:GITHUB_SHA
+          git fetch -q --no-tags --depth=1 origin $env:GITHUB_SHA $env:SOURCE
+          git checkout -q --detach $env:SOURCE
+          git restore --source=$env:GITHUB_SHA -- .release
       - name: Build and test the Windows x64 installer
         run: |
           if (!(dotnet --list-sdks | Select-String '^10\.0\.405 ')) {
@@ -38,3 +41,14 @@ jobs:
           ./installer/Checks/GuiSmoke.ps1 -Bulk
       - name: Exercise Stop and Force quit with two real Java windows
         run: ./installer/Checks/GameSmoke.ps1
+      - name: Verify and publish both releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ((Get-FileHash .release/MCo-op-Prism-source.zip -Algorithm SHA256).Hash -ne 'e2a8500974ad070d651d06cc68a61bd6cc7b16be53bce5e0a92ceaf3b4d3ac56') { throw 'Companion archive mismatch' }
+          Copy-Item .release/MCo-op-Prism-source.zip installer/publish/
+          python .release/release.py mod
+          if ($LASTEXITCODE) { throw 'Mod draft failed' }
+          python .release/release.py installer
+          if ($LASTEXITCODE) { throw 'Installer draft failed' }
+          python .release/release.py publish
