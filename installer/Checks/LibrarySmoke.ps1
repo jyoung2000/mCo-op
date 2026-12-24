@@ -40,24 +40,50 @@ function Type-UI($name, $value) {
     $c = Find-UI $name 15 ([Windows.Automation.ControlType]::Edit)
     $c.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue($value)
 }
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+public static class HostedSurface {
+    delegate bool EnumChild(IntPtr h, IntPtr arg);
+    [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, EnumChild cb, IntPtr data);
+    [DllImport("user32.dll")] static extern int GetWindowThreadProcessId(IntPtr h, out int id);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetWindowTextW(IntPtr h, StringBuilder b, int size);
+    public static string Title(IntPtr root, int pid) {
+        string title = "";
+        EnumChildWindows(root, (h, _) => {
+            GetWindowThreadProcessId(h,out int id);
+            if (id!=pid || !IsWindowVisible(h)) return true;
+            var b = new StringBuilder(512);
+            if(GetWindowTextW(h,b,b.Capacity)==0) return true;
+            title=b.ToString();
+            return false;
+        },IntPtr.Zero);
+        return title;
+    }
+}
+'@
 function Wait-RuntimeWindow($kind, $expected, $flag) {
     $timer = [Diagnostics.Stopwatch]::StartNew()
     $prefix = Join-Path $base "Runtime/$kind-"
     do {
         foreach ($p in Get-Process prismlauncher -ErrorAction SilentlyContinue) {
             if (!$p.Path -or !$p.Path.StartsWith($prefix,[StringComparison]::OrdinalIgnoreCase)) { continue }
-            if (!$p.MainWindowHandle -or !$p.MainWindowTitle) { continue }
+            $gui.Refresh()
+            $caption = [HostedSurface]::Title($gui.MainWindowHandle,$p.Id)
+            if (!$caption -or $p.MainWindowHandle) { continue }
             $line = (Get-CimInstance Win32_Process -Filter "ProcessId = $($p.Id)").CommandLine
             if (!$line.Contains($expected) -or !$line.Contains($flag) -or !$line.Contains($profileName)) {
                 throw "Incorrect $kind instance or data directory."
             }
-            if ($kind -eq 'editor' -and !$p.MainWindowTitle.Contains($profileName)) { continue }
+            if ($kind -eq 'editor' -and !$caption.Contains($profileName)) { continue }
             # Get-Process discovered a child owned by the launcher. Keep its handle so
             # Windows still has an exit code after the editor and its parent release it.
             $null = $p.Handle
             $null = $p.WaitForInputIdle(15000)
             $p.Refresh()
-            Write-Output "Found $kind window '$($p.MainWindowTitle)' PID $($p.Id)" | Out-Host
+            Write-Output "Found embedded $kind window '$caption' PID $($p.Id)" | Out-Host
             return $p
         }
         Start-Sleep -Milliseconds 300
@@ -86,12 +112,12 @@ try {
     $edit.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
     $editor = Wait-RuntimeWindow 'editor' $editorData '--show'
     $editorPath = $editor.Path
-    $closed = $editor.CloseMainWindow()
+    Click-UI 'Close panel'
     $ended = $editor.WaitForExit(20000)
-    if (!$closed -or !$ended -or $editor.ExitCode -ne 0) {
+    if (!$ended -or $editor.ExitCode -ne 0) {
         Get-ChildItem "$editorData/logs" -File -Filter '*.log' -ErrorAction SilentlyContinue |
             ForEach-Object { Get-Content $_.FullName -Tail 22 | Out-Host }
-        throw "Editor close request $closed, exited $ended, code '$($editor.ExitCode)', window '$($editor.MainWindowTitle)'"
+        throw "Editor after close, exited $ended, code '$($editor.ExitCode)', window '$($editor.MainWindowTitle)'"
     }
     Write-Output "Editor exited with code $($editor.ExitCode)"
     $null = Find-UI "Launch · $profileName"
@@ -99,10 +125,13 @@ try {
     Click-UI "Launch · $profileName"
     $play = Wait-RuntimeWindow 'play' $library '-l'
     if ($play.Path -eq $editorPath) { throw 'Play and editor binaries must be separate' }
+    Click-UI 'Return to instances'
     $null = Find-UI "Cancel wait · $profileName"
     Click-UI "Cancel wait · $profileName"
     if ($play.HasExited) { throw 'Cancel wait terminated the runtime' }
-    Write-Output 'PASS official portable runtime opened with selected folder and ID for first-use setup'
+    Click-UI 'Microsoft sign-in'
+    $null = Wait-RuntimeWindow 'play' $library '-l'
+    Write-Output 'PASS hosted setup and editor with correct IDs, no separate main windows, return and reopen'
 } finally {
     foreach ($proc in @($editor,$play,$gui)) {
         if ($proc -and !$proc.HasExited) { $null = $proc.CloseMainWindow() }

@@ -63,7 +63,7 @@ jobs:
           Get-Content "$out/SHA256.txt"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: MCo-op-Launcher-0.1.9-preview-win-x64
+          name: MCo-op-Launcher-0.1.9-preview.2-win-x64
           path: installer/publish/
           compression-level: 0
           if-no-files-found: error

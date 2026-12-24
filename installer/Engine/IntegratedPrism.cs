@@ -41,6 +41,7 @@ public sealed class IntegratedPrism
         Installer.CheckDirectory(Instances);
         Directory.CreateDirectory(data);
         Directory.CreateDirectory(Instances);
+        RuntimeTheme.Seed(data);
         if (profile != null)
         {
             Installer.CheckDirectory(profile.Folder);

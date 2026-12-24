@@ -54,6 +54,7 @@ public partial class MainWindow
                 return;
             }
             run.Phase = Phase.Running;
+            if (!editorOpen && IntegratedPrism.Default.Owns(run.Profile)) RuntimeLayer.Visibility = Visibility.Hidden;
             ShowRun(run, ready ? "Co-op Worlds loaded" : "Minecraft running");
             while (!run.Game.Exited)
             {

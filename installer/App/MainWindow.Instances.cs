@@ -126,7 +126,7 @@ public partial class MainWindow
         {
             bool builtIn = path.Text.Trim().TrimEnd('\\', '/').Equals(IntegratedPrism.Default.Library, StringComparison.OrdinalIgnoreCase);
             note.Text = builtIn
-                ? "Includes the instance editor and Prism for Microsoft sign-in, Java and game downloads. No separate launcher installation needed."
+                ? "Sign in with Microsoft here. Java and game files download automatically. MCo-op is included unless you choose Vanilla."
                 : "External library. Use the matching launcher for this folder, or choose MCo-op library for the included editor and sign-in.";
         }
         var reset = new Button { Content = "MCo-op library", Margin = new Thickness(6,0,0,0), Padding = new Thickness(10,3,10,3) };

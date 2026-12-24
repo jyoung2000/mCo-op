@@ -89,6 +89,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        ConfigureHost();
         Title = $"MCo-op Installer {GitHubUpdates.Current}";
         VersionBadge.Text = $"PREVIEW {GitHubUpdates.Current}  •  JAVA EDITION";
         Background = PixelArt.Dirt();
@@ -315,6 +316,7 @@ public partial class MainWindow : Window
             Message($"Launching {row.Name} through {request.Launcher}…");
             long requested = DateTime.UtcNow.ToFileTimeUtc();
             using var process = Process.Start(request.Command) ?? throw new IOException($"Could not start {request.Launcher}.");
+            if (IntegratedPrism.Default.Owns(profile)) HostRuntime(process, "Play  •  " + row.Name);
             lastLaunch = row.Folder;
             lastLaunchTime = Environment.TickCount64;
             var run = new Run(profile, request.Direct);

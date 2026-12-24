@@ -1,11 +1,11 @@
-# MCo-op launcher 0.1.9 preview for Windows x64
+# MCo-op launcher 0.1.9 preview 2 for Windows x64
 
 This unsigned test build includes an instance editor and the official portable Prism Launcher 12.0.0. There is no separate Prism installation step. The stable installer remains on 0.1.8.
 
 1. Extract the artifact ZIP and run **MCo-op-Installer.exe**. The executable contains both runtimes. The accompanying source and notice files are for reference.
 2. Select **+ New instance**. Keep **MCo-op library** selected, enter a unique name and choose a preset. **MCo-op only** and **Bedrock LAN** use Minecraft Java 26.3. **Custom** selects a supported loader. **Vanilla** creates a plain Minecraft 26.4.1 instance.
-3. Choose **Library & sign-in** or click **Launch** on your new instance. Complete the included Prism setup and sign in to Microsoft with an account that owns Minecraft Java Edition. The first play needs internet access to download game files, loader dependencies and Java if needed. If setup returns to the library, choose **Launch** again.
-4. Close Minecraft before making changes. Choose **••• → Edit instance…** to open the native editor for that profile. Closing the editor refreshes the MCo-op list. Use **Library & sign-in** for import, renaming and account management. Rescan after making changes there. Avoid editing the same profile in two windows.
+3. Choose **Microsoft sign-in** or click **Launch** on your new instance. Complete the included Prism setup and sign in to Microsoft with an account that owns Minecraft Java Edition. The first play needs internet access to download game files, loader dependencies and Java if needed. If setup returns to the library, choose **Launch** again.
+4. Close Minecraft before making changes. Choose **••• → Edit instance…** to open the native editor for that profile. Closing the editor refreshes the MCo-op list. Use **Microsoft sign-in** for import, renaming and account management. Rescan after making changes there. Avoid editing the same profile in two windows.
 5. Keep MCo-op open when starting a game through its **Launch** button to use **Stop** and **Force quit**. Force quitting may lose unsaved progress.
 
 **Bedrock LAN** is experimental. Use a backed-up world on a trusted local network and keep the Java host online. Run `/coop code` for the LAN address and port. Share the private Java save key only with trusted Java members.

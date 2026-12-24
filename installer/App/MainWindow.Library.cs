@@ -6,7 +6,42 @@ namespace MCoop;
 
 public partial class MainWindow
 {
-    private async void LibraryClick(object sender, RoutedEventArgs e) => await OpenIntegrated(null);
+    private readonly RuntimeDock runtimeDock = new();
+    private bool editorOpen;
+    private void ConfigureHost()
+    {
+        RuntimeSlot.Children.Add(runtimeDock);
+        runtimeDock.WindowShown = () => RuntimeLayer.Visibility = Visibility.Visible;
+        runtimeDock.PaneEmpty = () => RuntimeLayer.Visibility = Visibility.Hidden;
+        runtimeDock.AttachFailed = () =>
+        {
+            RuntimeLayer.Visibility = Visibility.Hidden;
+            Message("Windows could not dock the runtime panel. Check the active window.");
+        };
+    }
+
+    private void HostRuntime(Process process, string title, bool editing = false)
+    {
+        RuntimeTitle.Text = title;
+        RuntimeNote.Text = editing ? "Close the editor to return to your refreshed library." :
+            "Sign in through Microsoft in your browser. The included Prism runtime handles accounts and game downloads.";
+        runtimeDock.Watch(process);
+        if (runtimeDock.HasWindow) RuntimeLayer.Visibility = Visibility.Visible;
+    }
+
+    private void ReturnToLibrary(object sender, RoutedEventArgs e)
+    {
+        if (editorOpen) runtimeDock.CloseCurrent();
+        else RuntimeLayer.Visibility = Visibility.Hidden;
+    }
+
+    private void CloseRuntime(object sender, RoutedEventArgs e) => runtimeDock.CloseCurrent();
+
+    private async void LibraryClick(object sender, RoutedEventArgs e)
+    {
+        if (runtimeDock.HasWindow) { RuntimeLayer.Visibility = Visibility.Visible; return; }
+        await OpenIntegrated(null);
+    }
 
     private async Task OpenIntegrated(Profile? profile)
     {
@@ -28,9 +63,12 @@ public partial class MainWindow
             using var process = Process.Start(request.Command) ?? throw new IOException($"Could not open {request.Launcher}.");
             if (profile == null)
             {
-                Message("Use the included Prism window to sign in and manage your library. Rescan after importing or renaming an instance.");
+                HostRuntime(process, "Microsoft sign-in");
+                Message("Complete sign-in in the account panel. Microsoft may open your browser.");
                 return;
             }
+            editorOpen = true;
+            HostRuntime(process, "Edit  •  " + profile.Name, true);
             Message($"Editing {profile.Name}. Close the editor to refresh the library.");
             await process.WaitForExitAsync();
             if (process.ExitCode != 0) throw new IOException($"The editor closed with code {process.ExitCode}. Check the editor log.");
@@ -46,6 +84,8 @@ public partial class MainWindow
         }
         finally
         {
+            if (editorOpen) RuntimeLayer.Visibility = Visibility.Hidden;
+            editorOpen = false;
             launching = false;
             if (IsLoaded) { Busy(false); Render(); }
         }

@@ -16,7 +16,7 @@
     <Image x:Name="Scenery" Stretch="Fill" />
     <StackPanel VerticalAlignment="Center" Margin="27,0,0,0" HorizontalAlignment="Left">
      <Image x:Name="Logo" Width="264" Height="81" HorizontalAlignment="Left" AutomationProperties.Name="MCo-op"/>
-     <TextBlock Margin="7,-7,0,4" Style="{StaticResource Title}" FontSize="18" Foreground="#FFE48B" Text="M O D   I N S T A L L E R"/>
+     <TextBlock Margin="7,-7,0,4" Style="{StaticResource Title}" FontSize="18" Foreground="#FFE48B" Text="L A U N C H E R"/>
     </StackPanel>
     <Border Background="#DA181421" BorderBrush="#241925" BorderThickness="2" HorizontalAlignment="Right"
             VerticalAlignment="Top" Margin="0,12,16,0" Padding="10,5">
@@ -57,7 +57,7 @@
       </DockPanel>
       <DockPanel Background="#25242A" LastChildFill="True">
        <Button x:Name="NewInstance" DockPanel.Dock="Right" Content="+ New instance" Background="#40772C" Margin="6,0,6,7" Height="34" Padding="10,2" Click="NewInstanceClick"/>
-       <Button Name="OpenLibrary" Content="Library &amp; sign-in" DockPanel.Dock="Right" Background="#516689" Margin="4,0,4,7" Height="34" Click="LibraryClick" Padding="10,2" ToolTip="Manage your Microsoft account and library using the included Prism runtime"/>
+       <Button Name="OpenLibrary" Content="Microsoft sign-in" DockPanel.Dock="Right" Background="#516689" Margin="4,0,4,7" Height="34" Click="LibraryClick" Padding="10,2" ToolTip="Manage your Microsoft account and library using the included Prism runtime"/>
        <Button Content="Clear" DockPanel.Dock="Right" Margin="4,0,0,7" Height="34" Click="ClearProfileSearch" Padding="10,2" AutomationProperties.Name="Clear profile search"/>
        <Grid Margin="6,0,2,7">
         <TextBox Name="ProfileSearch" Background="#17171C" Foreground="#FFFBEF" CaretBrush="White" VerticalContentAlignment="Center" BorderBrush="#777883" BorderThickness="2" Padding="9,3" TextChanged="SearchProfiles" AutomationProperties.Name="Search profiles"/>
@@ -149,5 +149,16 @@
     <TextBlock Text="Close Minecraft before installing. Back up worlds you care about." FontSize="13" Foreground="#EBDBCC"/>
    </StackPanel>
   </DockPanel>
+  <Border Name="RuntimeLayer" Grid.RowSpan="4" Background="#232229" Visibility="Hidden" BorderBrush="#09090B" BorderThickness="3">
+   <DockPanel Margin="12">
+    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+     <Button Content="← Instances" DockPanel.Dock="Left" Click="ReturnToLibrary" Padding="14,4" Background="#40772C" AutomationProperties.Name="Return to instances"/>
+     <Button Content="Close panel" DockPanel.Dock="Right" Click="CloseRuntime" Padding="14,4"/>
+     <TextBlock Name="RuntimeTitle" Style="{StaticResource Title}" Text="Microsoft sign-in" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+    </DockPanel>
+    <TextBlock Name="RuntimeNote" DockPanel.Dock="Bottom" Foreground="#FFE39B" Margin="0,10,0,0" TextWrapping="Wrap"/>
+    <Grid Name="RuntimeSlot" Background="#19191E"/>
+   </DockPanel>
+  </Border>
  </Grid>
 </Window>
