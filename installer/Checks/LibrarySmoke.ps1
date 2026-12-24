@@ -88,6 +88,8 @@ function Wait-RuntimeWindow($kind, $expected, $flag) {
         }
         Start-Sleep -Milliseconds 300
     } while ($timer.Elapsed.TotalSeconds -lt 45)
+    Get-Process -Id $gui.Id | Select-Object MainWindowTitle,Responding | Out-Host
+    Get-ChildItem $expected -ErrorAction SilentlyContinue | Select-Object Name | Out-Host
     Write-Host "Last hosted caption [$caption] in $($gui.MainWindowHandle)"
     Get-Process prismlauncher -ErrorAction SilentlyContinue | Select-Object Path,MainWindowTitle | Out-Host
     Get-ChildItem $expected -Recurse -Filter '*.log' -ErrorAction SilentlyContinue |
@@ -107,6 +109,8 @@ try {
     $gui = Start-Process $app -PassThru
     $null = $gui.WaitForInputIdle(30000)
     $null = Find-UI "Launch · $profileName"
+    $null = Find-UI "Modpacks"
+    $null = Find-UI "Microsoft sign-in"
     Write-Output 'PASS created an instance with no installed launcher and rediscovered it on restart'
     Click-UI "Manage MCo-op · $profileName"
     $edit = Find-UI 'Edit instance…' 15 ([Windows.Automation.ControlType]::MenuItem)

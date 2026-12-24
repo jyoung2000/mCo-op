@@ -1,0 +1,224 @@
+using System.ComponentModel;
+using System.IO;
+using System.Text.RegularExpressions;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+
+namespace MCoop;
+
+public partial class PackBrowser : UserControl
+{
+    private sealed class Result(Pack pack) : INotifyPropertyChanged
+    {
+        public Pack Item { get; } = pack;
+        public string Byline => $"{Item.Source}   •   {Item.Downloads:N0} installs";
+        public ImageSource Art { get; private set; } = PixelArt.Panorama(pack.Name);
+        public byte[]? Cover { get; private set; }
+        public event PropertyChangedEventHandler? PropertyChanged;
+        public void SetIcon(BitmapSource art)
+        {
+            var encoder=new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(art));
+            using var data=new MemoryStream();
+            encoder.Save(data);
+            Cover=data.ToArray();
+            Art=art;
+            PropertyChanged?.Invoke(this,new(nameof(Art)));
+        }
+    }
+
+
+    private readonly PackCatalog catalog = new();
+    private readonly SemaphoreSlim artwork = new(4);
+    private string provider = PackCatalog.MR;
+    private CancellationTokenSource search = new(), details = new();
+    private CancellationTokenSource? operation;
+    private List<PackBuild> builds = [];
+    private PackBuild? selection;
+    private Window ParentWindow => Window.GetWindow(this);
+    public string? Created { get; private set; }
+    public PackBrowser()
+    {
+        InitializeComponent();
+        Loaded += async (_,_) =>
+        {
+            ParentWindow.Closing += (_,args) =>
+            {
+                if (operation!=null) { args.Cancel=true; operation.Cancel(); return; }
+                search.Cancel();
+                details.Cancel();
+            };
+            Term.Focus();
+            await Fetch();
+        };
+    }
+
+    private void State(string message,bool loading=false)
+    {
+        Status.Text=message;
+        Status.ToolTip=message;
+        ProgressBar.Visibility=loading?Visibility.Visible:Visibility.Hidden;
+    }
+    private async void ProviderClick(object sender,RoutedEventArgs e)
+    {
+        provider = sender == Feed ? PackCatalog.Ftb : PackCatalog.MR;
+        await Fetch();
+    }
+    private async void SearchClick(object sender,RoutedEventArgs e) => await Fetch();
+    private async void SearchKey(object sender,KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter) { e.Handled=true; await Fetch(); }
+    }
+    private async Task Fetch()
+    {
+        if (operation!=null) return;
+        search.Cancel();
+        details.Cancel();
+        search=new();
+        var token=search.Token;
+        Modrinth.Background=provider==PackCatalog.MR?Brushes.DarkOliveGreen:Brushes.DimGray;
+        Feed.Background=provider==PackCatalog.Ftb?Brushes.DarkOliveGreen:Brushes.DimGray;
+        Listing.ItemsSource=null;
+        Install.IsEnabled=Versions.IsEnabled=false;
+        Chosen.Text="Choose a modpack";
+        Summary.Text="Only supported versions can be installed.";
+        TitleBox.Clear();
+        Versions.Content="Select a pack";
+        State($"Searching {provider}…",true);
+        try
+        {
+            var packs=await catalog.Search(provider,Term.Text,token);
+            if (token.IsCancellationRequested) return;
+            var rows=packs.Select(p=>new Result(p)).ToArray();
+            Listing.ItemsSource=rows;
+            State(rows.Length==0?"No compatible results. Try another search or provider.":$"{rows.Length} results  •  {provider}");
+            foreach (var row in rows) _=LoadArt(row,token);
+            if (rows.Length>0) Listing.SelectedIndex=0;
+        }
+        catch (Exception ex) { if (!token.IsCancellationRequested) State($"Could not search {provider}. {ex.Message}"); }
+    }
+    private async Task LoadArt(Result row,CancellationToken token)
+    {
+        if (string.IsNullOrEmpty(row.Item.Icon)) return;
+        try
+        {
+            await artwork.WaitAsync(token);
+            try
+            {
+                var bytes=await catalog.Artwork(row.Item,token);
+                var art=await Task.Run(()=>PixelArt.Decode(bytes),token);
+                if (!token.IsCancellationRequested && art!=null) row.SetIcon(art);
+            }
+            finally { artwork.Release(); }
+        }
+        catch (Exception) { /* The landscape stays visible when a provider has no Windows-decodable image. */ }
+    }
+
+    private async void Pick(object sender,SelectionChangedEventArgs e)
+    {
+        if (operation!=null || Listing.SelectedItem is not Result current) return;
+        details.Cancel();
+        details=new();
+        var token=details.Token;
+        var pack=current.Item;
+        Chosen.Text=pack.Name;
+        Summary.Text=pack.Summary;
+        Summary.ToolTip=pack.Summary;
+        var name=Regex.Replace(pack.Name,@"[^\p{L}\p{N} ._()\-]"," ").Trim();
+        name=Regex.Replace(name,@"^[^\p{L}\p{N}]+","");
+        TitleBox.Text=name[..Math.Min(name.Length,56)].TrimEnd(' ','.');
+        selection=null;
+        Install.IsEnabled=Versions.IsEnabled=false;
+        Versions.Content="Checking versions…";
+        State("Looking for a supported release…",true);
+        try
+        {
+            var options=await catalog.Versions(pack,token);
+            if (token.IsCancellationRequested) return;
+            builds=options;
+            if (options.Count==0)
+            {
+                Versions.Content="No supported version";
+                State("MCo-op does not support this pack’s loader and Minecraft version.");
+                return;
+            }
+            Choose(options[0]);
+            State($"{options.Count} compatible releases  •  Select the version to change it.");
+        }
+        catch(Exception ex) { if (!token.IsCancellationRequested) { State(ex.Message); Versions.Content="Unavailable"; } }
+    }
+    private void Choose(PackBuild option)
+    {
+        selection=option;
+        var name=option.Label;
+        Versions.Content=(name.Length>34 ? name[..32]+"…" : name)+"  ▼";
+        Versions.ToolTip=name;
+        Versions.IsEnabled=Install.IsEnabled=true;
+    }
+    private void VersionClick(object sender,RoutedEventArgs e)
+    {
+        var menu=new ContextMenu { MaxHeight=365,PlacementTarget=Versions,Background=Brushes.DarkSlateGray };
+        foreach(var option in builds)
+        {
+            var item=new MenuItem { Header=option.Label, Style=(Style)FindResource("ProfileAction") };
+            item.Click+=(_,_)=>Choose(option);
+            menu.Items.Add(item);
+        }
+        menu.IsOpen=true;
+    }
+    private void CloseClick(object sender,RoutedEventArgs e)
+    {
+        if (operation!=null) { operation.Cancel(); State("Canceling and cleaning up…",true); }
+        else ParentWindow.Close();
+    }
+
+    private async void InstallClick(object sender,RoutedEventArgs e)
+    {
+        if (operation!=null || selection is not {} selected || Listing.SelectedItem is not Result row) return;
+        var name=TitleBox.Text.Trim();
+        if (name=="") { State("Enter a name for the new instance."); return; }
+        using var cts=new CancellationTokenSource();
+        operation=cts;
+        var cover=row.Cover;
+        Install.IsEnabled=Versions.IsEnabled=TitleBox.IsEnabled=Modrinth.IsEnabled=Feed.IsEnabled=
+            Term.IsEnabled=Search.IsEnabled=Listing.IsEnabled=false;
+        CloseButton.Content="Cancel";
+        var progress=new Progress<string>(text=> { if (operation==cts && !cts.IsCancellationRequested) State(text,true); });
+        try
+        {
+            Created=await Task.Run(()=>catalog.Install(selected,IntegratedPrism.Default.Library,name,progress,cts.Token,cover));
+        }
+        catch(OperationCanceledException) when (cts.IsCancellationRequested) { State("Installation canceled. No instance was added."); }
+        catch(Exception ex) { State($"Installation failed. {ex.Message}"); }
+        finally
+        {
+            operation=null;
+            Install.IsEnabled=Versions.IsEnabled=TitleBox.IsEnabled=Modrinth.IsEnabled=Feed.IsEnabled=
+                Term.IsEnabled=Search.IsEnabled=Listing.IsEnabled=true;
+            CloseButton.Content="Done";
+        }
+        if (Created!=null) ParentWindow.Close();
+    }
+}
+
+public partial class MainWindow
+{
+    private async void PacksClick(object sender,RoutedEventArgs e)
+    {
+        if (installing || launching || scanning!=null) return;
+        var browser=new PackBrowser();
+        var window=Dialog("MCo-op  •  Modpacks",browser,930,675);
+        window.MinWidth=770;
+        window.Width=Math.Max(770,Math.Min(window.Width,SystemParameters.WorkArea.Width-16));
+        window.ShowDialog();
+        if (browser.Created is not {} created) return;
+        filter="All";
+        added.Add(created);
+        ProfileSearch.Text=Path.GetFileName(created);
+        await Refresh();
+        Message($"Installed {ProfileSearch.Text} with MCo-op. Choose Launch to play.");
+    }
+}

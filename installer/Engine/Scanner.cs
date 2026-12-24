@@ -283,6 +283,7 @@ public sealed class Scanner
         var gameDirs = new[] { "minecraft", ".minecraft" }.Select(s => Path.Combine(dir, s)).Where(Directory.Exists).ToArray();
         var root = Directory.GetParent(dir)?.Parent;
         var launcher = root == null ? "Prism / MultiMC" :
+            Paths.Equals(root.FullName, IntegratedPrism.Default.Library) ||
             File.Exists(Path.Combine(root.FullName, "prismlauncher.cfg")) || Paths.Equals(root.Name, "PrismLauncher")
                 ? "Prism Launcher" :
             File.Exists(Path.Combine(root.FullName, "multimc.cfg")) || Paths.Equals(root.Name, "MultiMC")

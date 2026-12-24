@@ -26,7 +26,7 @@
   </Border>
   <Grid Grid.Row="1" Margin="24,15,24,13">
    <StackPanel VerticalAlignment="Center">
-    <TextBlock Style="{StaticResource Title}" Text="Minecraft installations"/>
+    <TextBlock Style="{StaticResource Title}" Text="Your instances"/>
     <TextBlock Name="Summary" Margin="0,3,0,0" Text="Searching launcher folders…" Foreground="#EDDFD0" FontSize="13"/>
    </StackPanel>
    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
@@ -57,6 +57,7 @@
       </DockPanel>
       <DockPanel Background="#25242A" LastChildFill="True">
        <Button x:Name="NewInstance" DockPanel.Dock="Right" Content="+ New instance" Background="#40772C" Margin="6,0,6,7" Height="34" Padding="10,2" Click="NewInstanceClick"/>
+       <Button Name="FindPacks" Content="Modpacks" DockPanel.Dock="Right" Background="#744884" Margin="4,0,0,7" Height="34" Click="PacksClick" Padding="10,2" ToolTip="Search Modrinth and Feed The Beast"/>
        <Button Name="OpenLibrary" Content="Microsoft sign-in" DockPanel.Dock="Right" Background="#516689" Margin="4,0,4,7" Height="34" Click="LibraryClick" Padding="10,2" ToolTip="Manage your Microsoft account and library using the included Prism runtime"/>
        <Button Content="Clear" DockPanel.Dock="Right" Margin="4,0,0,7" Height="34" Click="ClearProfileSearch" Padding="10,2" AutomationProperties.Name="Clear profile search"/>
        <Grid Margin="6,0,2,7">
@@ -71,26 +72,41 @@
       </StackPanel>
       <ScrollViewer x:Name="Results" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="False" Padding="4,2">
        <ItemsControl x:Name="Cards">
+        <ItemsControl.ItemsPanel>
+         <ItemsPanelTemplate><UniformGrid SizeChanged="TilesResized" Columns="2"/></ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
          <DataTemplate>
-          <Border Background="#302F35" BorderBrush="#45434C" BorderThickness="1" Margin="0,2" Padding="12,9">
+          <Border BorderThickness="2" Margin="4" ToolTip="{Binding Folder}">
+           <Border.Style>
+            <Style TargetType="Border">
+             <Setter Property="Background" Value="#2C2B32"/><Setter Property="BorderBrush" Value="#514F58"/>
+             <Style.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="BorderBrush" Value="#F0D28A"/><Setter Property="Background" Value="#34323C"/></Trigger></Style.Triggers>
+            </Style>
+           </Border.Style>
            <Grid>
-            <Grid.ColumnDefinitions>
-             <ColumnDefinition Width="64"/>
-             <ColumnDefinition Width="*"/>
-             <ColumnDefinition Width="Auto"/>
-            </Grid.ColumnDefinitions>
-            <Image Source="{Binding Icon}" Height="50" Width="50" HorizontalAlignment="Left"/>
-            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">
-             <DockPanel LastChildFill="True">
-              <TextBlock DockPanel.Dock="Right" Text="{Binding Version}" Margin="10,0,0,0" Foreground="#FFDF94" FontFamily="Consolas" FontWeight="Bold" FontSize="15" VerticalAlignment="Center"/>
-              <TextBlock Text="{Binding Name}" ToolTip="{Binding Name}" Style="{StaticResource Title}" FontSize="17" TextTrimming="CharacterEllipsis"/>
-             </DockPanel>
-             <TextBlock Text="{Binding Requirements}" Foreground="#D6D6E2" Margin="0,2,0,0" FontSize="13" TextTrimming="CharacterEllipsis"/>
-             <TextBlock Text="{Binding Folder}" ToolTip="{Binding Folder}" Foreground="#B6B5BE" FontSize="12" TextTrimming="CharacterEllipsis"/>
-             <TextBlock Text="{Binding Detail}" TextWrapping="Wrap" Foreground="{Binding Tone}" FontWeight="SemiBold" FontSize="13" Margin="0,2,0,0"/>
+            <Grid.RowDefinitions><RowDefinition Height="76"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <Image Source="{Binding Scene}" Stretch="Fill"/>
+            <Border>
+             <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Offset="0" Color="#DE14141D"/><GradientStop Offset=".66" Color="#B31B1926"/><GradientStop Offset="1" Color="#27141019"/></LinearGradientBrush></Border.Background>
+            </Border>
+            <DockPanel Margin="11,8">
+             <Border DockPanel.Dock="Left" Width="56" Height="56" BorderBrush="#B28C8086" Background="#C9211E26" Padding="4" BorderThickness="2" Margin="0,0,10,0">
+              <Image Source="{Binding Icon}"/>
+             </Border>
+             <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="{Binding Name}" ToolTip="{Binding Name}" Style="{StaticResource Title}" FontSize="18" TextTrimming="CharacterEllipsis"/>
+              <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
+               <Border Background="#E1191820" Padding="6,2"><TextBlock Text="{Binding Version}" Foreground="#FFE09A" FontSize="13" FontFamily="Consolas" FontWeight="Bold"/></Border>
+               <Border Background="{Binding Badge}" Margin="4,0,0,0" Padding="6,2"><TextBlock Text="{Binding Tagline}" Foreground="White" FontSize="13" FontWeight="SemiBold"/></Border>
+              </StackPanel>
+             </StackPanel>
+            </DockPanel>
+            <StackPanel Grid.Row="1" Margin="12,8,12,3">
+             <TextBlock Text="{Binding Requirements}" Foreground="#D6D6E2" FontSize="13" TextTrimming="CharacterEllipsis"/>
+             <TextBlock Text="{Binding Detail}" ToolTip="{Binding Detail}" TextTrimming="CharacterEllipsis" Foreground="{Binding Tone}" FontWeight="SemiBold" FontSize="13" Margin="0,3,0,0"/>
             </StackPanel>
-            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+            <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="6,6,10,10">
              <Button Width="42" Height="40" Padding="0" Click="FolderClick" AutomationProperties.Name="Open game folder" ToolTip="Open the game folder">
               <Path Data="M0,2 H8 V4 H20 V17 H0 Z" Fill="#EDB94E" Stroke="#271E1B" StrokeThickness="2" Width="22" Height="20" Stretch="Uniform"/>
              </Button>

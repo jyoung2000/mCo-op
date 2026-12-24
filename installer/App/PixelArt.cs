@@ -5,7 +5,7 @@ using System.Windows.Media.Imaging;
 namespace MCoop;
 
 // Original low-resolution artwork. Draw at integer pixel coordinates, then use nearest-neighbour scaling.
-internal sealed class PixelArt(int width, int height)
+internal sealed partial class PixelArt(int width, int height)
 {
     private readonly uint[] pixels = new uint[width * height];
 

@@ -26,7 +26,13 @@ public partial class MainWindow : Window
     private sealed record Row(Plan Plan, Run? Session)
     {
         private Profile Profile => Plan.Profile;
-        public ImageSource Icon { get; } = PixelArt.Block(Plan.Profile.Game);
+        public ImageSource Icon { get; } = PixelArt.IconFor(Plan.Profile);
+        public ImageSource Scene { get; } = PixelArt.Panorama(Plan.Profile.Name);
+        public string Tagline => Session != null ? "In use" : Managed ? "Bedrock LAN" : Profile.Loader;
+        public string Badge => Session != null ? "#406C89" : Managed ? "#216D51" : Profile.Loader switch
+        {
+            "Fabric" => "#76537E", "NeoForge" => "#98552F", "Forge" => "#3B567F", _ => "#4F6451"
+        };
         public string Name => Profile.Name;
         public string Version => $"MC {Profile.Game}";
         public bool BuiltIn => IntegratedPrism.Default.Owns(Profile);
@@ -111,7 +117,7 @@ public partial class MainWindow : Window
         Progress.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
         All.IsEnabled = Ready.IsEnabled = Installed.IsEnabled = Incompatible.IsEnabled = !busy;
         CheckUpdates.IsEnabled = SelfUpdate.IsEnabled = Cards.IsEnabled = Add.IsEnabled = Report.IsEnabled = !busy;
-        OpenLibrary.IsEnabled = NewInstance.IsEnabled = ProfileSearch.IsEnabled = !busy;
+        FindPacks.IsEnabled = OpenLibrary.IsEnabled = NewInstance.IsEnabled = ProfileSearch.IsEnabled = !busy;
         InstallAll.IsEnabled = UpdateAll.IsEnabled = IncludeOther.IsEnabled = false;
         Rescan.IsEnabled = !installing && !launching;
         Rescan.Content = scanning != null ? "Cancel" : "Rescan";
@@ -199,6 +205,13 @@ public partial class MainWindow : Window
     private static bool ContainsPath(string parent, string child) =>
         Path.GetFullPath(child).TrimEnd('\\').StartsWith(Path.GetFullPath(parent).TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(Path.TrimEndingDirectorySeparator(parent), Path.TrimEndingDirectorySeparator(child), StringComparison.OrdinalIgnoreCase);
+
+    private void TilesResized(object sender, SizeChangedEventArgs e)
+    {
+        var tiles = (UniformGrid)sender;
+        int columns = Math.Clamp((int)e.NewSize.Width / 356, 1, 4);
+        if (tiles.Columns != columns) tiles.Columns = columns;
+    }
 
     private void Render()
     {

@@ -39,14 +39,24 @@ public static class PrismInstances
         catch (Exception e) when (Scanner.Recoverable(e)) { return false; }
     }
 
-    public static string Create(string root, string name, InstanceType type)
+    public static string Create(string root, string name, InstanceType type) =>
+        CreateAsync(root, name, type, null, CancellationToken.None).GetAwaiter().GetResult();
+
+    internal static async Task<string> CreateAsync(string root, string name, InstanceType type,
+        Func<string,CancellationToken,Task>? populate, CancellationToken token)
     {
         if (!Path.IsPathFullyQualified(root)) throw new IOException("Choose the Prism Launcher data folder.");
         name = name.Trim();
         if (name.Length is < 1 or > 56 || !Regex.IsMatch(name, @"^[\p{L}\p{N}][\p{L}\p{N} ._()\-]*\z")
             || name.EndsWith('.') || Regex.IsMatch(name, @"(?i)^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\.|$)"))
             throw new IOException("Use a short instance name starting with a letter or number. Avoid reserved file names.");
-        if (type != Vanilla && type != Bridge && !Modded.Contains(type)) throw new IOException("Unsupported game or loader.");
+        if (populate == null)
+        {
+            if (type != Vanilla && type != Bridge && !Modded.Contains(type)) throw new IOException("Unsupported game or loader.");
+        }
+        else if (type.Vanilla || type.Bedrock || !Modded.Any(t => t.Game == type.Game && t.Loader == type.Loader))
+            throw new IOException("This pack needs an unsupported game or loader.");
+        token.ThrowIfCancellationRequested();
         root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
         if (Path.GetFileName(root).Equals("instances", StringComparison.OrdinalIgnoreCase))
             root = Path.GetDirectoryName(root) ?? throw new IOException("Choose a Prism data folder.");
@@ -74,18 +84,22 @@ public static class PrismInstances
                 JsonSerializer.Serialize(new { formatVersion = 1, components }, new JsonSerializerOptions { WriteIndented = true }));
             File.WriteAllText(Path.Combine(folder, "instance.cfg"), $"InstanceType=OneSix\nname={name}\niconKey=grass\n" +
                 (type.Vanilla ? "MCoopVanilla=true\n" : ""));
+            if (populate != null) await populate(folder, token).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
             Plan Scan() => Scanner.Scan([folder]).Plans.Single();
             var plan = Scan();
             if (plan.Profile.Loader != type.Loader || plan.Profile.Game != type.Game)
                 throw new IOException("Could not verify the new profile.");
             if (!type.Vanilla)
             {
-                Installer.Install(plan, [folder]);
+                if (plan.CanInstall) Installer.Install(plan, [folder]);
+                else if (plan.State != State.Installed) throw new IOException(plan.Detail);
                 plan = Scan();
                 if (plan.State != State.Installed) throw new IOException("Could not verify the new mod files.");
                 if (type.Bedrock) Installer.SetBedrock(plan, [folder], true);
             }
             Installer.CheckDirectory(instances);
+            token.ThrowIfCancellationRequested();
             Directory.Move(folder, target);
             return target;
         }
