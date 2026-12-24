@@ -27,7 +27,7 @@ import java.util.stream.Collectors;
 public class ModsScreen extends Screen {
     private static final String K = "text.dropin_coop.";
     private static final int ROW_HEIGHT = 14;
-    private static final int TOP = 36;
+    private static final int TOP = 60;
 
     public enum Mark { NONE, MISSING, EXTRA }
 
@@ -40,6 +40,9 @@ public class ModsScreen extends Screen {
     private List<Row> rows = List.of();
     private boolean known;
     private int page;
+    private String query = "";
+    private final List<Button> results = new ArrayList<>();
+    private List<Row> available = List.of();
 
     public ModsScreen(Screen parent, String worldId) {
         super(Component.translatable(K + "mods.title"));
@@ -95,7 +98,28 @@ public class ModsScreen extends Screen {
     protected void init() {
         List<Row> found = rowsOf(this.minecraft, worldId);
         known = found != null;
-        rows = known ? found : List.of();
+        available = known ? found : List.of();
+        int listWidth = Math.min(340, this.width - 20);
+        results.clear();
+        addRenderableWidget(MenuSearch.field(font, (this.width - listWidth) / 2, 31, listWidth, K + "search.mods", query, value -> {
+            query = value;
+            page = 0;
+            layoutResults();
+        }));
+        layoutResults();
+    }
+
+    private Button addResult(Button button) {
+        results.add(button);
+        return addRenderableWidget(button);
+    }
+
+    private void layoutResults() {
+        results.forEach(this::removeWidget);
+        results.clear();
+        int listWidth = Math.min(340, this.width - 20);
+        rows = available.stream().filter(row -> MenuSearch.matches(query, row.name(), row.file(),
+                row.version(), row.mark().name())).toList();
         int perPage = perPage();
         int pages = Math.max(1, (rows.size() + perPage - 1) / perPage);
         page = Math.min(page, pages - 1);
@@ -103,23 +127,23 @@ public class ModsScreen extends Screen {
         for (int i = 0; i < perPage && page * perPage + i < rows.size(); i++) {
             Row row = rows.get(page * perPage + i);
             if (row.mark() == Mark.EXTRA) {
-                this.addRenderableWidget(Button.builder(Component.translatable(row.kept() ? K + "mods.kept" : K + "mods.keep"), button -> {
+                addResult(Button.builder(Component.translatable(row.kept() ? K + "mods.kept" : K + "mods.keep"), button -> {
                     setKeep(row.file(), !row.kept());
                     this.rebuildWidgets();
-                }).bounds(left + 290, TOP + i * ROW_HEIGHT - 2, 50, 13).build());
+                }).bounds(left + listWidth - 50, TOP + i * ROW_HEIGHT - 2, 50, 13).build());
             }
         }
         if (pages > 1) {
-            this.addRenderableWidget(Button.builder(Component.literal("<"), button -> {
+            addResult(Button.builder(Component.literal("<"), button -> {
                 page = Math.floorMod(page - 1, pages);
                 this.rebuildWidgets();
             }).bounds(left, 8, 20, 20).build());
-            this.addRenderableWidget(Button.builder(Component.literal(">"), button -> {
+            addResult(Button.builder(Component.literal(">"), button -> {
                 page = Math.floorMod(page + 1, pages);
                 this.rebuildWidgets();
-            }).bounds(left + 320, 8, 20, 20).build());
+            }).bounds(left + listWidth - 20, 8, 20, 20).build());
         }
-        this.addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, button -> onClose())
+        addResult(Button.builder(CommonComponents.GUI_DONE, button -> onClose())
                 .bounds(this.width / 2 - 100, this.height - 26, 200, 20).build());
     }
 
@@ -149,13 +173,14 @@ public class ModsScreen extends Screen {
         if (!known) {
             graphics.centeredText(this.font, Component.translatable(K + "mods.unknown"), this.width / 2, TOP, -6250336);
         } else if (rows.isEmpty()) {
-            graphics.centeredText(this.font, Component.translatable(K + "mods.none"), this.width / 2, TOP, -6250336);
+            graphics.centeredText(this.font, Component.translatable(K + (query.isBlank() ? "mods.none" : "search.empty")), this.width / 2, TOP, -6250336);
         }
         int perPage = perPage();
         for (int i = 0; i < perPage && page * perPage + i < rows.size(); i++) {
             Row row = rows.get(page * perPage + i);
             int color = row.mark() == Mark.MISSING ? -43691 : row.mark() == Mark.EXTRA ? -9216 : -1;
-            graphics.text(this.font, line(row), left, TOP + i * ROW_HEIGHT, color);
+            int space = Math.min(340, this.width - 20) - (row.mark() == Mark.EXTRA ? 56 : 0);
+            graphics.text(this.font, this.font.plainSubstrByWidth(line(row).getString(), space), left, TOP + i * ROW_HEIGHT, color);
         }
     }
 }

@@ -17,14 +17,13 @@ public partial class MainWindow : Window
     private CancellationTokenSource? scanning;
     private bool installing;
     private bool launching;
-    private CancellationTokenSource? launchWait;
     private string? lastLaunch;
     private long lastLaunchTime;
     private string lastReport = "";
     private readonly string[] arguments = Environment.GetCommandLineArgs().Skip(1).ToArray();
     private string[] Roots { get; set; } = [];
 
-    private sealed record Row(Plan Plan)
+    private sealed record Row(Plan Plan, Run? Session)
     {
         private Profile Profile => Plan.Profile;
         public ImageSource Icon { get; } = PixelArt.Block(Plan.Profile.Game);
@@ -34,12 +33,32 @@ public partial class MainWindow : Window
             (Release.For(Profile) is {} r ? $"   •   Java {r.Java}" : "");
         public string Folder => Profile.Folder;
         public bool Managed { get; } = Installer.SupportsBedrock(Plan.Profile) && Installer.BedrockManaged(Plan.Profile);
-        public string Detail => Plan.Detail + (Managed ? " • Bedrock tools installed" : "");
+        public string Detail => Session?.Detail ?? Plan.Detail + (Managed ? " • Bedrock tools installed" : "");
         public string Action => Plan.Action;
-        public Visibility LaunchVisibility => Plan.HasMod ? Visibility.Visible : Visibility.Collapsed;
-        public Visibility OptionsVisibility => Plan.HasMod ? Visibility.Visible : Visibility.Collapsed;
+        public Phase? Snapshot { get; } = Session?.Phase;
+        public string GameAction => Snapshot switch
+        {
+            Phase.Waiting => "Cancel wait", Phase.Running => "Stop", Phase.Stalled => "Force quit",
+            Phase.Closing => "Stopping…", _ => "Closing…"
+        };
+        public string GameColor => Snapshot switch
+        {
+            Phase.Running => "#9F4138", Phase.Stalled => "#A22A26", _ => "#585965"
+        };
+        public string GameHint => Snapshot switch
+        {
+            Phase.Waiting => "Stop watching startup. The game can still launch.",
+            Phase.Running => $"Ask Minecraft to save and close {Name} (PID {Session?.Game?.Id})",
+            Phase.Stalled => "Force quit only this game. Unsaved progress may be lost.",
+            _ => Detail
+        };
+        public bool CanControl => Snapshot is Phase.Waiting or Phase.Running or Phase.Stalled;
+        public string GameName => $"{GameAction} · {Name}";
+        public Visibility GameVisibility => Session == null ? Visibility.Collapsed : Visibility.Visible;
+        public Visibility LaunchVisibility => (Plan.HasMod || Plan.CanLaunch) && Session == null ? Visibility.Visible : Visibility.Collapsed;
+        public Visibility OptionsVisibility => Plan.HasMod && Session == null ? Visibility.Visible : Visibility.Collapsed;
         public string OptionsName => $"Manage MCo-op · {Name}";
-        public Visibility FileVisibility => (Plan.State == State.Different && !Plan.NeedsRepair) || (Plan.CanLaunch && !Plan.CanInstall)
+        public Visibility FileVisibility => Session != null || (Plan.State == State.Different && !Plan.NeedsRepair) || (Plan.CanLaunch && !Plan.CanInstall)
             ? Visibility.Collapsed : Visibility.Visible;
         public int FileWidth => Plan.HasMod && Plan.CanInstall ? 80 : 130;
         public string LaunchName => $"Launch · {Name}";
@@ -80,8 +99,7 @@ public partial class MainWindow : Window
 
     private async void ScanClick(object sender, RoutedEventArgs e)
     {
-        if (launchWait != null) launchWait.Cancel();
-        else if (scanning != null) scanning.Cancel();
+        if (scanning != null) scanning.Cancel();
         else await Refresh();
     }
 
@@ -90,6 +108,7 @@ public partial class MainWindow : Window
         Progress.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
         All.IsEnabled = Ready.IsEnabled = Installed.IsEnabled = Incompatible.IsEnabled = !busy;
         CheckUpdates.IsEnabled = SelfUpdate.IsEnabled = Cards.IsEnabled = Add.IsEnabled = Report.IsEnabled = !busy;
+        NewInstance.IsEnabled = ProfileSearch.IsEnabled = !busy;
         InstallAll.IsEnabled = UpdateAll.IsEnabled = IncludeOther.IsEnabled = false;
         Rescan.IsEnabled = !installing && !launching;
         Rescan.Content = scanning != null ? "Cancel" : "Rescan";
@@ -125,7 +144,7 @@ public partial class MainWindow : Window
             result = await Task.Run(() => Scanner.Scan(roots, cts.Token, progress, catalog: catalog));
             Roots = roots;
             added.UnionWith(discovered);
-            var repairs = InstallBatch.Repairs(result.Plans);
+            var repairs = InstallBatch.Repairs(IdleProfiles);
             retryTimer.Stop();
             waitingForClose.Clear();
             int repaired = 0;
@@ -190,20 +209,22 @@ public partial class MainWindow : Window
         Ready.Content = $"Ready ({ready})";
         Installed.Content = $"Installed ({installed})";
         Incompatible.Content = $"Not compatible ({plans.Count(p => p.Incompatible)})";
-        var rows = plans.Where(p => filter switch
+        var query = ProfileSearch.Text.Trim();
+        var rows = plans.Where(p => PrismInstances.Matches(p, query)).Where(p => filter switch
         {
             "Installed" => p.CanLaunch,
             "Incompatible" => p.Incompatible,
             "Ready" => p.IsNewInstall,
             _ => true
         }).Select(p => new Row(p.NeedsRepair && waitingForClose.Contains(p.Profile)
-            ? p with { State = State.Blocked, Detail = "Close Minecraft to finish automatic repair." } : p)).ToArray();
+            ? p with { State = State.Blocked, Detail = "Close Minecraft to finish automatic repair." } : p, games.GetValueOrDefault(p.Profile.Folder))).ToArray();
+        if (query.Length > 0) Summary.Text = $"{rows.Length} matching profiles  •  {plans.Count} total";
         Cards.ItemsSource = rows;
         Empty.Visibility = rows.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-        EmptyTitle.Text = plans.Count == 0 ? "No Minecraft profiles found" :
+        EmptyTitle.Text = query.Length != 0 ? "No matching profiles" : plans.Count == 0 ? "No Minecraft profiles found" :
             filter == "Ready" ? "No new installs ready" :
             filter == "Incompatible" ? "All game and loader versions are supported" : "No playable MCo-op installations";
-        EmptyText.Text = plans.Count == 0 ? "Launch a supported Minecraft instance once, then use Add folder to select your launcher or instance directory." :
+        EmptyText.Text = query.Length != 0 ? "Try a name, Minecraft version or loader, or clear the search." : plans.Count == 0 ? "Launch a supported Minecraft instance once, then use Add folder to select your launcher or instance directory." :
             "Choose All to see your other profiles and setup requirements.";
         Report.Content = result.Notices.Count == 0 ? "Scan details" : $"Scan details ({result.Notices.Count})";
         SelfUpdate.Visibility = catalog.Installer != null ? Visibility.Visible : Visibility.Collapsed;
@@ -233,7 +254,7 @@ public partial class MainWindow : Window
     {
         var button = (Button)sender;
         var row = (Row)button.DataContext;
-        if (!row.Plan.CanLaunch || installing || scanning != null || launching) return;
+        if (games.ContainsKey(row.Folder) || !row.Plan.CanLaunch || installing || scanning != null || launching) return;
         if (lastLaunch == row.Folder && Environment.TickCount64 - lastLaunchTime < 8000)
         {
             Message($"Launch already requested for {row.Name}. Check the launcher window.");
@@ -242,8 +263,6 @@ public partial class MainWindow : Window
         launching = true;
         button.Tag = "Checking…";
         Busy(true);
-        using var wait = new CancellationTokenSource();
-        launchWait = wait;
         bool refreshAfterLaunch = false;
         Message($"Checking {row.Name} before launch…");
         try
@@ -284,39 +303,15 @@ public partial class MainWindow : Window
             var monitor = new LaunchWatch(profile);
             button.Tag = "Launching…";
             Message($"Launching {row.Name} through {request.Launcher}…");
+            long requested = DateTime.UtcNow.ToFileTimeUtc();
             using var process = Process.Start(request.Command) ?? throw new IOException($"Could not start {request.Launcher}.");
             lastLaunch = row.Folder;
             lastLaunchTime = Environment.TickCount64;
-            Rescan.Content = "Stop";
-            Rescan.ToolTip = "Stop waiting for startup. Minecraft will stay open.";
-            Rescan.IsEnabled = true;
-            var timer = Stopwatch.StartNew();
-            while (timer.Elapsed.TotalSeconds < 120)
-            {
-                await Task.Delay(750, wait.Token);
-                var state = await Task.Run(monitor.Poll, wait.Token);
-                if (state == LaunchState.MenuReady) { Message($"Co-op Worlds loaded in {row.Name}."); return; }
-                if (state == LaunchState.Crashed)
-                {
-                    refreshAfterLaunch = true;
-                    Message($"Minecraft crashed in {row.Name}. Check crash-reports in the game folder.");
-                    return;
-                }
-                if (state == LaunchState.Waiting && !request.Direct)
-                {
-                    Message($"Select {row.Name} in {request.Launcher} and click Play.");
-                    if (timer.Elapsed.TotalSeconds >= 4) return;
-                }
-                else
-                {
-                    var stage = state == LaunchState.Starting ? "Minecraft started. Waiting for Co-op Worlds" : $"Waiting for {request.Launcher}";
-                    Message($"{stage}  •  {row.Name}  •  {(int)timer.Elapsed.TotalSeconds}s");
-                }
-            }
-            refreshAfterLaunch = true;
-            Message($"Could not confirm Co-op Worlds in {row.Name}. Check the launcher and game log.");
+            var run = new Run(profile, request.Direct);
+            games.Add(row.Folder, run);
+            Message(run.Detail);
+            _ = ObserveGame(run, monitor, requested);
         }
-        catch (OperationCanceledException) { Message("Stopped waiting. Minecraft can continue starting."); }
         catch (Exception ex)
         {
             refreshAfterLaunch = true;
@@ -331,16 +326,15 @@ public partial class MainWindow : Window
                 try
                 {
                     result = await Task.Run(() => Scanner.Scan(Roots, catalog: catalog));
-                    foreach (var pending in InstallBatch.Repairs(result.Plans)) WaitForClose(pending);
+                    foreach (var pending in InstallBatch.Repairs(IdleProfiles)) WaitForClose(pending);
                 }
                 catch (Exception ex) { result = new([], []); Message($"Rescan failed. {ex.Message}"); }
             }
             button.Tag = "Launch";
-            launchWait = null;
             Rescan.ToolTip = "Search launcher folders and any folders you added";
             launching = false;
             Busy(false);
-            if (refreshAfterLaunch) Render(); else UpdateButtons();
+            Render();
         }
     }
 
@@ -462,7 +456,13 @@ public partial class MainWindow : Window
     private void OnClosing(object? sender, CancelEventArgs e)
     {
         if (installing) { e.Cancel = true; Message("Finishing file verification before closing…"); }
-        else { updateTimer.Stop(); retryTimer.Stop(); scanning?.Cancel(); launchWait?.Cancel(); }
+        else
+        {
+            updateTimer.Stop();
+            retryTimer.Stop();
+            scanning?.Cancel();
+            foreach (var run in games.Values.ToArray()) run.Cancel.Cancel();
+        }
     }
 
     private Window Dialog(string title, UIElement body, int width, int height) => new()

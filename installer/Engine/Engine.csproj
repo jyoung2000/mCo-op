@@ -6,7 +6,7 @@
     <EmbeddedResource Include="../payload/MCo-op-Bedrock-26.3-win-x64.zip" LogicalName="MCo-op-Bedrock-26.3-win-x64.zip" />
     <InternalsVisibleTo Include="Checks" />
   </ItemGroup>
-  <Target Name="RequirePayload" BeforeTargets="BeforeBuild" Condition="!Exists('../payload/MCo-op-0.1.3.jar')">
+  <Target Name="RequirePayload" BeforeTargets="BeforeBuild" Condition="!Exists('../payload/MCo-op-0.1.4.jar')">
     <Error Text="Run installer/build.ps1 to acquire and verify the release jars." />
   </Target>
 </Project>

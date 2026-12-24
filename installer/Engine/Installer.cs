@@ -9,7 +9,7 @@ public static partial class Installer
     private enum Kind { Other, Coop, E4mc, Api, Mixin, Bridge }
     private static readonly StringComparer Paths = StringComparer.OrdinalIgnoreCase;
 
-    private static void CheckDirectory(string folder)
+    internal static void CheckDirectory(string folder)
     {
         for (var dir = new DirectoryInfo(folder); dir != null; dir = dir.Parent)
         {
@@ -104,7 +104,12 @@ public static partial class Installer
                 .Select(l => $"{l.Key} {l.Value}{(l.Key == "Cleanroom" ? "" : "+")}").ToArray();
             problem = loaders.Length > 0 ? $"Set up {string.Join(" or ", loaders)} for {p.Game} in your launcher, then rescan."
                 : $"No MCo-op release for Minecraft {p.Game}.";
-            if (p.Loader == "Vanilla") return Block(problem);
+            if (p.Loader == "Vanilla")
+            {
+                if (PrismInstances.IsStandalone(p) && !shared)
+                    return new Plan(p, State.Standalone, "Vanilla • No MCo-op or Bedrock bridge", [], false) { CanLaunch = true };
+                return Block(problem);
+            }
         }
         else if (shared) problem = "Different modded profiles share this folder. Set separate game directories.";
         else if (!release.Accepts(p))

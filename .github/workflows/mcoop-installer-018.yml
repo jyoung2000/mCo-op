@@ -1,0 +1,40 @@
+name: MCo-op 0.1.8 Windows tests
+on:
+  push:
+    branches: ['release/0.1.4-installer-0.1.8']
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 18
+    steps:
+      - name: Check out the exact test commit
+        run: |
+          git init -q
+          git config core.autocrlf false
+          git remote add origin https://github.com/jyoung2000/mCo-op.git
+          git fetch -q --no-tags --depth=1 origin $env:GITHUB_SHA
+          git checkout -q --detach $env:GITHUB_SHA
+      - name: Build and test the Windows x64 installer
+        run: |
+          if (!(dotnet --list-sdks | Select-String '^10\.0\.405 ')) {
+            $sdk = Join-Path $env:RUNNER_TEMP 'sdk.zip'
+            Invoke-WebRequest -Uri 'https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0.405/dotnet-sdk-10.0.405-win-x64.zip' -OutFile $sdk
+            if ((Get-FileHash $sdk -Algorithm SHA512).Hash -ne '0f6f74b00a3a610520f722ae54ef00fdd5039df797eae23f42ed705a0d7d156759ca4aedbf888f5039d60d75e9a547e330e03e3f73a567a06c519fb09237c282') { throw 'SDK mismatch' }
+            $env:DOTNET_ROOT = Join-Path $env:RUNNER_TEMP 'sdk'
+            [IO.Compression.ZipFile]::ExtractToDirectory($sdk,$env:DOTNET_ROOT)
+            $env:PATH = "$env:DOTNET_ROOT;$env:PATH"
+          }
+          '{"sdk":{"version":"10.0.405","rollForward":"disable"}}' | Set-Content global.json
+          New-Item -Type Directory -Force installer/payload | Out-Null
+          Copy-Item .release/MCo-op-0.1.4.jar installer/payload/
+          ./installer/build.ps1
+          $app = Get-Item installer/publish/MCo-op-Installer.exe
+          if ($app.VersionInfo.FileVersion -ne '0.1.8.0' -or $app.VersionInfo.ProductName -ne 'MCo-op Installer' -or $app.Length -gt 256MB) { throw 'Incorrect installer metadata' }
+      - name: Test the installer UI on temporary profiles
+        run: |
+          ./installer/Checks/GuiSmoke.ps1
+          ./installer/Checks/GuiSmoke.ps1 -Bulk
+      - name: Exercise Stop and Force quit with two real Java windows
+        run: ./installer/Checks/GameSmoke.ps1
