@@ -1,0 +1,39 @@
+name: MCo-op Companion native Windows build
+on:
+  push:
+    branches: [test/integrated-prism-windows]
+    paths: ['installer/Companion/**', '.github/workflows/companion-test.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.15'
+      - uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06
+        with:
+          version: '6.11.2'
+          arch: win64_msvc2022_64
+          setup-python: false
+          aqtsource: git+https://github.com/miurahr/aqtinstall.git@16db45a70b5905ad596941b223469bc86a56901e
+          modules: qtimageformats qtnetworkauth
+          cache: true
+      - name: Compile and test the pinned fork
+        run: |
+          $env:JAVA_HOME = $env:JAVA_HOME_17_X64
+          $env:Path = "$env:JAVA_HOME/bin;$env:Path"
+          ./installer/Companion/Build.ps1 -Work D:/mcbuild
+      - name: Save standalone editor for WPF integration
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: MCo-op-Editor
+          path: D:/mcbuild/Editor.zip
+          if-no-files-found: error
+          compression-level: 0

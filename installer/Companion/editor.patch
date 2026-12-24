@@ -1,0 +1,32 @@
+diff --git a/launcher/Application.cpp b/launcher/Application.cpp
+index 59162cd..87c5d20 100644
+--- a/launcher/Application.cpp
++++ b/launcher/Application.cpp
+@@ -983,0 +984,6 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
++        // MCo-op Companion. The editor does not share account or application settings
++        // with the play runtime. Point just the instance list at the managed library.
++        if (qEnvironmentVariableIsSet("MCOOP_EDITOR") && !m_instanceIdToShowWindowOf.isEmpty()) {
++            m_settings->set("InstanceDir", QDir::cleanPath(QDir::current().absoluteFilePath("../Library/instances")));
++            m_settings->set("AdditionalInstanceDirs", QStringLiteral("[]"));
++        }
+@@ -1230 +1236 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
+-    if (!createSetupWizard()) {
++    if ((qEnvironmentVariableIsSet("MCOOP_EDITOR") && !m_instanceIdToShowWindowOf.isEmpty()) || !createSetupWizard()) {
+@@ -1405,0 +1412,5 @@ void Application::performMainStartupAction()
++        if (qEnvironmentVariableIsSet("MCOOP_EDITOR")) {
++            QMessageBox::warning(nullptr, tr("MCo-op"), tr("The instance was moved. Rescan the library in MCo-op."));
++            QCoreApplication::quit();
++            return;
++        }
+@@ -1561,0 +1573,4 @@ bool Application::launch(MinecraftInstance* instance,
++    if (qEnvironmentVariableIsSet("MCOOP_EDITOR")) {
++        QMessageBox::information(nullptr, tr("MCo-op"), tr("Close the editor and choose Launch in MCo-op to play."));
++        return false;
++    }
+diff --git a/launcher/ui/InstanceWindow.cpp b/launcher/ui/InstanceWindow.cpp
+index 4e3d3c7..f779864 100644
+--- a/launcher/ui/InstanceWindow.cpp
++++ b/launcher/ui/InstanceWindow.cpp
+@@ -167 +167 @@ void InstanceWindow::updateButtons()
+-    m_launchButton->setVisible(!running);
++    m_launchButton->setVisible(!running && !qEnvironmentVariableIsSet("MCOOP_EDITOR"));
