@@ -47,6 +47,12 @@ public final class HostSession implements Runnable {
     private volatile boolean cancelled;
     /** UUIDs of the players in the session, read on the server thread every few seconds (DESIGN 4.15). */
     private volatile java.util.List<String> connected = java.util.List.of();
+    private final BedrockBridge bedrock = new BedrockBridge();
+
+    public int bedrockPort() {
+        return bedrock.port();
+    }
+
     private volatile String announcedState = "";
     private volatile String announcedAddr = "";
 
@@ -109,6 +115,7 @@ public final class HostSession implements Runnable {
             dropin.mc.host.HostSync.start(server, world, base.host(), base.name(), base.sess(), this::announceLast);
             hostSync = dropin.mc.host.HostSync.current();
             String lan = openToLan(server);
+            if (!lan.isEmpty()) bedrock.check(server, lan);
             if (DropIn.switches().flag("dropin.dev.online")) {
                 // Development only: the online smoke test must go through the relay, not the LAN shortcut.
                 // With foreignLan the record names a LAN address nobody answers, as a host on another network's does.
@@ -130,7 +137,7 @@ public final class HostSession implements Runnable {
                 boolean waitingForDomain = wanted.isEmpty() && Config.INSTANCE.hostEnabled.value()
                         && now - started < DOMAIN_WAIT_MS;
                 String state = waitingForDomain ? RendezvousRecord.STARTING : RendezvousRecord.HOST;
-                String key = state + "|" + wanted + "|" + policyVersion() + "|" + connected;
+                String key = state + "|" + wanted + "|" + policyVersion() + "|" + connected + "|" + bedrock.port();
                 long retryMs = conflict && conflictTries < CONFLICT_RETRIES ? CONFLICT_RETRY_MS : RETRY_MS;
                 boolean due = published == null ? now - lastTry >= (lastTry == 0 ? 0 : retryMs)
                         : !published.equals(key) || now - lastPublish >= HEARTBEAT_MS;
@@ -158,6 +165,7 @@ public final class HostSession implements Runnable {
                 }
                 if (now - lastMembers >= MEMBERS_MS) {
                     lastMembers = now;
+                    if (!lan.isEmpty()) bedrock.check(server, lan);
                     recordPlayers(server);
                     dropin.mc.host.HostSync sync = dropin.mc.host.HostSync.current();
                     if (sync != null) {
@@ -171,6 +179,7 @@ public final class HostSession implements Runnable {
         } catch (RuntimeException e) {
             DropIn.LOGGER.error("Co-op host session of '{}' failed", world.name(), e);
         } finally {
+            bedrock.close();
             // DESIGN 4.9: when the server is stopping, the world sync publishes the last record ("handoff" or "idle").
             dropin.mc.host.HostSync sync = hostSync;
             if (sync == null || !sync.announceIfNotStopping(() -> publishIdleUnlessRival())) {
@@ -341,7 +350,7 @@ public final class HostSession implements Runnable {
         try {
             RendezvousRecord record = headed(base).with(state, addr, lan, System.currentTimeMillis() / 1000);
             if (RendezvousRecord.HOST.equals(state)) {
-                record = record.withPlayers(connected);
+                record = record.withPlayers(connected).withBedrockPort(bedrock.port());
             }
             dropin.mc.host.HostSync sync = dropin.mc.host.HostSync.current();
             dropin.mc.policy.WorldPolicy.Held held = sync == null ? null : sync.held();

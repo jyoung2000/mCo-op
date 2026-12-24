@@ -4,9 +4,9 @@ using System.Text.RegularExpressions;
 
 namespace MCoop;
 
-public static class Installer
+public static partial class Installer
 {
-    private enum Kind { Other, Coop, E4mc, Api, Mixin }
+    private enum Kind { Other, Coop, E4mc, Api, Mixin, Bridge }
     private static readonly StringComparer Paths = StringComparer.OrdinalIgnoreCase;
 
     private static void CheckDirectory(string folder)
@@ -57,6 +57,7 @@ public static class Installer
                 {
                     case "dropin": return (Kind.Coop, version);
                     case "e4mc" or "e4mc_minecraft": return (Kind.E4mc, version);
+                    case "geyser-fabric" or "floodgate": return (Kind.Bridge, version);
                     case "fabric-api": return (Kind.Api, version);
                 }
             }
@@ -76,6 +77,7 @@ public static class Installer
                 {
                     case "dropin": return (Kind.Coop, "");
                     case "e4mc" or "e4mc_minecraft": return (Kind.E4mc, "");
+                    case "geyser_neoforge" or "floodgate": return (Kind.Bridge, "");
                     case "mixinbooter" or "unimixins": return (Kind.Mixin, "");
                 }
             }
@@ -167,7 +169,11 @@ public static class Installer
             {
                 if (removable != null)
                 {
-                    if (installedVersion > release.Version)
+                    // Game branches advance independently. A known 26.3 jar in a 1.20.1
+                    // profile is repairable even when its version number is higher.
+                    bool foreign = Release.All.Concat(catalog?.Mods ?? []).Any(r => r.Game != p.Game &&
+                        StringComparer.OrdinalIgnoreCase.Equals(r.Mod.Hash, removable.Hash));
+                    if (installedVersion > release.Version && !foreign)
                         return Block(issue ?? $"Keeping newer version {installedVersion}. Available here: {release.Version}.")
                             with { CanLaunch = !addApi && issue == null };
                     previous = removable.Path;
@@ -222,6 +228,7 @@ public static class Installer
             if (fresh?.Removable != jar)
                 throw new IOException("Profile or MCo-op jar changed. Rescan before removing.");
             RequireClosed(fresh.Profile);
+            if (BedrockManaged(fresh.Profile)) throw new IOException("Disable Bedrock LAN before removing MCo-op.");
             return BackUp(fresh.Profile, jar);
         });
     }
@@ -267,6 +274,8 @@ public static class Installer
         CheckDirectory(Path.GetDirectoryName(jar.Path)!);
         if (File.GetAttributes(jar.Path).HasFlag(FileAttributes.ReparsePoint) || Payload.Digest(jar.Path) != jar.Hash)
             throw new IOException("Existing mod changed. Scan again.");
+        // Check for readers before moving a mod, even on filesystems that allow renaming open files.
+        using (File.Open(jar.Path, FileMode.Open, FileAccess.Read, FileShare.None)) { }
         File.Move(jar.Path, path);
         return path;
     }

@@ -105,7 +105,8 @@ public final class WorldPolicy {
 
     /** The jars directly in {@code mods/}, without DropIn itself. */
     public static List<ModManifest.Entry> localMods() throws IOException {
-        return ModScan.scan(modsDir(), Set.of(MOD_ID), loader());
+        return ModScan.scan(modsDir(), Set.of(MOD_ID), loader()).stream()
+                .filter(entry -> !dropin.core.mods.BedrockSupport.hostTool(entry.sha512())).toList();
     }
 
     /** File names the player marked "keep" ({@code config/dropin/keepmods.json}). */
@@ -146,7 +147,10 @@ public final class WorldPolicy {
             try (Stream<Path> files = Files.list(mods)) {
                 for (Path file : files.filter(Files::isRegularFile).toList()) {
                     String name = file.getFileName().toString();
-                    if (name.toLowerCase(Locale.ROOT).endsWith(".jar") && MOD_ID.equals(ModScan.jarInfo(file, loader()).modId())) {
+                    if (!name.toLowerCase(Locale.ROOT).endsWith(".jar")) continue;
+                    String id = ModScan.jarInfo(file, loader()).modId();
+                    if (MOD_ID.equals(id) || (dropin.core.mods.BedrockSupport.bridgeId(id)
+                            && dropin.core.mods.BedrockSupport.hostTool(ModScan.hashes(file)[0]))) {
                         names.add(name);
                     }
                 }

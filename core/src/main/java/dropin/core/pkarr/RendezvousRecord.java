@@ -20,7 +20,18 @@ import com.google.gson.JsonParser;
  *             8 bytes of the UUID), sorted, at most {@link #PLAYERS_MAX}; empty if nobody (DESIGN 4.15)
  */
 public record RendezvousRecord(int v, String st, String addr, String lan, String host, String name, String sess,
-                               String head, long seq, long ts, String next, long pv, String mh, String pl) {
+                               String head, long seq, long ts, String next, long pv, String mh, String pl, int bedrockPort) {
+    /** 0 = old or unverified host, -1 = bridge off, positive = live Floodgate/NetherNet listener. */
+    public RendezvousRecord(int v, String st, String addr, String lan, String host, String name, String sess,
+                            String head, long seq, long ts, String next, long pv, String mh, String pl) {
+        this(v, st, addr, lan, host, name, sess, head, seq, ts, next, pv, mh, pl, 0);
+    }
+
+    public RendezvousRecord withBedrockPort(int port) {
+        int safe = HOST.equals(st) && port >= -1 && port <= 65535 ? port : 0;
+        return new RendezvousRecord(v, st, addr, lan, host, name, sess, head, seq, ts, next, pv, mh, pl, safe);
+    }
+
     public static final int VERSION = 1;
     public static final int ID_CHARS = 11;
     /** As many as fit in one pkarr packet beside the longest other fields. */
@@ -53,7 +64,7 @@ public record RendezvousRecord(int v, String st, String addr, String lan, String
         }
         StringBuilder out = new StringBuilder();
         ids.stream().limit(PLAYERS_MAX).forEach(out::append);
-        return new RendezvousRecord(v, st, addr, lan, host, name, sess, head, seq, ts, next, pv, mh, out.toString());
+        return new RendezvousRecord(v, st, addr, lan, host, name, sess, head, seq, ts, next, pv, mh, out.toString(), bedrockPort);
     }
 
     /** True if this record says the player is in the session: the host, or one of {@link #pl}. */
@@ -86,7 +97,7 @@ public record RendezvousRecord(int v, String st, String addr, String lan, String
     }
 
     public RendezvousRecord withPolicy(long policyVersion, String modManifestHash) {
-        return new RendezvousRecord(v, st, addr, lan, host, name, sess, head, seq, ts, next, policyVersion, modManifestHash, pl);
+        return new RendezvousRecord(v, st, addr, lan, host, name, sess, head, seq, ts, next, policyVersion, modManifestHash, pl, bedrockPort);
     }
 
     /** Hex characters of a ledger head in the record: its first 16 bytes. */
@@ -99,7 +110,7 @@ public record RendezvousRecord(int v, String st, String addr, String lan, String
      */
     public RendezvousRecord withHead(String headHash, long headSeq) {
         String shortHead = headHash == null ? "" : headHash.substring(0, Math.min(HEAD_CHARS, headHash.length()));
-        return new RendezvousRecord(v, st, addr, lan, host, name, sess, shortHead, shortHead.isEmpty() ? 0 : headSeq, ts, next, pv, mh, pl);
+        return new RendezvousRecord(v, st, addr, lan, host, name, sess, shortHead, shortHead.isEmpty() ? 0 : headSeq, ts, next, pv, mh, pl, bedrockPort);
     }
 
     public static RendezvousRecord of(String st, String host, String name, String sess, long ts) {
@@ -107,7 +118,8 @@ public record RendezvousRecord(int v, String st, String addr, String lan, String
     }
 
     public RendezvousRecord with(String st, String addr, String lan, long ts) {
-        return new RendezvousRecord(v, st, addr, lan, host, name, sess, head, seq, ts, next, pv, mh, pl);
+        return new RendezvousRecord(v, st, addr, lan, host, name, sess, head, seq, ts, next, pv, mh, pl,
+                HOST.equals(st) && this.st.equals(st) ? bedrockPort : 0);
     }
 
     /** The "handoff" form of this record (DESIGN 4.9): the quitting host names who hosts next. No address. */
@@ -137,6 +149,9 @@ public record RendezvousRecord(int v, String st, String addr, String lan, String
             put(json, "mh", mh);
         }
         put(json, "pl", pl);
+        if (HOST.equals(st) && bedrockPort != 0) {
+            json.addProperty("br", bedrockPort);
+        }
         return json.toString();
     }
 
@@ -157,12 +172,21 @@ public record RendezvousRecord(int v, String st, String addr, String lan, String
             return new RendezvousRecord(version, json.get("st").getAsString(), text(json, "addr"), text(json, "lan"),
                     text(json, "host"), text(json, "name"), text(json, "sess"), text(json, "head"),
                     json.has("seq") ? json.get("seq").getAsLong() : 0, json.get("ts").getAsLong(), text(json, "next"),
-                    json.has("pv") ? json.get("pv").getAsLong() : 0, text(json, "mh"), playerIds(text(json, "pl")));
+                    json.has("pv") ? json.get("pv").getAsLong() : 0, text(json, "mh"), playerIds(text(json, "pl")))
+                    .withBedrockPort(bridgePort(json));
         } catch (IllegalArgumentException e) {
             throw e;
         } catch (RuntimeException e) {
             throw new IllegalArgumentException("not a rendezvous record", e);
         }
+    }
+
+    private static int bridgePort(JsonObject json) {
+        // Never let a bad optional hint prevent an ordinary Java join.
+        var raw = json.get("br");
+        if (raw == null || !raw.isJsonPrimitive() || !raw.getAsJsonPrimitive().isNumber()) return 0;
+        String number = raw.getAsString();
+        return number.matches("-1|[0-9]{1,5}") ? Integer.parseInt(number) : 0;
     }
 
     private static String playerIds(String pl) {

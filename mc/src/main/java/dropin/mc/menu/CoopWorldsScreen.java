@@ -44,8 +44,8 @@ import java.util.UUID;
 public class CoopWorldsScreen extends Screen {
     public static final Component TITLE = Component.translatable("menu.dropin_coop.title");
     private static final String K = "text.dropin_coop.";
-    private static final int ROW_HEIGHT = 46;
-    private static final int ROW_PITCH = 48;
+    private static final int ROW_HEIGHT = 58;
+    private static final int ROW_PITCH = 60;
     private static final int HEAD = 12;
     private static final int LIST_TOP = 50;
     private static final int ICON = 32;
@@ -194,11 +194,11 @@ public class CoopWorldsScreen extends Screen {
             boolean owner = roleOf(world.worldId()) == Role.OWNER;
             this.addRenderableWidget(new WorldRow(left, y, listWidth - (owner ? 48 : 24), world));
             int infoX = left + listWidth - (owner ? 44 : 20);
-            glyph(infoX, y + 13, K + "tooltip.info", INFO_ICON,
+            glyph(infoX, y + 19, K + "tooltip.info", INFO_ICON,
                     () -> this.minecraft.gui.setScreen(new WorldInfoScreen(this, world.worldId())));
             if (owner) {
                 // DESIGN 4.13, 4.16: admins, save points and the world's folders are the owner's.
-                glyph(left + listWidth - 20, y + 13, K + "tooltip.settings", WRENCH_ICON,
+                glyph(left + listWidth - 20, y + 19, K + "tooltip.settings", WRENCH_ICON,
                         () -> this.minecraft.gui.setScreen(new WorldSettingsScreen(this, world, folderOf(world.worldId()))));
             }
         }
@@ -460,9 +460,12 @@ public class CoopWorldsScreen extends Screen {
     private final class WorldRow extends Button {
         private final CoopWorld world;
 
+        private final BedrockLabel compatibility;
+
         WorldRow(int x, int y, int width, CoopWorld world) {
             super(x, y, width, ROW_HEIGHT, Component.literal(world.name()), button -> { }, DEFAULT_NARRATION);
             this.world = world;
+            this.compatibility = new BedrockLabel(world.worldId(), policies.get(world.worldId()));
         }
 
         /** Keyboard: the first press selects, the next one plays. */
@@ -495,27 +498,32 @@ public class CoopWorldsScreen extends Screen {
             }
             FaviconTexture icon = icons.get(world.worldId());
             if (icon != null && !icon.isClosed()) {
-                graphics.blit(RenderPipelines.GUI_TEXTURED, icon.textureLocation(), x + 4, y + 7, 0.0F, 0.0F, ICON, ICON, ICON, ICON);
+                graphics.blit(RenderPipelines.GUI_TEXTURED, icon.textureLocation(), x + 4, y + 13, 0.0F, 0.0F, ICON, ICON, ICON, ICON);
             }
             if (this.isHovered()) {
                 boolean onIcon = mouseX < x + 4 + ICON;
-                graphics.fill(x + 4, y + 7, x + 4 + ICON, y + 7 + ICON, -1601138544);
-                graphics.blitSprite(RenderPipelines.GUI_TEXTURED, onIcon ? JOIN_HIGHLIGHTED_SPRITE : JOIN_SPRITE, x + 4, y + 7, ICON, ICON);
+                graphics.fill(x + 4, y + 13, x + 4 + ICON, y + 13 + ICON, -1601138544);
+                graphics.blitSprite(RenderPipelines.GUI_TEXTURED, onIcon ? JOIN_HIGHLIGHTED_SPRITE : JOIN_SPRITE, x + 4, y + 13, ICON, ICON);
             }
             int textX = x + 4 + ICON + 5;
             int right = x + this.width - 4;
             graphics.enableScissor(textX, y, right, y + this.height);
-            graphics.text(font, world.name(), textX, y + 4, -1);
-            graphics.text(font, statusLine(world), textX, y + 15, GRAY);
-            graphics.disableScissor();
             Role mine = roleOf(world.worldId());
+            int nameWidth = right - textX - (mine == Role.PLAYER ? 0 : font.width(roleName(mine)) + 7);
+            graphics.text(font, font.plainSubstrByWidth(world.name(), Math.max(0, nameWidth)), textX, y + 4, -1);
+            graphics.text(font, statusLine(world), textX, y + 15, GRAY);
+            graphics.text(font, compatibility.summary(), textX, y + 26, -1);
+            graphics.disableScissor();
+            if (mouseX >= textX && mouseX < right && mouseY >= y + 24 && mouseY < y + 37) {
+                graphics.setTooltipForNextFrame(font, font.split(compatibility.tooltip(), Math.min(230, CoopWorldsScreen.this.width - 30)), mouseX, mouseY);
+            }
             if (mine != Role.PLAYER) {
                 Component tag = roleName(mine);
                 int tagX = right - font.width(tag);
                 graphics.fill(tagX - 3, y + 3, right + 1, y + 13, 0xC0000000);
                 graphics.text(font, tag, tagX, y + 4, mine == Role.OWNER ? GOLD : AQUA);
             }
-            heads(graphics, textX + 2, y + 29, right, mouseX, mouseY);
+            heads(graphics, textX + 2, y + 41, right, mouseX, mouseY);
         }
 
         /** Green ring: online. Outer gold ring: the owner; outer aqua ring: an admin. Offline heads are dimmed. */

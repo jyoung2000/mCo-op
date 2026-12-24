@@ -736,3 +736,15 @@ core: `ledger/Deltas.java`, `ledger/Ledger.java` (`entries`, `hasMerged`, `trunc
 - The user requested right-side placement and approved publishing the 26.3 mod and updating all three local 26.3 profiles after testing. This supersedes the previous left-side placement. Installer 0.1.6 can fetch the new release through Check updates. Its offline payload remains at 0.1.1.
 - Checked the NeoForge 26.3.0.103 patched TitleScreen source. In `private int createNormalMenuOptions(int topPos, int spacing)`, Singleplayer uses `.bounds(this.width / 2 - 100, topPos, 200, 20)`. Under `SharedConstants.IS_RUNNING_IN_IDE`, Test World uses `.bounds(singleplayerButton.getX() + singleplayerButton.getWidth() + 2, topPos, 20, 20)`. Reserve that extra 22 pixels only when it appears.
 - Changed TitleScreenMixin, the M1 menu scenario, gradle.properties, both READMEs and the verification notes. Keep the direct placement assertion and both menu runs in future checks.
+
+## Bedrock LAN preview for Java 26.3, 2026-12-24
+
+- Inspected Minecraft 26.3 client e877b6a07acd633fb3bb475002175cec036e7b87 with javap. The existing public boolean publishServer(MinecraftServer.MultiplayerScope, boolean, int) delegates to public boolean publishServer(MinecraftServer.MultiplayerScope, int). That overload is the Geyser mod mixin target. GuiGraphicsExtractor has setTooltipForNextFrame(Font, List<? extends FormattedCharSequence>, int, int), and Font has plainSubstrByWidth(String, int).
+- Added UI compatibility estimates, an optional session status field, an observer of the local Geyser/Floodgate listener and optional Windows LAN discovery. Use the separate source archive for the advertiser and refresh its pinned digest if rebuilding. No change to Java login or guest key permissions.
+- See docs/bedrock/README.md for test results, build method and remaining live two-device tests.
+
+## Installer 0.1.7 and MCo-op 0.1.3, 2026-12-24
+
+- Updated the 26.3 catalog and added a per-profile Bedrock LAN option with verified offline payloads. Older game lines keep their previous releases. A recognized mod for another game version can be repaired even when it has a higher release number.
+- Publish the mod and host tools with v0.1.3 and the self-contained Windows x64 installer with installer-v0.1.7. Keep new host tool versions in sync with the Java fingerprints, installer payload, backup receipt handling and documentation.
+- Run Windows UI smoke tests and a real two-device LAN test before treating the Bedrock preview as verified.

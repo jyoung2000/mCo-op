@@ -28,7 +28,13 @@ public final class CoopStatus {
 
         /** True if the player is in the world's session right now: the host or someone connected to it. */
         public boolean isOnline(String uuid) {
-            return kind == Kind.PLAYING && record != null && record.isOnline(uuid);
+            if (kind != Kind.PLAYING || record == null) return false;
+            // Floodgate UUIDs have the same high 64 bits. Never use that prefix to report
+            // every Bedrock guest as online just because one of them is present.
+            if (uuid.startsWith("00000000-0000-0000-") && !uuid.equals(record.host())) {
+                return online.stream().anyMatch(player -> uuid.equals(player.uuid()));
+            }
+            return record.isOnline(uuid);
         }
     }
 

@@ -5,7 +5,9 @@ $ErrorActionPreference = 'Stop'
 Push-Location $PSScriptRoot
 try {
     $payload = New-Item -ItemType Directory -Path 'payload' -Force
-    foreach ($release in (Get-Content -Raw 'catalog.json' | ConvertFrom-Json)) {
+    $releases = @(Get-Content -Raw 'catalog.json' | ConvertFrom-Json)
+    $releases += [pscustomobject]@{ mod = (Get-Content -Raw 'bedrock.json' | ConvertFrom-Json) }
+    foreach ($release in $releases) {
         foreach ($item in @($release.mod, $release.api)) {
             if (!$item) { continue }
             $file = Join-Path $payload.FullName $item.name

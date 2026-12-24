@@ -470,3 +470,9 @@ Names below are from memory of earlier versions; 26.x is unobfuscated, so read t
 18. How the game looks up a skin from a UUID for a player who is not in the current session, and what it shows when the lookup fails.
 19. Where a world's enabled datapack list is stored and applied, and whether it can be checked before the integrated server boots.
 20. Modrinth's hash lookup (`POST /v2/version_files`): request, response and rate limit, read from the current API docs, not from memory.
+
+### Bedrock LAN preview on 26.3
+
+A Bedrock guest uses the existing unmodded guest role. The Java profile supplies optional Geyser and Floodgate builds. The four reviewed host binaries are recognized by content hash and exempt from the shared manifest and mod swap. The normal owner policy still governs other files. The optional discovery helper is profile-local. It runs for the host session only and its digest is pinned in the mod.
+
+The optional host record field `br` carries the live built-in Bedrock listener port. A value of -1 means no detected bridge. An omitted or invalid value means unknown. This is a UI hint only, never a destination to dial, an authorization or an election signal. Strip the field at handoff and shutdown. For zero-prefix player UUIDs, use the full UUID in the status sample to avoid conflating distinct Bedrock guests. The existing signed mod manifest drives compatibility estimates independently of the active session. See [preview documentation](bedrock/README.md).

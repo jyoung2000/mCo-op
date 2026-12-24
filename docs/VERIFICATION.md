@@ -639,3 +639,11 @@ These checks used local development clients. Public relays, a full milestone swe
 - Ran `gradlew.bat build :core:test --rerun --console=plain --max-workers=2` and `scripts/jarcheck.ps1`. Both passed. 208 core tests passed and the opt-in public relay test was skipped.
 - `scripts/selftest.ps1 -Suite m1 -Only` passed for `menu.neoforge` (28.8s), `menu` (Fabric, 24.6s) and `drop-in.fabric-neoforge` (two local clients, 32.3s).
 - MCo-op-0.1.2.jar SHA-256 `98a926ac2f4b7bd50f193eedb8803bb276c0930bb331f18505fbb1b32e259f3a`
+
+## 2026-12-24 — MCo-op 0.1.3 for 26.3 and installer 0.1.7
+
+- JDK 25 compiled the nine changed production sources against the official 26.3 game libraries and verified release 0.1.2. All 23 resulting class files matched the packaged JAR byte for byte. See [build details](bedrock/README.md) for the Gradle limitation.
+- Core JUnit passed 212 tests with one opt-in online test skipped. A local harness checked 20 simulated UI states, two Floodgate-style identities, private addresses and Java-only host fallback.
+- On Linux the .NET 10 checks passed 282 assertions across disposable profiles. Both 26.3 loaders covered opt-in, preserved settings, renamed duplicates, locked files, rollback and disabling. All eight supported combinations passed the installation matrix.
+- PowerShell verified five MCo-op JARs, three Fabric API JARs and the Bedrock archive against their pins. The WPF project cross-compiled for Windows x64. Windows desktop execution, real LAN gameplay, console discovery and host handoff remain unverified.
+- Checked the Windows executable's product, version, size limit and embedded payloads against the two mod-release assets. A simulated feed using the original 0.1.6 updater code on .NET 10 selected installer 0.1.7 and accepted both loader manifests in the 0.1.3 JAR. The four older release lines stayed unchanged.

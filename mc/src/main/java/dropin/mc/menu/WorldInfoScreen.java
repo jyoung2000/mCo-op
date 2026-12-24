@@ -18,6 +18,7 @@ public class WorldInfoScreen extends Screen {
     private final Screen parent;
     private final String worldId;
     private CoopWorld world;
+    private BedrockLabel compatibility;
     private Component notice = Component.empty();
 
     public WorldInfoScreen(Screen parent, String worldId) {
@@ -34,8 +35,9 @@ public class WorldInfoScreen extends Screen {
             world = null;
         }
         int x = this.width / 2 - 100;
-        int y = 58;
+        int y = 68;
         if (world != null) {
+            compatibility = new BedrockLabel(worldId, dropin.mc.policy.PolicyActions.held(this.minecraft, world));
             button(K + "button.players", x, y, () -> this.minecraft.gui.setScreen(new PlayersScreen(this, worldId)));
             button(K + "button.mods", x, y + 24, () -> this.minecraft.gui.setScreen(new ModsScreen(this, worldId)));
             button(K + "button.invite", x, y + 48, () -> this.minecraft.gui.setScreen(new InviteScreen(this, world)));
@@ -75,6 +77,10 @@ public class WorldInfoScreen extends Screen {
         if (world != null) {
             String folder = CoopActions.folders(this.minecraft).get(worldId);
             graphics.centeredText(this.font, CoopWorldsScreen.statusLine(this.minecraft, world, folder), this.width / 2, 28, 0xFFA0A0A0);
+            graphics.centeredText(this.font, compatibility.summary(), this.width / 2, 52, -1);
+            if (mouseY >= 50 && mouseY < 64) {
+                graphics.setTooltipForNextFrame(this.font, this.font.split(compatibility.tooltip(), Math.min(230, this.width - 30)), mouseX, mouseY);
+            }
             // The relay address is shown here instead of in chat, and only while this PC hosts the world.
             HostSession session = HostSession.current();
             if (session != null && session.world().worldId().equals(worldId) && !session.announcedAddr().isEmpty()

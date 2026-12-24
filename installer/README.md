@@ -1,6 +1,6 @@
 # MCo-op Installer for Windows
 
-Run [MCo-op Installer 0.1.6](https://github.com/jyoung2000/mCo-op/releases/download/installer-v0.1.6/MCo-op-Installer.exe) on Windows 10 or 11 x64. It includes the .NET runtime, the five [MCo-op 0.1.1 pre-release jars](https://github.com/jyoung2000/mCo-op/releases) and matching Fabric API builds. It works offline. The mod itself can download native libraries when first used.
+Run [MCo-op Installer 0.1.7](https://github.com/jyoung2000/mCo-op/releases/download/installer-v0.1.7/MCo-op-Installer.exe) on Windows 10 or 11 x64. It includes the .NET runtime, [MCo-op 0.1.3 for 26.3 and 0.1.1 for older versions](https://github.com/jyoung2000/mCo-op/releases) and matching Fabric API builds. It works offline. The mod itself can download native libraries when first used.
 
 1. Close Minecraft and back up your worlds. An existing supported modded profile is enough. For vanilla, follow the listed loader requirements in your launcher, start the profile once and rescan after closing Minecraft.
 2. Check the profile, game version, loader, and game directory. Use **Add folder** to browse or paste a path if your profile is missing. A custom location is remembered until the window closes.
@@ -17,7 +17,13 @@ Grey **Launch** means the installer is busy or the profile needs attention. Clos
 
 During a direct launch the installer watches new output in that profile's `logs/latest.log` and checks for new client crash reports for up to two minutes. **Stop** stops the indicator and leaves the client running. MCo-op 0.1.1 and later report when they add the title button. Older builds may start without sending confirmation.
 
-For Minecraft 26.3, use **Check updates** and then **Update** to get MCo-op **0.1.2**. It moves **Co-op Worlds** to the right of **Singleplayer**. The offline 0.1.1 build included in installer 0.1.6 places it on the left for 26.3. Both builds show **Co** on narrow screens and ignore the old `titleButton` setting. The Singleplayer world list also has a Co-op Worlds button.
+For Minecraft 26.3, use **Check updates** and **Update** to get MCo-op **0.1.3**. Look for **Co-op Worlds** to the right of **Singleplayer**. Narrow windows may show **Co**.
+
+## Optional Bedrock LAN preview
+
+After installation, open **… → Enable Bedrock LAN** on a verified 26.3 Fabric or NeoForge profile. Confirm the profile path. Use a separate test profile on a trusted network. This installs Geyser, Floodgate and an unsigned Windows x64 LAN advertiser. Geyser can listen whenever any world in this profile is opened to LAN. Existing settings are preserved. Check them if direct join on port 19132 fails. Keep a Java host online.
+
+The installer refuses duplicate bridge mods. **Disable Bedrock LAN** moves unmodified managed tools to the profile's backups and leaves settings, account keys and saves intact. Disable it before removing MCo-op. The installer tracks installation separately from the in-game live status. See the [Bedrock guide](../docs/bedrock/README.md) for supported guests, test steps and known limitations.
 
 ### Removing or replacing MCo-op
 
@@ -54,7 +60,7 @@ Choose the launcher or instance directory if a bare `mods` folder has no version
 
 ## Building and checking
 
-Use the .NET 8 SDK on Windows with PowerShell 7. From the repository root run
+Use the .NET 10 SDK on Windows with PowerShell 7. From the repository root run
 
 ```powershell
 .\installer\build.ps1
@@ -63,8 +69,8 @@ Use the .NET 8 SDK on Windows with PowerShell 7. From the repository root run
 dotnet run --project installer/Checks -c Release -- --check-releases
 ```
 
-The build verifies the files pinned in [catalog.json](catalog.json), fetching missing jars from GitHub Releases and Fabric Maven. It runs the disposable profile checks and builds `installer/publish/MCo-op-Installer.exe`. The GUI tests use temporary profiles. The bulk test launches the installer with `--folder <directory>` to restrict scanning to its fixtures. The last command validates the live feed and downloads each pinned mod through the updater for verification. For a read-only inventory, run `dotnet run --project installer/Checks -c Release -- --scan`.
+The build verifies the files pinned in [catalog.json](catalog.json) and [bedrock.json](bedrock.json), fetching missing files from GitHub Releases and Fabric Maven. It runs the disposable profile checks and builds `installer/publish/MCo-op-Installer.exe`. The GUI tests use temporary profiles. The bulk test launches the installer with `--folder <directory>` to restrict scanning to its fixtures. The last command validates the live feed and downloads each pinned mod through the updater for verification. For a read-only inventory, run `dotnet run --project installer/Checks -c Release -- --scan`.
 
 Publish installer releases as `installer-vX.Y.Z` with the asset `MCo-op-Installer.exe` and a matching file version. Only stable installer releases qualify. Mod releases may be pre-releases. Keep the tag and asset suffixes in [catalog.json](catalog.json), changing the three-part mod version in both. The updater chooses the highest compatible version number for each release line. New Minecraft versions, naming conventions or changed loader requirements need a catalog and installer update. Keep the version, game and loader markers in the mod manifest and jar. Check prerequisites and the published SHA-256 before changing bundled builds.
 
-MCo-op is [MIT licensed](../LICENSE) and includes e4mc by Skye. The embedded mod jars are unchanged, with their bundled libraries and notices. See the [Forge 1.12.2 release notes](https://github.com/jyoung2000/mCo-op/releases/tag/v0.1.1-mc1.12.2-forge) for additional library licenses. Fabric API is Apache-2.0 licensed and includes its license in each jar.
+MCo-op is [MIT licensed](../LICENSE) and includes e4mc by Skye. The embedded Bedrock tools archive contains third-party licenses and the modified BedrockLAN helper source. The same archive is available on the [mod release](https://github.com/jyoung2000/mCo-op/releases/tag/v0.1.3). See the [Forge 1.12.2 release notes](https://github.com/jyoung2000/mCo-op/releases/tag/v0.1.1-mc1.12.2-forge) for additional library licenses. Fabric API is Apache-2.0 licensed and includes its license in each jar.

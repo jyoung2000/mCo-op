@@ -2,13 +2,15 @@
 
 MCo-op turns a Minecraft Java Edition singleplayer world into a co-op world shared between friends.
 
-**[Download the Windows x64 installer](https://github.com/jyoung2000/mCo-op/releases/download/installer-v0.1.6/MCo-op-Installer.exe)** · [Installer release notes](https://github.com/jyoung2000/mCo-op/releases/tag/installer-v0.1.6) · [Manual installation](#manual-installation)
+**[Download the Windows x64 installer](https://github.com/jyoung2000/mCo-op/releases/download/installer-v0.1.7/MCo-op-Installer.exe)** · [Installer release notes](https://github.com/jyoung2000/mCo-op/releases/tag/installer-v0.1.7) · [Manual installation](#manual-installation)
 
-Installer **0.1.6** detects vanilla and modded Minecraft Java profiles, lists playable ones first and checks GitHub for updates. It includes the **MCo-op 0.1.1 pre-release** and Fabric API for offline installation. Back up important worlds before playing.
+Installer **0.1.7** includes **MCo-op 0.1.3 for Minecraft Java 26.3**, the existing 0.1.1 builds for older versions and matching Fabric API builds. Back up important worlds before playing.
 
-**Minecraft 26.3** now uses **MCo-op 0.1.2**. Close the game, click **Check updates** and then **Update** on your 26.3 profile to move Co-op Worlds to the right of Singleplayer. Existing installer 0.1.6 users can do this without downloading another installer.
+**Bedrock LAN preview** on Java 26.3 is optional. Install or update MCo-op on a separate Fabric or NeoForge profile. Open its **…** menu and choose **Enable Bedrock LAN**. A signed-in Bedrock guest on the same network can try joining without a mod. Keep a Java host online. Bedrock players cannot take over hosting or sync the Java save. Co-op Worlds shows vanilla or modded status, estimated compatibility and host availability. See the [setup guide and limitations](docs/bedrock/README.md).
 
-- Every friend keeps a copy of the world. Whoever is playing hosts; friends drop in and out.
+## Java co-op features
+
+- Every Java friend with MCo-op keeps a copy of the world. Whoever is playing hosts while friends drop in and out.
 - When the host quits, another player takes over without losing the world. If the host crashes, a friend takes over.
 - Play offline on your own copy and your changes are merged back the next time you meet.
 - Save points, admins and a shared mod list are built in.
@@ -18,7 +20,7 @@ Installer **0.1.6** detects vanilla and modded Minecraft Java profiles, lists pl
 
 | Minecraft Java Edition | Supported mod loaders | Java | Manual download |
 | --- | --- | --- | --- |
-| 26.3 | Fabric Loader 0.20.1+ or NeoForge 26.3.0.103+ | 25 | [26.3 jar](https://github.com/jyoung2000/mCo-op/releases/tag/v0.1.2) |
+| 26.3 | Fabric Loader 0.20.1+ or NeoForge 26.3.0.103+ | 25 | [26.3 jar](https://github.com/jyoung2000/mCo-op/releases/tag/v0.1.3) |
 | 1.21.1 | Fabric Loader 0.20.1+ or NeoForge 21.1.200+ | 21 | [1.21.1 jar](https://github.com/jyoung2000/mCo-op/releases/tag/v0.1.1-mc1.21.1) |
 | 1.20.1 | Fabric Loader 0.20.1+ or Forge 47.4.29+ | 17 | [1.20.1 jar](https://github.com/jyoung2000/mCo-op/releases/tag/v0.1.1-mc1.20.1) |
 | 1.12.2 | Forge 14.23.5.2847+ | 8 | [1.12.2 Forge jar](https://github.com/jyoung2000/mCo-op/releases/tag/v0.1.1-mc1.12.2-forge) |
@@ -29,14 +31,14 @@ Choose a loader built for the exact Minecraft version in the table. Fabric also 
 ## Windows installation
 
 1. Close Minecraft. If you already have a supported modded profile, keep your launcher setup. No separate mod or dependency downloads are needed.
-2. Run [MCo-op-Installer.exe](https://github.com/jyoung2000/mCo-op/releases/download/installer-v0.1.6/MCo-op-Installer.exe). The Windows executable includes the .NET runtime.
+2. Run [MCo-op-Installer.exe](https://github.com/jyoung2000/mCo-op/releases/download/installer-v0.1.7/MCo-op-Installer.exe). The Windows executable includes the .NET runtime.
 3. Find your profile in **All**. The installer checks Minecraft Launcher, Prism Launcher, MultiMC, CurseForge, Modrinth and ATLauncher. For other locations, use **Add folder** to pick a folder, paste a path or **Scan drives**. Vanilla profiles show the loader required for a supported version. Set up that loader and Java in your launcher, start the profile once, close the game and click **Rescan**. Give different modded versions separate game directories.
 4. Check the game version, loader and path. Click **Install** to add MCo-op and any missing Fabric API. If the installer flags e4mc, remove standalone e4mc first. MCo-op already includes its tunnel.
 5. Open **Installed**, choose **Launch** on the profile you want and select **Co-op Worlds** on the title screen. The launcher handles sign-in. For launchers that open their home screen, select the named profile and press **Play**.
 
 ## Updating and managing profiles
 
-The installer checks GitHub on startup and hourly while idle. In 0.1.2 through 0.1.5, click **Check updates** and then **Update installer 0.1.6**. If you have 0.1.1 or earlier, download the latest installer once to get automatic checks.
+The installer checks GitHub on startup and hourly while idle. In 0.1.2 through 0.1.6, click **Check updates** and then **Update installer 0.1.7**. If you have 0.1.1 or earlier, download the latest installer once to get automatic checks.
 
 | Control | What it does |
 | --- | --- |

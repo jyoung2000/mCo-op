@@ -90,6 +90,7 @@ try
         Console.WriteLine($"PASS {p.Game} {p.Loader} {p.Version}");
     }
     Check(Scanner.Scan([matrix]).Plans.All(r => r.State == State.Installed), "installed state");
+    BedrockChecks.Run(matrix, Check, Reject);
 
     var official = Dir(root, "launcher");
     var custom = Dir(root, "Game Ω");

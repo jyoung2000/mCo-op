@@ -33,7 +33,8 @@ public sealed class LaunchWatch
             // Windows can defer a live writer's last-write timestamp until close.
             if (file.Exists)
             {
-                if (file.CreationTimeUtc != created || file.Length < offset)
+                // On Unix the creation timestamp can change on append, replaying stale lines.
+                if ((OperatingSystem.IsWindows() && file.CreationTimeUtc != created) || file.Length < offset)
                 {
                     created = file.CreationTimeUtc;
                     offset = 0;

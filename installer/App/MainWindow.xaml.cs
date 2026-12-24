@@ -33,7 +33,8 @@ public partial class MainWindow : Window
         public string Requirements => $"{Profile.Launcher}   •   {Profile.Loader} {Profile.Version}" +
             (Release.For(Profile) is {} r ? $"   •   Java {r.Java}" : "");
         public string Folder => Profile.Folder;
-        public string Detail => Plan.Detail;
+        public bool Managed { get; } = Installer.SupportsBedrock(Plan.Profile) && Installer.BedrockManaged(Plan.Profile);
+        public string Detail => Plan.Detail + (Managed ? " • Bedrock tools installed" : "");
         public string Action => Plan.Action;
         public Visibility LaunchVisibility => Plan.HasMod ? Visibility.Visible : Visibility.Collapsed;
         public Visibility OptionsVisibility => Plan.HasMod ? Visibility.Visible : Visibility.Collapsed;
@@ -355,6 +356,12 @@ public partial class MainWindow : Window
             Background = new SolidColorBrush(Color.FromRgb(57, 56, 64)), Padding = new Thickness(2)
         };
         var style = (Style)FindResource("ProfileAction");
+        if (row.Managed || (Installer.SupportsBedrock(row.Plan.Profile) && row.Plan.State == State.Installed))
+        {
+            var bridge = new MenuItem { Header = row.Managed ? "Disable Bedrock LAN…" : "Enable Bedrock LAN…", Style = style };
+            bridge.Click += async (_, _) => await ChangeBedrock(row, !row.Managed);
+            menu.Items.Add(bridge);
+        }
         if (row.Plan.State == State.Different && !row.Plan.NeedsRepair)
         {
             var replace = new MenuItem { Header = "Replace…", Style = style };
@@ -363,9 +370,9 @@ public partial class MainWindow : Window
         }
         var remove = new MenuItem
         {
-            Header = "Remove MCo-op…", Style = style, IsEnabled = row.Plan.Removable != null,
+            Header = "Remove MCo-op…", Style = style, IsEnabled = row.Plan.Removable != null && !row.Managed,
             Foreground = new SolidColorBrush(Color.FromRgb(255, 174, 149)),
-            ToolTip = row.Plan.Removable?.Path ?? "Removal needs a single verified MCo-op file in an unshared game folder."
+            ToolTip = row.Managed ? "Disable Bedrock LAN first." : row.Plan.Removable?.Path ?? "Removal needs a single verified MCo-op file in an unshared game folder."
         };
         ToolTipService.SetShowOnDisabled(remove, true);
         remove.Click += async (_, _) => await RemoveMod(row);
@@ -574,6 +581,7 @@ public partial class MainWindow : Window
             $"{r.Game,-8} Java {r.Java,-2}   " + string.Join(" or ", r.Loaders.Select(kv => $"{kv.Key} {kv.Value}{(kv.Key == "Cleanroom" ? "" : "+")}")) + $"   •   Mod {r.Version}"));
         ShowText("Supported versions and credits", "MCo-op  /  Java Edition  /  Includes pre-releases\n\n" + matrix +
             "\n\nSet up a loader and the listed Java runtime in your launcher. Java versions are requirements, not checks of your launcher settings. Fabric API is included when missing. MCo-op includes e4mc. Remove standalone e4mc first.\n\n" +
+            "For Java 26.3, install MCo-op and use the profile menu to enable the Bedrock LAN preview. It includes Geyser, Floodgate and BedrockLAN. See the Bedrock tools release ZIP for licenses and helper source.\n\n" +
             "Use separate game folders for different modded versions. Forge 1.12.2 bundles Mixin and may conflict with other Mixin providers. Back up important worlds. The mod can download native libraries on first use.\n\n" +
             "https://github.com/jyoung2000/mCo-op/releases\nFabric API • Apache 2.0 • license inside each API jar\n\n" + license.ReadToEnd());
     }

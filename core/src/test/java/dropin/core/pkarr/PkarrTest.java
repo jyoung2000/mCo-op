@@ -46,7 +46,7 @@ class PkarrTest {
         // The longest fields a session can have.
         RendezvousRecord record = new RendezvousRecord(1, RendezvousRecord.HOST, "a-very-long-relay-name.southamerica.e4mc.link",
                 "255.255.255.255:65535", host, "SixteenCharsName", "00112233aabbccdd", "ab".repeat(16), 9_999_999L, 1794900000L, "",
-                9_999L, "cd".repeat(32)).withPlayers(uuids);
+                9_999L, "cd".repeat(32)).withPlayers(uuids).withBedrockPort(65535);
         assertEquals(RendezvousRecord.PLAYERS_MAX * RendezvousRecord.ID_CHARS, record.pl().length());
         assertTrue(record.isOnline(host));
         assertTrue(record.isOnline(uuids.get(0)));
