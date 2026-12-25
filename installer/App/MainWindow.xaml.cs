@@ -21,6 +21,7 @@ public partial class MainWindow : Window
     private long lastLaunchTime;
     private string lastReport = "";
     private readonly string[] arguments = Environment.GetCommandLineArgs().Skip(1).ToArray();
+    private bool AutoInstall => !arguments.Contains("--manual-install");
     private string[] Roots { get; set; } = [];
 
     private sealed record Row(Plan Plan, Run? Session)
@@ -100,6 +101,7 @@ public partial class MainWindow : Window
         var version = typeof(MainWindow).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute),false)
             .OfType<System.Reflection.AssemblyInformationalVersionAttribute>().FirstOrDefault()?.InformationalVersion.Split('+')[0];
         VersionBadge.Text = $"{version ?? GitHubUpdates.Current.ToString()}  •  JAVA EDITION";
+        if (!AutoInstall) AutoNotice.Text = "Manual installation • Choose the profiles you want to set up.";
         Background = PixelArt.Dirt();
         Scenery.Source = PixelArt.Landscape();
         Logo.Source = PixelArt.Logo();
@@ -119,7 +121,7 @@ public partial class MainWindow : Window
         Progress.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
         All.IsEnabled = Ready.IsEnabled = Installed.IsEnabled = Incompatible.IsEnabled = !busy;
         CheckUpdates.IsEnabled = SelfUpdate.IsEnabled = Cards.IsEnabled = Add.IsEnabled = Report.IsEnabled = !busy;
-        FindPacks.IsEnabled = OpenLibrary.IsEnabled = NewInstance.IsEnabled = ProfileSearch.IsEnabled = !busy;
+        ImportLink.IsEnabled = FindPacks.IsEnabled = OpenLibrary.IsEnabled = NewInstance.IsEnabled = ProfileSearch.IsEnabled = !busy;
         InstallAll.IsEnabled = UpdateAll.IsEnabled = IncludeOther.IsEnabled = false;
         Rescan.IsEnabled = !installing && !launching;
         Rescan.Content = scanning != null ? "Cancel" : "Rescan";
@@ -143,7 +145,7 @@ public partial class MainWindow : Window
         try
         {
             if (check) await CheckGitHub(cts.Token);
-            var defaults = arguments is ["--folder", var root] ? [root] :
+            var defaults = arguments is ["--folder", var root, ..] ? [root] :
                 await Task.Run(() => Scanner.Defaults().ToArray(), cts.Token);
             var roots = defaults.Union(added, StringComparer.OrdinalIgnoreCase).ToArray();
             string[] discovered = [];
@@ -155,12 +157,14 @@ public partial class MainWindow : Window
             result = await Task.Run(() => Scanner.Scan(roots, cts.Token, progress, catalog: catalog));
             Roots = roots;
             added.UnionWith(discovered);
-            var repairs = InstallBatch.Repairs(IdleProfiles)
-                .Concat(IdleProfiles.Where(IntegratedPrism.Default.NeedsFirstInstall))
-                .DistinctBy(p => p.Profile.Mods, StringComparer.OrdinalIgnoreCase).ToArray();
+            var idle = IdleProfiles.ToArray();
+            var repairs = await Task.Run(() => InstallBatch.Automatic(idle,AutoInstall),cts.Token);
             bool includesNew = repairs.Any(p => p.IsNewInstall);
             retryTimer.Stop();
             waitingForClose.Clear();
+            if (AutoInstall)
+                foreach (var p in idle.Where(p=>p.IsNewInstall && Installer.InUse(p.Profile)))
+                    WaitForClose(p);
             int repaired = 0;
             if (repairs.Length > 0)
             {
@@ -178,12 +182,12 @@ public partial class MainWindow : Window
                 result = await Task.Run(() => Scanner.Scan(roots, catalog: catalog));
                 foreach (var failure in outcomes.Where(o => o.Error != null))
                 {
-                    int index = result.Plans.FindIndex(p => p.Profile == failure.Before.Profile && p.NeedsRepair);
+                    int index = result.Plans.FindIndex(p => p.Profile == failure.Before.Profile && (p.NeedsRepair || p.IsNewInstall));
                     if (index < 0) continue;
                     var plan = result.Plans[index];
                     WaitForClose(plan);
                     result.Plans[index] = plan with { Detail = waitingForClose.Contains(plan.Profile)
-                        ? "Close Minecraft to finish automatic repair." : $"Repair pending. {failure.Error}" };
+                        ? "Close Minecraft to finish automatic setup." : $"Setup pending. {failure.Error}" };
                 }
             }
             string summary = $"{result.Plans.Count} profiles checked";
@@ -194,6 +198,7 @@ public partial class MainWindow : Window
                 summary = here ? $"Added {manual}" : $"No profile matched {manual}. Check Scan details.";
             }
             if (repairs.Length > 0) summary += $"  •  {(includesNew ? "Set up" : "Repaired")} {repaired} of {repairs.Length}  •  See Scan details";
+            if (waitingForClose.Count>0) summary += $"  •  Waiting for {waitingForClose.Count} running game(s)";
             Message(summary);
         }
         catch (OperationCanceledException) { Message("Scan canceled. Showing previous results."); }

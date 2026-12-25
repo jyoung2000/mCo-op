@@ -97,8 +97,18 @@ function Wait-RuntimeWindow($kind, $expected, $flag) {
     throw "Could not verify the $kind window"
 }
 try {
+    # The disposable runner has no user profiles. Verify startup in a third-party library.
+    $external = Join-Path $env:APPDATA "PrismLauncher/instances/External MCoop check"
+    if (Test-Path $external) { throw "External fixture already exists" }
+    $null = New-Item -ItemType Directory -Path "$external/minecraft" -Force
+    '{"components":[{"uid":"net.minecraft","version":"1.21.1"},{"uid":"net.fabricmc.fabric-loader","version":"0.20.1"}]}' | Set-Content "$external/mmc-pack.json"
+    "name=External MCoop check" | Set-Content "$external/instance.cfg"
     $gui = Start-Process $app -PassThru
     $null = $gui.WaitForInputIdle(30000)
+    $null = Find-UI 'Launch · External MCoop check'
+    if (!(Test-Path -LiteralPath "$external/minecraft/mods/MCo-op-0.1.1+mc1.21.1.jar") -or
+        !(Test-Path -LiteralPath "$external/minecraft/mods/fabric-api-0.116.7+1.21.1.jar")) { throw "Missing automatic startup install" }
+    Write-Host 'PASS automatic MCo-op and Fabric API setup in an existing external instance on startup'
     Click-UI '+ New instance'
     Type-UI 'Instance name' $profileName
     Click-UI 'MCo-op only'
@@ -109,8 +119,24 @@ try {
     $gui = Start-Process $app -PassThru
     $null = $gui.WaitForInputIdle(30000)
     $null = Find-UI "Launch · $profileName"
+    $link = 'https://www.technicpack.net/modpack/tekkit-2.1935271'
+    Type-UI 'Search profiles' $link
+    Click-UI 'Import link'
+    $term = Find-UI 'Search modpacks' 15 ([Windows.Automation.ControlType]::Edit)
+    if ($term.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).Current.Value -ne $link) {
+        throw 'The pasted profile link was lost'
+    }
+    $null = Find-UI 'Open link'
+    Click-UI 'Done'
     Click-UI 'Modpacks'
     $null = Find-UI 'Search modpacks'
+    $null = Find-UI 'CurseForge'
+    $null = Find-UI 'Technic / Tekkit'
+    Type-UI 'Search modpacks' 'https://www.curseforge.com/minecraft/modpacks/sop-continued/files/8665375'
+    Click-UI 'Open link'
+    Click-UI 'Technic / Tekkit'
+    Click-UI 'CurseForge'
+    Write-Host 'PASS instance link handoff, CurseForge file input, Technic and CurseForge controls'
     $null = Find-UI 'Modrinth'
     Type-UI 'Search modpacks' 'Skies'
     Click-UI 'Feed The Beast'

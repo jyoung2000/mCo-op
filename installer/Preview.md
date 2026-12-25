@@ -1,6 +1,8 @@
-# MCo-op launcher 0.1.9 preview 2 for Windows x64
+# MCo-op launcher 0.1.9 preview 3 for Windows x64
 
 This unsigned test build includes an instance editor and the official portable Prism Launcher 12.0.0. There is no separate Prism installation step. The stable installer remains on 0.1.8.
+
+**Before opening** close your games and back up any profiles you care about. This preview automatically installs MCo-op and missing Fabric API dependencies into compatible profiles it discovers, including profiles from other launchers. It skips Vanilla, unsupported or shared directories, disabled copies, profiles with an MCo-op backup folder and games detected as running. The installer checks again after the game closes. To review new installations manually, start `MCo-op-Installer.exe --manual-install`. New packs and new modded instances created here always include MCo-op.
 
 1. Extract the artifact ZIP and run **MCo-op-Installer.exe**. The executable contains both runtimes. The accompanying source and notice files are for reference.
 2. Choose **Microsoft sign-in** to open the account panel. On a new setup, select **Add Microsoft account**. Complete Microsoft's verification in your browser or on your phone with an account that owns Minecraft Java Edition. Return with **← Instances**. Never send a sign-in code to another person.
@@ -11,9 +13,14 @@ This unsigned test build includes an instance editor and the official portable P
 ## Choosing an instance
 
 - **MCo-op only** and **Bedrock LAN** use Java 26.3 with NeoForge. **Custom** lets you choose a supported version and loader. **Vanilla** creates a plain Java 26.4.1 instance without a loader, MCo-op or the Bedrock bridge.
-- **Modpacks** searches Modrinth or Feed The Beast. Type a pack name, press Enter, choose a result, then click its version to see compatible releases. Give it a unique name and choose **Install with MCo-op**. A required loader may be raised to the minimum supported version within its series. This can affect pack behavior. Optional and server-only files are skipped. Some packs require unsupported combinations, conflicting mods or restricted downloads.
+- **Modpacks** searches Modrinth, Feed The Beast, CurseForge and Technic. For Tekkit, choose **Technic / Tekkit**. Tekkit 2 and Tekkit SMP use Forge on 1.12.2. Older Tekkit editions can require unsupported game versions. MixinBooter may conflict with the MCo-op Forge build. Test with a new world first.
+- **Import link** opens the same browser. Paste a project or version link directly into the instance search box or the modpack browser and press Enter. A version link selects that release. If the release is unsupported, use the project page link to see other versions. Only recognized provider links are accepted.
+- Choose a version and unique name, then click **Install with MCo-op**. Older loaders may be raised to the minimum supported version in the same series. Optional and server-only files are skipped. These changes can affect pack behavior. Downloads use provider metadata, including the Feed The Beast and Modpacks.ch public catalogs and CFWidget for CurseForge slugs.
+- If a publisher restricts a CurseForge download, choose **Open included importer** when offered. Complete any required steps and choose **← Instances** to scan for the new profile. Some files may still require a manual download or a newer loader. MCo-op never substitutes another pack version for a pinned link.
+
+Examples you can paste include [Tekkit 2](https://www.technicpack.net/modpack/tekkit-2.1935271), [Tekkit SMP](https://www.technicpack.net/modpack/tekkit-smp.1988819), [Simply Optimized Continued](https://www.curseforge.com/minecraft/modpacks/sop-continued/files/8665375), [FTB Evolution](https://www.feed-the-beast.com/modpacks/125-ftb-evolution?version=100684) and [Fabulously Optimized](https://modrinth.com/modpack/fabulously-optimized).
+
 - Packs can run third-party code. Only install packs you trust. The launcher checks the downloaded files against provider metadata. It stages a new instance and adds MCo-op and any missing Fabric API before placing it in your library. Canceling or failing verification discards the staged files.
-- A rescan also sets up newly imported, supported modded profiles in the MCo-op library. It skips running games, Vanilla and profiles with an existing MCo-op backup directory so intentional removals are respected. External libraries remain under their own launchers' control.
 
 ## Playing together
 

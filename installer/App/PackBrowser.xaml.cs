@@ -14,7 +14,7 @@ public partial class PackBrowser : UserControl
     private sealed class Result(Pack pack) : INotifyPropertyChanged
     {
         public Pack Item { get; } = pack;
-        public string Byline => $"{Item.Source}   •   {Item.Downloads:N0} installs";
+        public string Byline => Item.Downloads==0 ? Item.Source : $"{Item.Source}   •   {Item.Downloads:N0} installs";
         public ImageSource Art { get; private set; } = PixelArt.Panorama(pack.Name);
         public byte[]? Cover { get; private set; }
         public event PropertyChangedEventHandler? PropertyChanged;
@@ -40,9 +40,13 @@ public partial class PackBrowser : UserControl
     private PackBuild? selection;
     private Window ParentWindow => Window.GetWindow(this);
     public string? Created { get; private set; }
-    public PackBrowser()
+    public PackBuild? Import { get; private set; }
+    public PackBrowser(string initial="",bool linkMode=false)
     {
         InitializeComponent();
+        Term.Text=initial;
+        Term.TextChanged+=(_,_)=>Search.Content=PackCatalog.LooksLikeLink(Term.Text)?"Open link":"Search";
+        Search.Content=PackCatalog.LooksLikeLink(initial)?"Open link":"Search";
         Loaded += async (_,_) =>
         {
             ParentWindow.Closing += (_,args) =>
@@ -52,6 +56,11 @@ public partial class PackBrowser : UserControl
                 details.Cancel();
             };
             Term.Focus();
+            if (linkMode && initial.Length==0)
+            {
+                State("Paste a project or version link above and press Enter.");
+                return;
+            }
             await Fetch();
         };
     }
@@ -64,7 +73,9 @@ public partial class PackBrowser : UserControl
     }
     private async void ProviderClick(object sender,RoutedEventArgs e)
     {
-        provider = sender == Feed ? PackCatalog.Ftb : PackCatalog.MR;
+        provider = sender == Feed ? PackCatalog.Ftb : sender == Curse ? PackCatalog.Curse :
+            sender == Tech ? PackCatalog.Technic : PackCatalog.MR;
+        if (PackCatalog.LooksLikeLink(Term.Text)) Term.Clear();
         await Fetch();
     }
     private async void SearchClick(object sender,RoutedEventArgs e) => await Fetch();
@@ -72,6 +83,14 @@ public partial class PackBrowser : UserControl
     {
         if (e.Key == Key.Enter) { e.Handled=true; await Fetch(); }
     }
+    private void Highlight()
+    {
+        Modrinth.Background=provider==PackCatalog.MR?Brushes.DarkOliveGreen:Brushes.DimGray;
+        Feed.Background=provider==PackCatalog.Ftb?Brushes.DarkOliveGreen:Brushes.DimGray;
+        Curse.Background=provider==PackCatalog.Curse?Brushes.DarkOliveGreen:Brushes.DimGray;
+        Tech.Background=provider==PackCatalog.Technic?Brushes.DarkOliveGreen:Brushes.DimGray;
+    }
+
     private async Task Fetch()
     {
         if (operation!=null) return;
@@ -79,26 +98,30 @@ public partial class PackBrowser : UserControl
         details.Cancel();
         search=new();
         var token=search.Token;
-        Modrinth.Background=provider==PackCatalog.MR?Brushes.DarkOliveGreen:Brushes.DimGray;
-        Feed.Background=provider==PackCatalog.Ftb?Brushes.DarkOliveGreen:Brushes.DimGray;
+        Highlight();
+        selection=null;
+        PackWarning.Text="";
+        UseRuntime.Visibility=Visibility.Collapsed;
         Listing.ItemsSource=null;
         Install.IsEnabled=Versions.IsEnabled=false;
         Chosen.Text="Choose a modpack";
         Summary.Text="Only supported versions can be installed.";
         TitleBox.Clear();
         Versions.Content="Select a pack";
-        State($"Searching {provider}…",true);
+        bool link=PackCatalog.LooksLikeLink(Term.Text);
+        State(link?"Checking the modpack link…":$"Searching {provider}…",true);
         try
         {
             var packs=await catalog.Search(provider,Term.Text,token);
             if (token.IsCancellationRequested) return;
+            if (link && packs.Count!=0) { provider=packs[0].Source; Highlight(); }
             var rows=packs.Select(p=>new Result(p)).ToArray();
             Listing.ItemsSource=rows;
             State(rows.Length==0?"No compatible results. Try another search or provider.":$"{rows.Length} results  •  {provider}");
             foreach (var row in rows) _=LoadArt(row,token);
             if (rows.Length>0) Listing.SelectedIndex=0;
         }
-        catch (Exception ex) { if (!token.IsCancellationRequested) State($"Could not search {provider}. {ex.Message}"); }
+        catch (Exception ex) { if (!token.IsCancellationRequested) State(link?$"Could not open the pack link. {ex.Message}":$"Could not search {provider}. {ex.Message}"); }
     }
     private async Task LoadArt(Result row,CancellationToken token)
     {
@@ -124,6 +147,8 @@ public partial class PackBrowser : UserControl
         details=new();
         var token=details.Token;
         var pack=current.Item;
+        UseRuntime.Visibility=Visibility.Collapsed;
+        PackWarning.Text="";
         Chosen.Text=pack.Name;
         Summary.Text=pack.Summary;
         Summary.ToolTip=pack.Summary;
@@ -153,6 +178,8 @@ public partial class PackBrowser : UserControl
     private void Choose(PackBuild option)
     {
         selection=option;
+        UseRuntime.Visibility=Visibility.Collapsed;
+        PackWarning.Text=option.Game=="1.12.2" ? "Forge 1.12.2 can conflict with MixinBooter or UniMixins. Check the instance card before play." : "";
         var name=option.Label;
         Versions.Content=(name.Length>34 ? name[..32]+"…" : name)+"  ▼";
         Versions.ToolTip=name;
@@ -175,6 +202,13 @@ public partial class PackBrowser : UserControl
         else ParentWindow.Close();
     }
 
+    private void RuntimeClick(object sender,RoutedEventArgs e)
+    {
+        if (selection?.Pack.Source!=PackCatalog.Curse || operation!=null) return;
+        Import=selection;
+        ParentWindow.Close();
+    }
+
     private async void InstallClick(object sender,RoutedEventArgs e)
     {
         if (operation!=null || selection is not {} selected || Listing.SelectedItem is not Result row) return;
@@ -183,8 +217,9 @@ public partial class PackBrowser : UserControl
         using var cts=new CancellationTokenSource();
         operation=cts;
         var cover=row.Cover;
-        Install.IsEnabled=Versions.IsEnabled=TitleBox.IsEnabled=Modrinth.IsEnabled=Feed.IsEnabled=
+        Install.IsEnabled=Versions.IsEnabled=TitleBox.IsEnabled=Providers.IsEnabled=
             Term.IsEnabled=Search.IsEnabled=Listing.IsEnabled=false;
+        UseRuntime.Visibility=Visibility.Collapsed;
         CloseButton.Content="Cancel";
         var progress=new Progress<string>(text=> { if (operation==cts && !cts.IsCancellationRequested) State(text,true); });
         try
@@ -192,11 +227,18 @@ public partial class PackBrowser : UserControl
             Created=await Task.Run(()=>catalog.Install(selected,IntegratedPrism.Default.Library,name,progress,cts.Token,cover));
         }
         catch(OperationCanceledException) when (cts.IsCancellationRequested) { State("Installation canceled. No instance was added."); }
+        catch(Exception ex) when (selected.Pack.Source==PackCatalog.Curse && (ex is System.Net.Http.HttpRequestException
+            { StatusCode: System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden or System.Net.HttpStatusCode.NotFound }
+            || ex is PackCatalog.RestrictedFileException))
+        {
+            UseRuntime.Visibility=Visibility.Visible;
+            State("CurseForge requires an additional download step. Use the included importer, then return to Instances for automatic MCo-op setup.");
+        }
         catch(Exception ex) { State($"Installation failed. {ex.Message}"); }
         finally
         {
             operation=null;
-            Install.IsEnabled=Versions.IsEnabled=TitleBox.IsEnabled=Modrinth.IsEnabled=Feed.IsEnabled=
+            Install.IsEnabled=Versions.IsEnabled=TitleBox.IsEnabled=Providers.IsEnabled=
                 Term.IsEnabled=Search.IsEnabled=Listing.IsEnabled=true;
             CloseButton.Content="Done";
         }
@@ -206,15 +248,35 @@ public partial class PackBrowser : UserControl
 
 public partial class MainWindow
 {
-    private async void PacksClick(object sender,RoutedEventArgs e)
+    private async void PacksClick(object sender,RoutedEventArgs e) => await ShowPacks(false);
+    private async void ImportLinkClick(object sender,RoutedEventArgs e) => await ShowPacks(true);
+    private async void ProfileSearchKey(object sender,KeyEventArgs e)
+    {
+        if (e.Key!=Key.Enter || !PackCatalog.LooksLikeLink(ProfileSearch.Text)) return;
+        e.Handled=true;
+        await ShowPacks(true);
+    }
+    private async Task ShowPacks(bool linkMode)
     {
         if (installing || launching || scanning!=null) return;
-        var browser=new PackBrowser();
+        bool link=PackCatalog.LooksLikeLink(ProfileSearch.Text);
+        var browser=new PackBrowser(link?ProfileSearch.Text.Trim():"",linkMode);
         var window=Dialog("MCo-op  •  Modpacks",browser,930,675);
         window.MinWidth=770;
         window.Width=Math.Max(770,Math.Min(window.Width,SystemParameters.WorkArea.Width-16));
         window.ShowDialog();
-        if (browser.Created is not {} created) return;
+        if (browser.Import is {} import)
+        {
+            filter="All";
+            ProfileSearch.Clear();
+            await OpenIntegrated(null,import);
+            return;
+        }
+        if (browser.Created is not {} created)
+        {
+            if (link) ProfileSearch.Clear();
+            return;
+        }
         filter="All";
         added.Add(created);
         ProfileSearch.Text=Path.GetFileName(created);

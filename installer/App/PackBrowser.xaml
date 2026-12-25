@@ -13,12 +13,25 @@
    <TextBlock Style="{StaticResource Title}" Text="Explore modpacks"/>
    <TextBlock Text="MCo-op included" HorizontalAlignment="Right" FontWeight="SemiBold" Foreground="#ABE88B" VerticalAlignment="Center"/>
   </DockPanel>
-  <DockPanel Grid.Row="1" Margin="0,14">
-   <Button Name="Modrinth" Content="Modrinth" Click="ProviderClick" Margin="0,0,4,0"/>
-   <Button Name="Feed" Content="Feed The Beast" Click="ProviderClick" Margin="0,0,12,0"/>
-   <Button Name="Search" Content="Search" Click="SearchClick" DockPanel.Dock="Right" Background="#426993" Margin="6,0,0,0"/>
-   <TextBox Name="Term" KeyDown="SearchKey" MaxLength="90" AutomationProperties.Name="Search modpacks" ToolTip="Enter a pack name or leave blank to browse popular packs"/>
-  </DockPanel>
+  <StackPanel Grid.Row="1" Margin="0,12">
+   <UniformGrid Name="Providers" Columns="4" Margin="0,0,0,9">
+    <Button Name="Modrinth" Content="Modrinth" Click="ProviderClick" Margin="0,0,4,0"/>
+    <Button Name="Feed" Content="Feed The Beast" Click="ProviderClick" Margin="2,0,4,0"/>
+    <Button Name="Curse" Content="CurseForge" Click="ProviderClick" Margin="2,0,4,0"/>
+    <Button Name="Tech" Content="Technic / Tekkit" Click="ProviderClick" Margin="2,0,0,0"/>
+   </UniformGrid>
+   <DockPanel>
+    <Button Name="Search" Content="Search" Click="SearchClick" DockPanel.Dock="Right" Background="#426993" Margin="6,0,0,0" Width="110"/>
+    <Grid>
+     <TextBox Name="Term" KeyDown="SearchKey" MaxLength="2048" AutomationProperties.Name="Search modpacks" ToolTip="Search the selected catalog or paste a project or version link from any provider"/>
+     <TextBlock Margin="12,0" VerticalAlignment="Center" IsHitTestVisible="False" Foreground="#C1BCCC" Text="Search by name or paste a modpack link…">
+      <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers>
+       <DataTrigger Binding="{Binding Text, ElementName=Term}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+      </Style.Triggers></Style></TextBlock.Style>
+     </TextBlock>
+    </Grid>
+   </DockPanel>
+  </StackPanel>
   <Grid Grid.Row="2">
    <Grid.ColumnDefinitions><ColumnDefinition Width="5*"/><ColumnDefinition Width="4*" MinWidth="280"/></Grid.ColumnDefinitions>
    <ListBox Name="Listing" Background="#16151C" Foreground="White" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
@@ -59,6 +72,8 @@
       <TextBlock Text="New instance name" Foreground="#FCE59F"/>
       <TextBox Name="TitleBox" MaxLength="56" AutomationProperties.Name="Pack instance name" Margin="0,6,0,10"/>
       <TextBlock Foreground="#D6D6DB" TextWrapping="Wrap" FontSize="13" Text="A separate instance includes MCo-op and any required Fabric API. Older loaders may be raised to the supported minimum. Only install packs you trust. Modded worlds may be Java-only."/>
+      <TextBlock Name="PackWarning" TextWrapping="Wrap" Foreground="#FFCB86" FontSize="13" Margin="0,6,0,0"/>
+      <Button Name="UseRuntime" Visibility="Collapsed" Content="Open included importer" Click="RuntimeClick" Background="#744884" Margin="0,10,0,0"/>
       <Button Name="Install" Content="Install with MCo-op" Background="#40772C" IsEnabled="False" Margin="0,14,0,0" Click="InstallClick"/>
      </StackPanel>
     </ScrollViewer>

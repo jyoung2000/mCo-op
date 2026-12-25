@@ -29,7 +29,7 @@ public partial class MainWindow
 
     private void WaitForClose(Plan plan)
     {
-        if (!plan.CanAutoRepair || !Installer.InUse(plan.Profile)) return;
+        if ((!plan.CanAutoRepair && !(AutoInstall && InstallBatch.FirstInstallEligible(plan))) || !Installer.InUse(plan.Profile)) return;
         waitingForClose.Add(plan.Profile);
         retryTimer.Start();
     }

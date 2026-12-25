@@ -9,6 +9,37 @@ public static class InstallBatch
     public static Plan[] Repairs(IEnumerable<Plan> plans) =>
         plans.Where(p => p.CanAutoRepair).DistinctBy(p => p.Profile.Mods, StringComparer.OrdinalIgnoreCase).ToArray();
 
+    // Apply the same rules to MCo-op and third-party instances. Never reactivate
+    // an explicitly removed or disabled mod or replace a different build here.
+    public static bool FirstInstallEligible(Plan plan)
+    {
+        var p=plan.Profile;
+        if (!plan.IsNewInstall || p.Loader=="Vanilla" || p.SetupIssue!=null ||
+            Directory.Exists(Path.Combine(p.Folder,"MCo-op backups"))) return false;
+        try
+        {
+            foreach (string dir in p.Game=="1.12.2" ? new[]{p.Mods,Path.Combine(p.Mods,p.Game)} : new[]{p.Mods})
+            {
+                if (!Directory.Exists(dir)) continue;
+                foreach (string path in Directory.EnumerateFiles(dir))
+                {
+                    string name=Path.GetFileName(path);
+                    if ((name.StartsWith("MCo-op",StringComparison.OrdinalIgnoreCase) ||
+                         name.StartsWith("dropin",StringComparison.OrdinalIgnoreCase)) &&
+                        (name.EndsWith(".disabled",StringComparison.OrdinalIgnoreCase) ||
+                         name.EndsWith(".old",StringComparison.OrdinalIgnoreCase) ||
+                         name.EndsWith(".off",StringComparison.OrdinalIgnoreCase))) return false;
+                }
+            }
+            return true;
+        }
+        catch (Exception ex) when (Scanner.Recoverable(ex)) { return false; }
+    }
+
+    public static Plan[] Automatic(IEnumerable<Plan> plans,bool firstInstall) =>
+        plans.Where(p=>p.CanAutoRepair || (firstInstall && FirstInstallEligible(p) && !Installer.InUse(p.Profile)))
+            .DistinctBy(p=>p.Profile.Mods,StringComparer.OrdinalIgnoreCase).ToArray();
+
     // Different launcher entries can point at one mods directory. Write to each directory once.
     public static Plan[] Targets(IEnumerable<Plan> plans, bool update, bool includeOther = false) =>
         plans.Where(p => !p.NeedsRepair && (update ? p.CanUpdate || (includeOther && p.SameVersionBuild) : p.IsNewInstall))

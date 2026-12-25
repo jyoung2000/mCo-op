@@ -55,6 +55,7 @@
         <Button x:Name="Incompatible" Tag="Incompatible" Content="Not compatible" Click="FilterClick" MinHeight="32" Margin="4,0,0,0" FontSize="14" Padding="9,2"/>
        </StackPanel>
        <Button DockPanel.Dock="Right" Name="Info" Content="Supported versions" FontSize="14" MinHeight="32" Margin="6,5" Padding="10,2" Click="InfoClick"/>
+       <Button DockPanel.Dock="Right" Name="ImportLink" Content="Import link" Background="#744884" MinHeight="32" FontSize="14" Padding="9,2" Margin="2,5" Click="ImportLinkClick" ToolTip="Paste a modpack link from Modrinth, Feed The Beast, CurseForge or Technic"/>
       </DockPanel>
       <DockPanel Background="#25242A" LastChildFill="True">
        <Button x:Name="NewInstance" DockPanel.Dock="Right" Content="+ New instance" Background="#40772C" Margin="6,0,6,7" Height="34" Padding="10,2" Click="NewInstanceClick"/>
@@ -62,8 +63,8 @@
        <Button Name="OpenLibrary" Content="Microsoft sign-in" DockPanel.Dock="Right" Background="#516689" Margin="4,0,4,7" Height="34" Click="LibraryClick" Padding="10,2" ToolTip="Manage your Microsoft account and library using the included Prism runtime"/>
        <Button Content="Clear" DockPanel.Dock="Right" Margin="4,0,0,7" Height="34" Click="ClearProfileSearch" Padding="10,2" AutomationProperties.Name="Clear profile search"/>
        <Grid Margin="6,0,2,7">
-        <TextBox Name="ProfileSearch" Background="#17171C" Foreground="#FFFBEF" CaretBrush="White" VerticalContentAlignment="Center" BorderBrush="#777883" BorderThickness="2" Padding="9,3" TextChanged="SearchProfiles" AutomationProperties.Name="Search profiles"/>
-        <TextBlock Text="Search instances…" IsHitTestVisible="False" VerticalAlignment="Center" Margin="12,0" Foreground="#BABBC8">
+        <TextBox Name="ProfileSearch" KeyDown="ProfileSearchKey" ToolTip="Find an instance, or paste a modpack link and press Enter" Background="#17171C" Foreground="#FFFBEF" CaretBrush="White" VerticalContentAlignment="Center" BorderBrush="#777883" BorderThickness="2" Padding="9,3" TextChanged="SearchProfiles" AutomationProperties.Name="Search profiles"/>
+        <TextBlock Text="Search or paste a pack link…" IsHitTestVisible="False" VerticalAlignment="Center" Margin="12,0" Foreground="#BABBC8">
          <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers>
           <DataTrigger Binding="{Binding Text, ElementName=ProfileSearch}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger>
          </Style.Triggers></Style></TextBlock.Style>
@@ -163,7 +164,7 @@
    <StackPanel VerticalAlignment="Center">
     <TextBlock Name="Status" Foreground="#FFF4CB" FontWeight="SemiBold" Text="Looking for Java Edition profiles…" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite"/>
     <TextBlock Name="UpdateStatus" Foreground="#BADAFF" FontSize="13" Text="Checking GitHub…" TextTrimming="CharacterEllipsis"/>
-    <TextBlock Text="Close Minecraft before installing. Back up worlds you care about." FontSize="13" Foreground="#EBDBCC"/>
+    <TextBlock Name="AutoNotice" Text="MCo-op installs automatically on compatible profiles. Vanilla stays unchanged." TextTrimming="CharacterEllipsis" FontSize="13" Foreground="#EBDBCC"/>
    </StackPanel>
   </DockPanel>
   <Border Name="RuntimeLayer" Grid.RowSpan="4" Background="#232229" Visibility="Hidden" BorderBrush="#09090B" BorderThickness="3">

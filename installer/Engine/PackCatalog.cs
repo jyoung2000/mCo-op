@@ -3,7 +3,10 @@ using System.Text.Json;
 
 namespace MCoop;
 
-public sealed record Pack(string Source, string Id, string Name, string Summary, string Icon, long Downloads, JsonElement Data);
+public sealed record Pack(string Source, string Id, string Name, string Summary, string Icon, long Downloads, JsonElement Data)
+{
+    internal string? RequestedVersion { get; init; }
+}
 public sealed record PackBuild(Pack Pack, string Name, string Game, string Loader, JsonElement Data)
 {
     public string Label => $"{Game}  •  {Loader}  •  {Name}";
@@ -11,7 +14,10 @@ public sealed record PackBuild(Pack Pack, string Name, string Game, string Loade
 
 public sealed partial class PackCatalog
 {
-    public const string MR = "Modrinth", Ftb = "Feed The Beast";
+    public const string MR = "Modrinth", Ftb = "Feed The Beast", Curse = "CurseForge", Technic = "Technic";
+    private const string CurseUrl = "https://api.feed-the-beast.com/v1/modpacks/public/curseforge";
+    private const string TechUrl = "https://api.technicpack.net";
+    private const string Solder = "https://solder.technicpack.net/api/modpack";
     private const string ModrinthUrl = "https://api.modrinth.com/v2";
     private const string FtbUrl = "https://api.feed-the-beast.com/v1/modpacks/public/modpack";
     private static readonly HttpClient Default = new(new HttpClientHandler {
@@ -28,7 +34,8 @@ public sealed partial class PackCatalog
     internal static Uri Checked(string raw)
     {
         if (!Uri.TryCreate(raw, UriKind.Absolute, out var u) || u.Scheme != "https" || !u.IsDefaultPort ||
-            u.UserInfo != "" || u.Host is not ("api.modrinth.com" or "cdn.modrinth.com" or "cdn-raw.modrinth.com" or
+            u.UserInfo != "" || u.Host is not ("api.modpacks.ch" or "api.cfwidget.com" or "api.technicpack.net" or "cdn.technicpack.net" or
+            "solder.technicpack.net" or "mirror-mods.technicpack.net" or "api.modrinth.com" or "cdn.modrinth.com" or "cdn-raw.modrinth.com" or
             "api.feed-the-beast.com" or "cdn.feed-the-beast.com" or "files.feed-the-beast.com" or
             "edge.forgecdn.net" or "mediafilez.forgecdn.net" or "media.forgecdn.net" or "mediafiles.forgecdn.net" or
             "github.com" or "objects.githubusercontent.com" or "release-assets.githubusercontent.com" or "raw.githubusercontent.com"))
@@ -89,7 +96,11 @@ public sealed partial class PackCatalog
 
     public async Task<List<Pack>> Search(string source, string term, CancellationToken token)
     {
-        string q = Uri.EscapeDataString(term.Trim());
+        term = term.Trim();
+        if (LooksLikeLink(term)) return [await ResolveLink(term,token)];
+        string q = Uri.EscapeDataString(term);
+        if (source==Curse) return await SearchCurse(q,token);
+        if (source==Technic) return await SearchTechnic(q,token);
         if (source == MR)
         {
             var games = PrismInstances.Modded.Select(x => "versions:" + x.Game).Distinct().ToArray();
@@ -139,6 +150,19 @@ public sealed partial class PackCatalog
 
     public async Task<List<PackBuild>> Versions(Pack pack, CancellationToken token)
     {
+        var options = await AllVersions(pack,token);
+        if (pack.RequestedVersion is not {} pin) return options;
+        var exact = options.Where(b=>Text(b.Data,"id")==pin || (pack.Source==Technic && b.Name==pin)).ToList();
+        if (pack.Source==MR && exact.Count==0)
+            exact = options.Where(b=>b.Name==pin).ToList();
+        if (exact.Count==0) throw new IOException("This linked version is unavailable or unsupported. Try the project link for other versions.");
+        return exact;
+    }
+
+    private async Task<List<PackBuild>> AllVersions(Pack pack, CancellationToken token)
+    {
+        if (pack.Source==Technic) return await TechnicBuilds(pack,token);
+        if (pack.Source==Curse) return await CurseBuilds(pack,token);
         if (pack.Source==Ftb) return FtbBuilds(pack.Data).Select(b=>
             new PackBuild(pack,Text(b.data,"name"),b.type.Game,b.type.Loader,b.data)).ToList();
         var data = await Json($"{ModrinthUrl}/project/{Uri.EscapeDataString(pack.Id)}/version",token);

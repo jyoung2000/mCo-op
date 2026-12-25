@@ -65,6 +65,8 @@ public sealed partial class PackCatalog
                 {
                     128 => await SHA512.HashDataAsync(stream,token),
                     64 => await SHA256.HashDataAsync(stream,token),
+                    // Official Technic Solder provides MD5 for component integrity over HTTPS.
+                    32 => await MD5.HashDataAsync(stream,token),
                     _ => await SHA1.HashDataAsync(stream,token)
                 };
                 if (!Convert.ToHexString(hash).Equals(item.Hash,StringComparison.OrdinalIgnoreCase))
@@ -136,6 +138,7 @@ public sealed partial class PackCatalog
         byte[]? cover=null)
     {
         token.ThrowIfCancellationRequested();
+        PrismInstances.Destination(library,name);
         status?.Report("Verifying the pack manifest…");
         async Task<string> Finish(InstanceType type,List<Item> items)
         {
@@ -180,6 +183,8 @@ public sealed partial class PackCatalog
                 status?.Report("Installing MCo-op and checking required dependencies…");
             },token);
         }
+        if (build.Pack.Source==Technic) return await InstallTechnic(build,Finish,status,token);
+        if (build.Pack.Source==Curse) return await InstallCurse(build,Finish,token);
         if (build.Pack.Source==Ftb)
         {
             var version=await Json($"{FtbUrl}/{build.Pack.Id}/{Text(build.Data,"id")}",token);

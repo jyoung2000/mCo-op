@@ -7,12 +7,20 @@ namespace MCoop;
 public partial class MainWindow
 {
     private readonly RuntimeDock runtimeDock = new();
-    private bool editorOpen;
+    private bool editorOpen, importingPack;
     private void ConfigureHost()
     {
         RuntimeSlot.Children.Add(runtimeDock);
         runtimeDock.WindowShown = () => RuntimeLayer.Visibility = Visibility.Visible;
-        runtimeDock.PaneEmpty = () => RuntimeLayer.Visibility = Visibility.Hidden;
+        runtimeDock.PaneEmpty = async () =>
+        {
+            RuntimeLayer.Visibility = Visibility.Hidden;
+            if (importingPack && IsLoaded && !launching && !installing && scanning==null)
+            {
+                importingPack = false;
+                await Refresh();
+            }
+        };
         runtimeDock.AttachFailed = () =>
         {
             RuntimeLayer.Visibility = Visibility.Hidden;
@@ -40,7 +48,11 @@ public partial class MainWindow
         else
         {
             RuntimeLayer.Visibility = Visibility.Hidden;
-            if (!launching && !installing && scanning == null && games.Count == 0) await Refresh();
+            if (!launching && !installing && scanning == null && (importingPack || games.Count == 0))
+            {
+                importingPack = false;
+                await Refresh();
+            }
         }
     }
 
@@ -57,7 +69,7 @@ public partial class MainWindow
         await OpenIntegrated(null);
     }
 
-    private async Task OpenIntegrated(Profile? profile)
+    private async Task OpenIntegrated(Profile? profile, PackBuild? import=null)
     {
         if (launching || installing || scanning != null) return;
         launching = true;
@@ -71,10 +83,19 @@ public partial class MainWindow
                 if (games.ContainsKey(profile.Folder)) throw new IOException("Close Minecraft before editing this instance.");
                 Installer.RequireClosed(profile);
             }
-            var request = await Task.Run(() => profile == null ? runtime.Play() : runtime.Edit(profile));
+            var request = await Task.Run(() => import!=null ? runtime.ImportCurse(import) :
+                profile == null ? runtime.Play() : runtime.Edit(profile));
             if (!IsLoaded) return;
             if (profile != null) Installer.RequireClosed(profile);
             using var process = Process.Start(request.Command) ?? throw new IOException($"Could not open {request.Launcher}.");
+            if (import!=null)
+            {
+                importingPack = true;
+                HostRuntime(process, "CurseForge import");
+                RuntimeNote.Text = "Finish the import here, then choose ← Instances to install MCo-op on compatible profiles.";
+                if (runtimeDock.HasWindow) RuntimeLayer.Visibility = Visibility.Visible;
+                return;
+            }
             if (profile == null)
             {
                 HostRuntime(process, "Microsoft sign-in");

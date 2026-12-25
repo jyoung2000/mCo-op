@@ -139,11 +139,11 @@ try {
             } finally { $jar.Dispose() }
             $case.Hash = (Get-FileHash -LiteralPath $old.FullName).Hash
         }
-        $process = Start-Process -FilePath $exe -ArgumentList @('--folder', ('"' + $testRoot + '"')) -PassThru
+        $process = Start-Process -FilePath $exe -ArgumentList @('--folder', ('"' + $testRoot + '"'), '--manual-install') -PassThru
     } else {
         # Automatic repairs must never operate on a user's real profiles during this test.
         $emptyRoot = New-Item -ItemType Directory -Path (Join-Path $testRoot 'empty')
-        $process = Start-Process -FilePath $exe -ArgumentList @('--folder', ('"' + $emptyRoot.FullName + '"')) -PassThru
+        $process = Start-Process -FilePath $exe -ArgumentList @('--folder', ('"' + $emptyRoot.FullName + '"'), '--manual-install') -PassThru
     }
     $null = $process.WaitForInputIdle(20000)
     for ($i=0; $i -lt 150 -and $process.MainWindowHandle -eq [IntPtr]::Zero; $i++) {

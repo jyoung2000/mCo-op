@@ -42,21 +42,13 @@ public static class PrismInstances
     public static string Create(string root, string name, InstanceType type) =>
         CreateAsync(root, name, type, null, CancellationToken.None).GetAwaiter().GetResult();
 
-    internal static async Task<string> CreateAsync(string root, string name, InstanceType type,
-        Func<string,CancellationToken,Task>? populate, CancellationToken token)
+    internal static (string root,string instances,string target,string name) Destination(string root,string name)
     {
         if (!Path.IsPathFullyQualified(root)) throw new IOException("Choose the Prism Launcher data folder.");
         name = name.Trim();
         if (name.Length is < 1 or > 56 || !Regex.IsMatch(name, @"^[\p{L}\p{N}][\p{L}\p{N} ._()\-]*\z")
             || name.EndsWith('.') || Regex.IsMatch(name, @"(?i)^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\.|$)"))
             throw new IOException("Use a short instance name starting with a letter or number. Avoid reserved file names.");
-        if (populate == null)
-        {
-            if (type != Vanilla && type != Bridge && !Modded.Contains(type)) throw new IOException("Unsupported game or loader.");
-        }
-        else if (type.Vanilla || type.Bedrock || !Modded.Any(t => t.Game == type.Game && t.Loader == type.Loader))
-            throw new IOException("This pack needs an unsupported game or loader.");
-        token.ThrowIfCancellationRequested();
         root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
         if (Path.GetFileName(root).Equals("instances", StringComparison.OrdinalIgnoreCase))
             root = Path.GetDirectoryName(root) ?? throw new IOException("Choose a Prism data folder.");
@@ -64,6 +56,21 @@ public static class PrismInstances
         var target = Path.Combine(instances, name);
         Installer.CheckDirectory(instances);
         if (Directory.Exists(target) || File.Exists(target)) throw new IOException("That instance already exists. Choose another name.");
+        return (root,instances,target,name);
+    }
+
+    internal static async Task<string> CreateAsync(string root, string name, InstanceType type,
+        Func<string,CancellationToken,Task>? populate, CancellationToken token)
+    {
+        string instances,target;
+        (root,instances,target,name)=Destination(root,name);
+        if (populate == null)
+        {
+            if (type != Vanilla && type != Bridge && !Modded.Contains(type)) throw new IOException("Unsupported game or loader.");
+        }
+        else if (type.Vanilla || type.Bedrock || !Modded.Any(t => t.Game == type.Game && t.Loader == type.Loader))
+            throw new IOException("This pack needs an unsupported game or loader.");
+        token.ThrowIfCancellationRequested();
         Directory.CreateDirectory(instances);
         var staging = Path.Combine(root, ".mcoop-create-" + Guid.NewGuid().ToString("N"));
         var folder = Path.Combine(staging, "instances", name);

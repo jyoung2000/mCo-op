@@ -240,6 +240,7 @@ try
     PrismChecks.Run(root, Check, Reject);
     IntegratedChecks.Run(root, Check, Reject);
     await PackChecks.Run(root, Check, Reject);
+    await ImportChecks.Run(root, Check, Reject);
     DiscoveryChecks.Run(root, Check);
     foreach (var row in Scanner.Scan([matrix]).Plans)
     {

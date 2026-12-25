@@ -32,12 +32,22 @@ public sealed class IntegratedPrism
 
     // A prior removal or replacement leaves a backup here. Respect that history,
     // including instances managed by older previews, even if the jar is now absent.
-    public bool NeedsFirstInstall(Plan plan) => plan.IsNewInstall && Owns(plan.Profile) &&
-        plan.Profile.Loader != "Vanilla" &&
-        !Directory.Exists(Path.Combine(plan.Profile.Folder, "MCo-op backups")) &&
+    public bool NeedsFirstInstall(Plan plan) => Owns(plan.Profile) &&
+        InstallBatch.FirstInstallEligible(plan) &&
         !Installer.InUse(plan.Profile);
 
     public LaunchRequest Play(Profile? profile = null) => Prepare(profile, false);
+    public LaunchRequest ImportCurse(PackBuild build)
+    {
+        if (build.Pack.Source!=PackCatalog.Curse || !uint.TryParse(build.Pack.Id,out uint project) || project==0 ||
+            !build.Data.TryGetProperty("id",out var file) || !file.TryGetUInt32(out uint version) || version==0)
+            throw new IOException("Choose a CurseForge file.");
+        var request=Play();
+        request.Command.ArgumentList.Add("--import");
+        request.Command.ArgumentList.Add($"curseforge://install?addonId={project}&fileId={version}");
+        return request;
+    }
+
     public LaunchRequest Edit(Profile profile) => Prepare(profile, true);
 
     private LaunchRequest Prepare(Profile? profile, bool editor)
