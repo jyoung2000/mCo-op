@@ -80,6 +80,7 @@ public sealed record InstalledJar(string Path, string Hash);
 public sealed record Plan(Profile Profile, State State, string Detail, Payload[] Files, bool HasMod)
 {
     public bool CanInstall => State is State.Ready or State.Different or State.Update;
+    public bool SharedFolder { get; init; }
     public bool CanLaunch { get; init; }
     public bool NeedsRepair { get; init; }
     public bool CanAutoRepair => NeedsRepair && CanInstall && Removable != null;

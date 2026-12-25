@@ -9,28 +9,45 @@ using System.Windows.Media.Imaging;
 
 namespace MCoop;
 
-public partial class PackBrowser : UserControl
+internal sealed class CatalogResult(Pack pack) : INotifyPropertyChanged
 {
-    private sealed class Result(Pack pack) : INotifyPropertyChanged
+    public Pack Item { get; } = pack;
+    public string Byline => Item.Downloads==0 ? Item.Source : $"{Item.Source}   •   {Item.Downloads:N0} installs";
+    public ImageSource Art { get; private set; } = PixelArt.Panorama(pack.Name);
+    public byte[]? Cover { get; private set; }
+    public event PropertyChangedEventHandler? PropertyChanged;
+    public void SetIcon(BitmapSource art)
     {
-        public Pack Item { get; } = pack;
-        public string Byline => Item.Downloads==0 ? Item.Source : $"{Item.Source}   •   {Item.Downloads:N0} installs";
-        public ImageSource Art { get; private set; } = PixelArt.Panorama(pack.Name);
-        public byte[]? Cover { get; private set; }
-        public event PropertyChangedEventHandler? PropertyChanged;
-        public void SetIcon(BitmapSource art)
-        {
-            var encoder=new PngBitmapEncoder();
-            encoder.Frames.Add(BitmapFrame.Create(art));
-            using var data=new MemoryStream();
-            encoder.Save(data);
-            Cover=data.ToArray();
-            Art=art;
-            PropertyChanged?.Invoke(this,new(nameof(Art)));
-        }
+        var encoder=new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(art));
+        using var data=new MemoryStream();
+        encoder.Save(data);
+        Cover=data.ToArray();
+        Art=art;
+        PropertyChanged?.Invoke(this,new(nameof(Art)));
     }
 
+    internal async Task LoadArt(PackCatalog catalog,SemaphoreSlim artwork,CancellationToken token)
+    {
+        if (string.IsNullOrEmpty(Item.Icon)) return;
+        try
+        {
+            await artwork.WaitAsync(token);
+            try
+            {
+                var bytes=await catalog.Artwork(Item,token);
+                var art=await Task.Run(()=>PixelArt.Decode(bytes),token);
+                if (!token.IsCancellationRequested && art!=null) SetIcon(art);
+            }
+            finally { artwork.Release(); }
+        }
+        catch (Exception) { /* The landscape stays visible when a provider has no Windows-decodable image. */ }
+    }
 
+}
+
+public partial class PackBrowser : UserControl
+{
     private readonly PackCatalog catalog = new();
     private readonly SemaphoreSlim artwork = new(4);
     private string provider = PackCatalog.MR;
@@ -115,34 +132,17 @@ public partial class PackBrowser : UserControl
             var packs=await catalog.Search(provider,Term.Text,token);
             if (token.IsCancellationRequested) return;
             if (link && packs.Count!=0) { provider=packs[0].Source; Highlight(); }
-            var rows=packs.Select(p=>new Result(p)).ToArray();
+            var rows=packs.Select(p=>new CatalogResult(p)).ToArray();
             Listing.ItemsSource=rows;
             State(rows.Length==0?"No compatible results. Try another search or provider.":$"{rows.Length} results  •  {provider}");
-            foreach (var row in rows) _=LoadArt(row,token);
+            foreach (var row in rows) _=row.LoadArt(catalog,artwork,token);
             if (rows.Length>0) Listing.SelectedIndex=0;
         }
         catch (Exception ex) { if (!token.IsCancellationRequested) State(link?$"Could not open the pack link. {ex.Message}":$"Could not search {provider}. {ex.Message}"); }
     }
-    private async Task LoadArt(Result row,CancellationToken token)
-    {
-        if (string.IsNullOrEmpty(row.Item.Icon)) return;
-        try
-        {
-            await artwork.WaitAsync(token);
-            try
-            {
-                var bytes=await catalog.Artwork(row.Item,token);
-                var art=await Task.Run(()=>PixelArt.Decode(bytes),token);
-                if (!token.IsCancellationRequested && art!=null) row.SetIcon(art);
-            }
-            finally { artwork.Release(); }
-        }
-        catch (Exception) { /* The landscape stays visible when a provider has no Windows-decodable image. */ }
-    }
-
     private async void Pick(object sender,SelectionChangedEventArgs e)
     {
-        if (operation!=null || Listing.SelectedItem is not Result current) return;
+        if (operation!=null || Listing.SelectedItem is not CatalogResult current) return;
         details.Cancel();
         details=new();
         var token=details.Token;
@@ -211,7 +211,7 @@ public partial class PackBrowser : UserControl
 
     private async void InstallClick(object sender,RoutedEventArgs e)
     {
-        if (operation!=null || selection is not {} selected || Listing.SelectedItem is not Result row) return;
+        if (operation!=null || selection is not {} selected || Listing.SelectedItem is not CatalogResult row) return;
         var name=TitleBox.Text.Trim();
         if (name=="") { State("Enter a name for the new instance."); return; }
         using var cts=new CancellationTokenSource();

@@ -258,7 +258,7 @@ public static partial class Installer
         if (InUse(profile)) throw new IOException("Minecraft may be running. Close this profile before changing its files.");
     }
 
-    private static T WithInstallerLock<T>(Func<T> action)
+    internal static T WithInstallerLock<T>(Func<T> action)
     {
         using var mutex = new Mutex(false, @"Local\MCoopInstaller");
         try

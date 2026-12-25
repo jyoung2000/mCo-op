@@ -10,6 +10,7 @@ namespace MCoop;
 public sealed record InstallerUpdate(Version Version, Payload File);
 public sealed record UpdateCatalog(IReadOnlyList<Release> Mods, InstallerUpdate? Installer)
 {
+    public Version? LatestInstaller { get; init; }
     public static UpdateCatalog Bundled { get; } = new(Release.All, null);
 }
 
@@ -23,6 +24,13 @@ public sealed class GitHubUpdates
         { Timeout = TimeSpan.FromMinutes(5) };
     private readonly HttpClient client;
     public static Version Current { get; } = new(typeof(GitHubUpdates).Assembly.GetName().Version!.ToString(3));
+
+    public static string DisplayVersion { get; } = typeof(GitHubUpdates).Assembly
+        .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute),false)
+        .OfType<System.Reflection.AssemblyInformationalVersionAttribute>().FirstOrDefault()?.InformationalVersion.Split('+')[0]
+        ?? Current.ToString();
+    internal static bool IsUpgrade(Version stable) => stable > Current ||
+        (stable==Current && DisplayVersion.StartsWith(Current+"-",StringComparison.Ordinal));
 
     public GitHubUpdates() : this(DefaultClient) { }
     internal GitHubUpdates(HttpClient client) => this.client = client;
@@ -40,6 +48,7 @@ public sealed class GitHubUpdates
         timer.CancelAfter(TimeSpan.FromSeconds(12));
         var releases = Release.All.ToArray();
         InstallerUpdate? installer = null;
+        Version? latest = null;
         bool found = false;
         for (int page = 1; page <= 10; page++)
         {
@@ -62,7 +71,8 @@ public sealed class GitHubUpdates
                     if (match.Groups[3].Success || item.GetProperty("prerelease").GetBoolean()) continue;
                     if (Asset(item, tag, InstallerName, 256 * 1024 * 1024) is not {} file) continue;
                     found = true;
-                    if (version > Current && (installer == null || version > installer.Version))
+                    if (latest==null || version>latest) latest=version;
+                    if (IsUpgrade(version) && (installer == null || version > installer.Version))
                         installer = new(version, file);
                     continue;
                 }
@@ -84,7 +94,7 @@ public sealed class GitHubUpdates
             if (page == 10) throw new IOException("Incomplete GitHub release list.");
         }
         if (!found) throw new IOException("No matching GitHub releases found.");
-        return new(releases, installer);
+        return new(releases, installer) { LatestInstaller=latest };
     }
 
     private static Payload? Asset(JsonElement release, string tag, string name, long maxSize)
@@ -153,7 +163,7 @@ public sealed class GitHubUpdates
     {
         string current = Environment.ProcessPath ?? throw new IOException("Could not locate the running installer.");
         if (!current.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ||
-            FileVersionInfo.GetVersionInfo(current).ProductName != "MCo-op Installer" || update.Version <= Current)
+            FileVersionInfo.GetVersionInfo(current).ProductName != "MCo-op Installer" || !IsUpgrade(update.Version))
             throw new IOException("Use the standalone Windows installer to update.");
         string stage = Path.Combine(Path.GetDirectoryName(current)!, $".mcoop-{Guid.NewGuid():N}.exe");
         try

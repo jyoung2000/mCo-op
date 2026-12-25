@@ -1,0 +1,322 @@
+using System.Diagnostics;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using Microsoft.Win32;
+
+namespace MCoop;
+
+public partial class ContentBrowser : UserControl
+{
+    private readonly Profile profile;
+    private readonly string[] roots;
+    private readonly PackCatalog catalog=new();
+    private readonly SemaphoreSlim art=new(4);
+    private readonly Brush selected=new SolidColorBrush(Color.FromRgb(63,116,49));
+    private readonly Brush active=new SolidColorBrush(Color.FromRgb(70,102,145));
+    private ContentKind kind;
+    private string source=PackCatalog.MR;
+    private CancellationTokenSource search=new(),details=new();
+    private CancellationTokenSource? operation;
+    private List<AddonRelease> releases=[];
+    private AddonRelease? choice;
+    private Window OwnerWindow=>Window.GetWindow(this);
+    public bool Changed { get; private set; }
+
+    public ContentBrowser(Profile p,string[] scanRoots)
+    {
+        InitializeComponent();
+        profile=p;
+        roots=scanRoots;
+        Heading.Text=p.Name;
+        bool modded=p.Loader is "Fabric" or "Forge" or "NeoForge" or "Cleanroom";
+        Mods.IsEnabled=Shaders.IsEnabled=modded;
+        kind=modded?ContentKind.Mod:ContentKind.ResourcePack;
+        if (!modded) Mods.ToolTip=Shaders.ToolTip="Choose a supported modded profile for mods and shaders.";
+        Loaded+=async (_,_)=>{
+            OwnerWindow.Closing+=(_,e)=>
+            {
+                if (operation!=null) { e.Cancel=true; operation.Cancel(); return; }
+                search.Cancel();
+                details.Cancel();
+                CloseWeb();
+            };
+            Query.Focus();
+            await Fetch();
+        };
+    }
+
+    private void State(string message,bool busy=false)
+    {
+        Status.Text=message;
+        Status.ToolTip=message;
+        Progress.Visibility=busy ? Visibility.Visible : Visibility.Hidden;
+    }
+
+    private void Highlight()
+    {
+        Location.Text=$"Minecraft {profile.Game}  •  {profile.Loader}  /  {PackCatalog.DirectoryName(kind)}";
+        Location.ToolTip=Path.Combine(profile.Folder,PackCatalog.DirectoryName(kind));
+        Mods.Background=kind==ContentKind.Mod?selected:Brushes.DimGray;
+        Shaders.Background=kind==ContentKind.Shader?selected:Brushes.DimGray;
+        Packs.Background=kind==ContentKind.ResourcePack?selected:Brushes.DimGray;
+        Mr.Background=source==PackCatalog.MR?active:Brushes.DimGray;
+        Cf.Background=source==PackCatalog.Curse?active:Brushes.DimGray;
+        Pm.Background=source==PackCatalog.Planet?active:Brushes.DimGray;
+        Installed.Background=Files.IsVisible?active:Brushes.DimGray;
+        Hint.Text=kind switch
+        {
+            ContentKind.Mod=>"Only install mods you trust. Mods run code when Minecraft starts. Required downloads are listed before installation.",
+            ContentKind.Shader=>"Use a compatible shader loader. Select the installed shader in Minecraft’s video settings.",
+            _=>"Enable the installed pack in Minecraft under Options → Resource Packs."
+        };
+        FindLoader.Visibility=kind==ContentKind.Shader && profile.Game!="1.12.2" ? Visibility.Visible : Visibility.Collapsed;
+        FindLoader.Content=profile.Loader=="Forge"?"Find Oculus":"Find Iris";
+        Install.Content=kind switch { ContentKind.Mod=>"Install mod",ContentKind.Shader=>"Install shader",_=>"Install resource pack" };
+    }
+
+    private async void LoaderClick(object sender,RoutedEventArgs e)
+    {
+        kind=ContentKind.Mod;
+        source=PackCatalog.MR;
+        Query.Text=profile.Loader=="Forge"?"Oculus":"Iris";
+        await Fetch();
+    }
+    private async void KindClick(object sender,RoutedEventArgs e)
+    {
+        kind=sender==Mods?ContentKind.Mod:sender==Shaders?ContentKind.Shader:ContentKind.ResourcePack;
+        Query.Clear();
+        if (Files.IsVisible) ShowFiles();
+        else await Fetch();
+    }
+    private async void SourceClick(object sender,RoutedEventArgs e)
+    {
+        source=sender==Mr?PackCatalog.MR:sender==Cf?PackCatalog.Curse:PackCatalog.Planet;
+        await Fetch();
+    }
+    private async void QueryKey(object sender,KeyEventArgs e)
+    {
+        if (e.Key==Key.Enter) { e.Handled=true; await Fetch(); }
+    }
+    private async void SearchClick(object sender,RoutedEventArgs e)=>await Fetch();
+
+    private void Reset()
+    {
+        search.Cancel();
+        details.Cancel();
+        CloseWeb();
+        search=new();
+        choice=null;
+        releases=[];
+        Listing.ItemsSource=null;
+        Chosen.Text="Choose a result";
+        Description.Text=FileNameText.Text=Empty.Text="";
+        Preview.Source=null;
+        Versions.Content="Select an item";
+        Versions.IsEnabled=Install.IsEnabled=false;
+        Native.Visibility=Files.Visibility=Site.Visibility=Visibility.Collapsed;
+        Downloaded.Visibility=Visibility.Collapsed;
+    }
+
+    private async Task Fetch()
+    {
+        if (operation!=null) return;
+        Reset();
+        Highlight();
+        var ct=search.Token;
+        if (source==PackCatalog.Planet || source==PackCatalog.Curse && kind!=ContentKind.Mod)
+        {
+            await Browse(ct);
+            return;
+        }
+        Native.Visibility=Visibility.Visible;
+        State($"Searching {source}…",true);
+        try
+        {
+            var results=await catalog.SearchContent(profile,kind,source,Query.Text,ct);
+            if (ct.IsCancellationRequested) return;
+            var list=results.Select(p=>new CatalogResult(p)).ToList();
+            Listing.ItemsSource=list;
+            if (list.Count==0)
+            {
+                Empty.Text="No results. Try another name or source.";
+                State($"Nothing found on {source}.");
+                return;
+            }
+            foreach (var row in list) _=row.LoadArt(catalog,art,ct);
+            Listing.SelectedIndex=0;
+        }
+        catch (Exception ex) { if (!ct.IsCancellationRequested) State($"Search failed. {ex.Message}"); }
+    }
+
+    private async void Pick(object sender,SelectionChangedEventArgs e)
+    {
+        if (Listing.SelectedItem is not CatalogResult row || operation!=null) return;
+        details.Cancel();
+        details=new();
+        var ct=details.Token;
+        Chosen.Text=row.Item.Name;
+        Description.Text=row.Item.Summary;
+        Description.ToolTip=Description.Text;
+        Preview.SetBinding(Image.SourceProperty,new System.Windows.Data.Binding(nameof(row.Art)) { Source=row });
+        Versions.IsEnabled=Install.IsEnabled=false;
+        choice=null;
+        FileNameText.Text="";
+        Versions.Content="Checking versions…";
+        State("Checking Minecraft and loader versions…",true);
+        try
+        {
+            var matches=await catalog.ContentVersions(profile,kind,row.Item,ct);
+            if (ct.IsCancellationRequested) return;
+            releases=matches;
+            if (matches.Count==0)
+            {
+                Versions.Content="No matching release";
+                State($"No matching public file for {profile.Game} {profile.Loader}. Select another result or provider.");
+                return;
+            }
+            Choose(matches[0]);
+            State($"{matches.Count} matching file(s)  •  Select the version to change it.");
+        }
+        catch (Exception ex) { if (!ct.IsCancellationRequested) { Versions.Content="Unavailable"; State(ex.Message); } }
+    }
+
+    private void Choose(AddonRelease file)
+    {
+        choice=file;
+        Versions.Content=(file.Display.Length>32?file.Display[..30]+"…":file.Display)+"  ▼";
+        Versions.ToolTip=file.Display;
+        FileNameText.Text=file.Filename;
+        Versions.IsEnabled=Install.IsEnabled=true;
+    }
+    private void VersionsClick(object sender,RoutedEventArgs e)
+    {
+        var menu=new ContextMenu { PlacementTarget=Versions,MaxHeight=320, Background=Brushes.DarkSlateGray };
+        foreach (var f in releases)
+        {
+            var item=new MenuItem { Header=f.Display,Style=(Style)FindResource("ProfileAction"),ToolTip=f.Filename };
+            item.Click+=(_,_)=>Choose(f);
+            menu.Items.Add(item);
+        }
+        menu.IsOpen=true;
+    }
+
+    private void InstalledClick(object sender,RoutedEventArgs e)=>ShowFiles();
+    private void ShowFiles()
+    {
+        Reset();
+        Files.Visibility=Visibility.Visible;
+        Highlight();
+        try
+        {
+            var files=PackCatalog.InstalledContent(profile,kind);
+            FileList.ItemsSource=files;
+            State($"{files.Length} installed  •  Choose a provider to find more.");
+        }
+        catch (Exception ex) { FileList.ItemsSource=null; State(ex.Message); }
+    }
+    private void FolderClick(object sender,RoutedEventArgs e)
+    {
+        try
+        {
+            var dir=PackCatalog.ContentDirectory(profile,kind);
+            Directory.CreateDirectory(dir);
+            Process.Start(new ProcessStartInfo(dir){UseShellExecute=true});
+        }
+        catch(Exception ex) { State(ex.Message); }
+    }
+
+    private async void LocalClick(object sender,RoutedEventArgs e)
+    {
+        var picker=new OpenFileDialog { Title="Select a file for "+profile.Name,
+            Filter=kind==ContentKind.Mod?"Java mod (*.jar)|*.jar":"Java pack (*.zip)|*.zip",
+            CheckFileExists=true,Multiselect=false };
+        if (picker.ShowDialog(OwnerWindow)==true) await Add(null,picker.FileName);
+    }
+    private async void InstallClick(object sender,RoutedEventArgs e)
+    {
+        if (choice is {} release) await Add(release,null);
+    }
+
+    private async Task Add(AddonRelease? selectedFile,string? local)
+    {
+        if (operation!=null) return;
+        using var cts=new CancellationTokenSource();
+        operation=cts;
+        Sources.IsEnabled=Kinds.IsEnabled=Native.IsEnabled=Local.IsEnabled=Installed.IsEnabled=Site.IsEnabled=Downloaded.IsEnabled=false;
+        Done.Content="Cancel";
+        try
+        {
+            State("Checking the selection and required files…",true);
+            List<AddonRelease> batch=selectedFile==null?[]:await catalog.WithDependencies(profile,selectedFile,cts.Token);
+            cts.Token.ThrowIfCancellationRequested();
+            string list=local??string.Join("\n",batch.Select(f=>f.Filename));
+            var warning=local!=null?"Check the source, game version, loader and dependencies yourself. Local files have no provider checksum.":
+                "Required dependencies are included. Existing files are preserved.";
+            if (!Confirm(list,warning)) { State("Installation canceled."); return; }
+            var progress=new Progress<string>(s=>{if(operation==cts) State(s,true);});
+            var result=await Task.Run(()=>local==null?
+                catalog.InstallContent(profile,roots,batch,progress,cts.Token):
+                catalog.ImportContent(profile,roots,kind,local,cts.Token));
+            Changed|=result.Length!=0;
+            string next=kind switch { ContentKind.Mod=>"Start Minecraft to load the mod.",
+                ContentKind.Shader=>"Enable it in your shader loader’s video settings.",_=>"Enable it in Options → Resource Packs." };
+            State(result.Length==0?"Already installed. No files changed.":$"Installed {result.Length} file(s) in {profile.Name}. {next}");
+            Downloaded.Visibility=Visibility.Collapsed;
+            if (Files.IsVisible) FileList.ItemsSource=PackCatalog.InstalledContent(profile,kind);
+        }
+        catch(OperationCanceledException) when (cts.IsCancellationRequested) { State("Installation canceled."); }
+        catch(Exception ex) { State($"Installation failed. {ex.Message}"); }
+        finally
+        {
+            operation=null;
+            Sources.IsEnabled=Kinds.IsEnabled=Native.IsEnabled=Local.IsEnabled=Installed.IsEnabled=Site.IsEnabled=Downloaded.IsEnabled=true;
+            Done.Content="Done";
+        }
+    }
+
+    private bool Confirm(string list,string warning)
+    {
+        var panel=new DockPanel {Margin=new Thickness(20)};
+        var window=new Window { Title="Review installation",Owner=OwnerWindow,WindowStartupLocation=WindowStartupLocation.CenterOwner,
+            Width=Math.Min(585,OwnerWindow.ActualWidth),Height=Math.Min(435,OwnerWindow.ActualHeight),
+            Background=Background,Foreground=Foreground,Content=panel,Icon=OwnerWindow.Icon,MinWidth=430,MinHeight=290 };
+        var title=new TextBlock { Text="Install in "+profile.Name+"?",Style=(Style)FindResource("Title"),TextTrimming=TextTrimming.CharacterEllipsis };
+        DockPanel.SetDock(title,Dock.Top);
+        panel.Children.Add(title);
+        var actions=new StackPanel {Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};
+        var accept=new Button { Content="Install files",Background=selected,Margin=new Thickness(8,0,0,0) };
+        accept.Click+=(_,_)=>window.DialogResult=true;
+        actions.Children.Add(new Button {Content="Cancel",IsCancel=true});
+        actions.Children.Add(accept);
+        DockPanel.SetDock(actions,Dock.Bottom);
+        panel.Children.Add(actions);
+        var caution=new TextBlock {Text=warning+" Only install content you trust.",Foreground=Brushes.Wheat,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,12,0,12)};
+        DockPanel.SetDock(caution,Dock.Bottom);
+        panel.Children.Add(caution);
+        panel.Children.Add(new ScrollViewer {Content=new TextBlock {Text=list,TextWrapping=TextWrapping.Wrap,Padding=new Thickness(12)},
+            Background=new SolidColorBrush(Color.FromRgb(22,21,27)),Margin=new Thickness(0,14,0,0),VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
+        return window.ShowDialog()==true;
+    }
+    private void CloseClick(object sender,RoutedEventArgs e)
+    {
+        if (operation!=null) { operation.Cancel(); State("Canceling…",true); }
+        else OwnerWindow.Close();
+    }
+}
+
+public partial class MainWindow
+{
+    private async void ContentClick(object sender,RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: Row row } || !row.CanAddContent || scanning!=null || installing || launching) return;
+        var browser=new ContentBrowser(row.Plan.Profile,Roots);
+        var window=Dialog("MCo-op  •  Add content",browser,975,720);
+        window.Width=Math.Min(window.Width,SystemParameters.WorkArea.Width-16);
+        window.MinWidth=760;
+        window.ShowDialog();
+        if (browser.Changed && IsLoaded) await Refresh();
+    }
+}

@@ -1,4 +1,6 @@
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
 using System.Windows.Threading;
 
 namespace MCoop;
@@ -34,27 +36,74 @@ public partial class MainWindow
         retryTimer.Start();
     }
 
-    private async void CheckClick(object sender, RoutedEventArgs e) => await Refresh(check: true);
+    private string? updateError;
+    private string InstallerStatus => updateError!=null ? "Could not check installer updates" :
+        catalog.LatestInstaller==null ? "No verified installer release found" :
+        catalog.Installer!=null ? $"Installer {catalog.Installer.Version} available" :
+        catalog.LatestInstaller < GitHubUpdates.Current ? $"Ahead of stable {catalog.LatestInstaller}" :
+        $"Installer {GitHubUpdates.Current} is up to date";
+
+    private async void CheckClick(object sender, RoutedEventArgs e)
+    {
+        if (installing || launching || scanning!=null) return;
+        await Refresh(check:true);
+        if (!IsLoaded || updateError=="Canceled") return;
+        var surface=new StackPanel { Margin=new Thickness(22) };
+        var window=Dialog("MCo-op  •  Updates",new ScrollViewer {
+            Content=surface, Background=new SolidColorBrush(Color.FromRgb(36,35,42)),
+            VerticalScrollBarVisibility=ScrollBarVisibility.Auto },560,415);
+        void Line(string text,bool heading=false)
+        {
+            var block=new TextBlock { Text=text,TextWrapping=TextWrapping.Wrap, Margin=new Thickness(0,0,0,8) };
+            if (heading) block.Style=(Style)FindResource("Title");
+            else block.Foreground=Brushes.Wheat;
+            surface.Children.Add(block);
+        }
+        Line("Installer updates",true);
+        Line($"Installed   {GitHubUpdates.DisplayVersion}     •     Latest stable   {((updateError==null ? catalog.LatestInstaller : null)?.ToString() ?? "Unknown")}");
+        Line(InstallerStatus);
+        if (updateError!=null) Line(updateError);
+        else
+        {
+            Line("MCo-op mod",true);
+            int count=result.Plans.Count(p=>p.CanUpdate);
+            Line(count==0 ? "No newer mod builds found for installed profiles." : $"{count} profile(s) have an update. Choose Update all in the library.");
+            Line(string.Join("     •     ",catalog.Mods.GroupBy(m=>m.Game).Select(g=>$"{g.Key}   v{g.Max(m=>m.Version)}")));
+        }
+        var buttons=new StackPanel { Orientation=Orientation.Horizontal, HorizontalAlignment=HorizontalAlignment.Right, Margin=new Thickness(0,10,0,0) };
+        var done=new Button { Content="Done", IsCancel=true, MinWidth=95 };
+        buttons.Children.Add(done);
+        if (updateError==null && catalog.Installer is {} next)
+        {
+            var apply=new Button { Content=$"Update installer {next.Version}", Margin=new Thickness(8,0,0,0),
+                Background=new SolidColorBrush(Color.FromRgb(64,119,44)) };
+            apply.Click+=(_,_)=>window.DialogResult=true;
+            buttons.Children.Add(apply);
+        }
+        surface.Children.Add(buttons);
+        if (window.ShowDialog()==true) SelfUpdateClick(this,new RoutedEventArgs());
+    }
 
     private async Task CheckGitHub(CancellationToken token)
     {
+        updateError=null;
         UpdateStatus.Text = "Checking GitHub for installer and mod updates…";
         try
         {
             catalog = await github.CheckAsync(token);
             var available = catalog.Mods.Select(r => r.Version).Distinct().OrderDescending();
-            UpdateStatus.Text = $"GitHub checked at {DateTime.Now:t}  •  MCo-op {string.Join(", ", available)}" +
-                (catalog.Installer == null ? "  •  Installer up to date" : "  •  Installer update available");
+            UpdateStatus.Text = $"{InstallerStatus}  •  MCo-op {string.Join(", ", available)}  •  Checked {DateTime.Now:t}";
         }
         catch (Exception ex)
         {
+            updateError=token.IsCancellationRequested ? "Canceled" : ex.Message;
             string mode = catalog == UpdateCatalog.Bundled ? "Bundled builds available" : "Keeping last checked releases";
             UpdateStatus.Text = (token.IsCancellationRequested ? "Check canceled" : "GitHub unavailable") + $"  •  {mode}";
             UpdateStatus.ToolTip = ex.Message;
             if (token.IsCancellationRequested) throw;
             return;
         }
-        UpdateStatus.ToolTip = string.Join("\n", catalog.Mods.Select(m => $"{m.Game} • {string.Join(" / ", m.Loaders.Keys)} • {m.Version}"));
+        UpdateStatus.ToolTip = $"Installed {GitHubUpdates.DisplayVersion}  •  Latest stable {catalog.LatestInstaller?.ToString() ?? "unknown"}\n" + string.Join("\n", catalog.Mods.Select(m => $"{m.Game} • {string.Join(" / ", m.Loaders.Keys)} • {m.Version}"));
     }
 
     private void UpdateButtons()

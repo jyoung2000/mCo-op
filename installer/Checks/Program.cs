@@ -241,6 +241,7 @@ try
     IntegratedChecks.Run(root, Check, Reject);
     await PackChecks.Run(root, Check, Reject);
     await ImportChecks.Run(root, Check, Reject);
+    await ContentChecks.Run(root, Check);
     DiscoveryChecks.Run(root, Check);
     foreach (var row in Scanner.Scan([matrix]).Plans)
     {

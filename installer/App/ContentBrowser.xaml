@@ -1,0 +1,82 @@
+<UserControl x:Class="MCoop.ContentBrowser" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Background="#222127" Foreground="#FFF8EC" FontSize="14">
+ <Grid Margin="18,15">
+  <Grid.RowDefinitions>
+   <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+   <RowDefinition Height="*"/><RowDefinition Height="Auto"/>
+  </Grid.RowDefinitions>
+  <DockPanel Margin="0,0,0,12">
+   <Button DockPanel.Dock="Right" Name="Local" Content="Import file…" Click="LocalClick" Background="#674D82" Margin="8,0,0,0"/>
+   <Button DockPanel.Dock="Right" Name="Installed" Content="Installed" Click="InstalledClick"/>
+   <StackPanel VerticalAlignment="Center">
+    <TextBlock Name="Heading" TextTrimming="CharacterEllipsis" Style="{StaticResource Title}"/>
+    <TextBlock Name="Location" Foreground="#FFE099" TextTrimming="CharacterEllipsis" Margin="0,3,0,0"/>
+   </StackPanel>
+  </DockPanel>
+  <UniformGrid Grid.Row="1" Columns="3" Name="Kinds">
+   <Button Name="Mods" Content="Mods" Click="KindClick" Margin="0,0,4,0"/>
+   <Button Name="Shaders" Content="Shaders" Click="KindClick" Margin="2,0,2,0"/>
+   <Button Name="Packs" Content="Resource packs" Click="KindClick" Margin="4,0,0,0"/>
+  </UniformGrid>
+  <DockPanel Grid.Row="2" Margin="0,10,0,12" Name="Sources">
+   <Button Name="Mr" Content="Modrinth" Click="SourceClick" Padding="8,3" Margin="0,0,4,0"/>
+   <Button Name="Cf" Content="CurseForge" Click="SourceClick" Padding="8,3" Margin="0,0,4,0"/>
+   <Button Name="Pm" Content="Planet Minecraft" Click="SourceClick" Padding="8,3" Margin="0,0,10,0"/>
+   <Button DockPanel.Dock="Right" Content="Search" Click="SearchClick" AutomationProperties.Name="Search content" Background="#416998" Margin="6,0,0,0"/>
+   <Grid>
+    <TextBox Name="Query" AutomationProperties.Name="Content search" MaxLength="120" KeyDown="QueryKey" Padding="9,4" FontSize="15"
+       Background="#16151A" Foreground="#FFF8EC" BorderBrush="#66646F" BorderThickness="2" CaretBrush="White" VerticalContentAlignment="Center"/>
+    <TextBlock IsHitTestVisible="False" VerticalAlignment="Center" Margin="12,0" Text="Search by name…" Foreground="#BABBC8">
+     <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers>
+      <DataTrigger Binding="{Binding Text, ElementName=Query}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+     </Style.Triggers></Style></TextBlock.Style>
+    </TextBlock>
+   </Grid>
+  </DockPanel>
+  <Grid Grid.Row="3" Name="Native">
+   <Grid.ColumnDefinitions><ColumnDefinition Width="5*"/><ColumnDefinition Width="4*" MinWidth="310"/></Grid.ColumnDefinitions>
+   <ListBox Name="Listing" AutomationProperties.Name="Content results" Style="{StaticResource CatalogRows}" SelectionChanged="Pick"/>
+   <TextBlock Name="Empty" TextWrapping="Wrap" Margin="24" Foreground="#D1CCDB" VerticalAlignment="Center" HorizontalAlignment="Center" TextAlignment="Center"/>
+   <Border Grid.Column="1" Margin="12,0,0,0" Background="#302F36" Padding="14">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+     <StackPanel>
+      <DockPanel Margin="0,0,0,10">
+       <Image Name="Preview" Width="64" Height="64" Margin="0,0,12,0" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+       <TextBlock Name="Chosen" TextWrapping="Wrap" Style="{StaticResource Title}" FontSize="18"/>
+      </DockPanel>
+      <TextBlock Name="Description" Foreground="#DFDFEA" TextWrapping="Wrap" MaxHeight="81" TextTrimming="CharacterEllipsis"/>
+      <TextBlock Text="Version" Foreground="#FFE099" Margin="0,14,0,5"/>
+      <Button Name="Versions" Click="VersionsClick" AutomationProperties.Name="Content version" Padding="5,3" FontSize="13" IsEnabled="False" Content="Select an item"/>
+      <TextBlock Name="FileNameText" Margin="0,6" Foreground="#CFCEDC" TextWrapping="Wrap" FontSize="12"/>
+      <Button Name="Install" Content="Install" Background="#40772C" Margin="0,6,0,10" Click="InstallClick" IsEnabled="False"/>
+      <TextBlock Name="Hint" Foreground="#FFE3AE" TextWrapping="Wrap" FontSize="13" LineHeight="18"/>
+      <Button Name="FindLoader" Visibility="Collapsed" Click="LoaderClick" Background="#466783" Margin="0,10,0,0"/>
+     </StackPanel>
+    </ScrollViewer>
+   </Border>
+  </Grid>
+  <DockPanel Grid.Row="3" Name="Files" Visibility="Collapsed">
+   <Button Name="OpenDir" DockPanel.Dock="Bottom" Click="FolderClick" Content="Open folder" HorizontalAlignment="Right" Margin="0,8,0,0"/>
+   <ListBox Name="FileList" AutomationProperties.Name="Installed files" Background="#16151C" Foreground="#FBF5E8"
+            FontFamily="Consolas" FontSize="15" BorderThickness="0" Padding="10"/>
+  </DockPanel>
+  <DockPanel Name="Site" Grid.Row="3" Visibility="Collapsed">
+   <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+    <Button Name="WebBack" Content="←" AutomationProperties.Name="Back to previous page" Click="WebBackClick" Padding="9,1" MinHeight="32"/>
+    <Button DockPanel.Dock="Right" Name="External" Click="ExternalClick" Content="Open in browser" MinHeight="32" Padding="8,1"/>
+    <TextBlock Name="SiteName" Margin="9,0" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="#FEDB9F"/>
+   </DockPanel>
+   <Grid Name="WebSlot" Background="#19191E">
+    <TextBlock Text="Use Open in browser if this site needs verification, then choose Import file…" Margin="25" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap"/>
+   </Grid>
+  </DockPanel>
+  <DockPanel Grid.Row="4" Margin="0,12,0,0">
+   <Button Name="Done" DockPanel.Dock="Right" Content="Done" MinWidth="88" Click="CloseClick" Margin="8,0,0,0"/>
+   <Button Name="Downloaded" DockPanel.Dock="Right" Visibility="Collapsed" Click="DownloadedClick" Content="Install download…" Background="#40772C" Margin="8,0,0,0"/>
+   <StackPanel VerticalAlignment="Center">
+    <TextBlock Name="Status" AutomationProperties.LiveSetting="Polite" Foreground="#FFF1D4" TextWrapping="Wrap" MaxHeight="54"/>
+    <ProgressBar Name="Progress" IsIndeterminate="True" Height="4" Background="#17161B" Foreground="#85D875" Visibility="Hidden" Margin="0,4,0,0"/>
+   </StackPanel>
+  </DockPanel>
+ </Grid>
+</UserControl>

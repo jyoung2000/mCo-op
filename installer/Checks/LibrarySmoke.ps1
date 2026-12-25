@@ -119,6 +119,33 @@ try {
     $gui = Start-Process $app -PassThru
     $null = $gui.WaitForInputIdle(30000)
     $null = Find-UI "Launch · $profileName"
+    Click-UI 'Check updates'
+    $null = Find-UI 'Installer updates'
+    Click-UI 'Done'
+    Write-Host 'PASS explicit installer update result and return to library'
+    Click-UI "Add content · $profileName"
+    $null = Find-UI 'Content search'
+    $null = Find-UI 'Import file…'
+    Click-UI 'Installed'
+    $null = Find-UI 'Installed files'
+    $null = Find-UI 'MCo-op-0.1.4.jar'
+    Click-UI 'Shaders'
+    Click-UI 'Modrinth'
+    $null = Find-UI 'Find Iris'
+    Type-UI 'Content search' 'Complementary'
+    Click-UI 'Search content'
+    Click-UI 'Resource packs'
+    Type-UI 'Content search' 'Faithful'
+    Click-UI 'Search content'
+    Click-UI 'Mods'
+    Click-UI 'CurseForge'
+    Type-UI 'Content search' 'AppleSkin'
+    Click-UI 'Search content'
+    Click-UI 'Planet Minecraft'
+    $null = Find-UI 'Open in browser'
+    Click-UI 'Done'
+    $null = Find-UI "Launch · $profileName"
+    Write-Host 'PASS per-instance content dialog, installed files, provider controls, shaders and resource packs'
     $link = 'https://www.technicpack.net/modpack/tekkit-2.1935271'
     Type-UI 'Search profiles' $link
     Click-UI 'Import link'

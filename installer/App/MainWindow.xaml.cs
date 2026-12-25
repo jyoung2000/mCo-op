@@ -66,6 +66,8 @@ public partial class MainWindow : Window
         public Visibility GameVisibility => Session == null ? Visibility.Collapsed : Visibility.Visible;
         public Visibility LaunchVisibility => (Plan.HasMod || Plan.CanLaunch) && Session == null ? Visibility.Visible : Visibility.Collapsed;
         public Visibility OptionsVisibility => (Plan.HasMod || BuiltIn) && Session == null ? Visibility.Visible : Visibility.Collapsed;
+        public string ContentName => $"Add content · {Name}";
+        public bool CanAddContent => Session==null && !Plan.SharedFolder && Profile.SetupIssue==null;
         public string OptionsName => $"Manage MCo-op · {Name}";
         public Visibility FileVisibility => Session != null || (Plan.State == State.Different && !Plan.NeedsRepair) || (Plan.CanLaunch && !Plan.CanInstall)
             ? Visibility.Collapsed : Visibility.Visible;
@@ -98,9 +100,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         ConfigureHost();
         Title = $"MCo-op Installer {GitHubUpdates.Current}";
-        var version = typeof(MainWindow).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute),false)
-            .OfType<System.Reflection.AssemblyInformationalVersionAttribute>().FirstOrDefault()?.InformationalVersion.Split('+')[0];
-        VersionBadge.Text = $"{version ?? GitHubUpdates.Current.ToString()}  •  JAVA EDITION";
+        VersionBadge.Text = $"{GitHubUpdates.DisplayVersion}  •  JAVA EDITION";
         if (!AutoInstall) AutoNotice.Text = "Manual installation • Choose the profiles you want to set up.";
         Background = PixelArt.Dirt();
         Scenery.Source = PixelArt.Landscape();

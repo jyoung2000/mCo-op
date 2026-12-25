@@ -1,6 +1,6 @@
 # MCo-op Installer for Windows
 
-**Test branch.** See [preview 3](Preview.md) for direct pack links and Modrinth, Feed The Beast, Technic and CurseForge support. On startup the preview installs MCo-op in compatible existing profiles across launchers. Use `--manual-install` to review first-time installs yourself. The following instructions describe stable 0.1.8.
+**Test branch.** See [preview 4](Preview.md) for installer update checks and per-instance mods, shaders and resource packs. The launcher supports Modrinth, CurseForge and Planet Minecraft alongside the modpack browser. On startup the preview installs MCo-op in compatible existing profiles across launchers. Use `--manual-install` to review first-time installs yourself. The following instructions describe stable 0.1.8.
 
 Run [MCo-op Installer 0.1.8](https://github.com/jyoung2000/mCo-op/releases/download/installer-v0.1.8/MCo-op-Installer.exe) on Windows 10 or 11 x64. It includes the .NET runtime, [MCo-op 0.1.4 for 26.3 and 0.1.1 for older versions](https://github.com/jyoung2000/mCo-op/releases) and matching Fabric API builds. It works offline. The mod itself can download native libraries when first used.
 

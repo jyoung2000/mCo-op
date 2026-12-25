@@ -79,5 +79,36 @@
    <Setter Property="VerticalAlignment" Value="Center"/>
    <Setter Property="Effect"><Setter.Value><DropShadowEffect ShadowDepth="2" Direction="315" BlurRadius="0"/></Setter.Value></Setter>
   </Style>
+  <Style x:Key="CatalogRows" TargetType="ListBox">
+    <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    <Setter Property="Background" Value="#16151C"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="ItemContainerStyle"><Setter.Value>
+     <Style TargetType="ListBoxItem">
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
+       <Border x:Name="Card" Padding="9" Margin="3,2" Background="#313039" BorderBrush="#46434E" BorderThickness="2">
+        <ContentPresenter/>
+       </Border>
+       <ControlTemplate.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Card" Property="BorderBrush" Value="#F4D59F"/></Trigger>
+        <Trigger Property="IsSelected" Value="True"><Setter TargetName="Card" Property="BorderBrush" Value="#A8D584"/><Setter TargetName="Card" Property="Background" Value="#324238"/></Trigger>
+       </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+     </Style>
+    </Setter.Value></Setter>
+    <Setter Property="ItemTemplate"><Setter.Value>
+     <DataTemplate>
+      <DockPanel>
+       <Image Source="{Binding Art}" Width="52" Height="52" Margin="0,0,10,0"/>
+       <StackPanel VerticalAlignment="Center">
+        <TextBlock Text="{Binding Item.Name}" FontWeight="Bold" FontSize="15" Foreground="White" TextTrimming="CharacterEllipsis"/>
+        <TextBlock Text="{Binding Byline}" Foreground="#F9D79A" FontSize="12" Margin="0,3"/>
+        <TextBlock Text="{Binding Item.Summary}" Foreground="#D0D1D5" FontSize="12" TextTrimming="CharacterEllipsis"/>
+       </StackPanel>
+      </DockPanel>
+     </DataTemplate>
+    </Setter.Value></Setter>
+  </Style>
  </Application.Resources>
 </Application>

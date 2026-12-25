@@ -1,0 +1,125 @@
+using System.IO.Compression;
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using MCoop;
+
+internal static class ContentChecks
+{
+    private static byte[] Zip(params (string path,string text)[] entries)
+    {
+        using var bytes=new MemoryStream();
+        using(var zip=new ZipArchive(bytes,ZipArchiveMode.Create,true))
+        foreach(var (path,text) in entries)
+        {
+            using var s=zip.CreateEntry(path).Open();
+            s.Write(Encoding.UTF8.GetBytes(text));
+        }
+        return bytes.ToArray();
+    }
+    private static byte[] Fabric(string id)=>Zip(("fabric.mod.json",JsonSerializer.Serialize(new { id,version="1.0.0" })));
+
+    private sealed class Provider : HttpMessageHandler
+    {
+        internal readonly byte[] Mod=Fabric("sample"), Library=Fabric("samplelib");
+        internal bool Corrupt;
+        private static object Version(string id,string key,byte[] body,string loader="fabric",string game="1.21.1")=>new
+        {
+            id,project_id=key,game_versions=new[]{game},loaders=new[]{loader},version_type="release",version_number="1.0",
+            files=new[]{new {primary=true,filename=key+".jar",url="https://cdn.modrinth.com/"+key,size=body.Length,
+                hashes=new { sha512=Convert.ToHexString(SHA512.HashData(body)) }}},
+            dependencies=key=="a" ? new[]{new {project_id="b",version_id="pinned",dependency_type="required"},
+                new {project_id="ignored",version_id="",dependency_type="optional"}} : []
+        };
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            object item=request.RequestUri!.AbsolutePath switch
+            {
+                "/v2/search"=>new {hits=new[]{new{project_id="a",project_type="mod",title="Example"}}},
+                "/v2/project/a/version"=>new[]{Version("bad","a",Mod,"forge"),Version("old","a",Mod,"fabric","1.20.1"),Version("good","a",Mod)},
+                "/v2/project/b/version"=>new[]{Version("wrong","b",Library),Version("pinned","b",Library)},
+                "/a"=>Mod,
+                "/b"=>Corrupt?new byte[Library.Length]:Library,
+                "/public/curseforge/mods/search/popular"=>new {status="success",mods=new[]{new{id=5,name="Demo CF"}}},
+                "/public/mod/5/versions/1.21.1/fabric"=>new {versions=new[]{new{id=87,name="other.jar",version="1",type="release",
+                    url="https://edge.forgecdn.net/a",sha1=Convert.ToHexString(SHA1.HashData(Mod)),size=Mod.Length,
+                    targets=new[]{new{type="game",name="minecraft",version="1.21.1"},new{type="modloader",name="fabric",version="Fabric"}}}}},
+                _=>throw new Exception("Unexpected content request "+request.RequestUri)
+            };
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) {Content=new ByteArrayContent(item as byte[]??JsonSerializer.SerializeToUtf8Bytes(item))});
+        }
+    }
+
+    public static async Task Run(string root,Action<bool,string> check)
+    {
+        var parent=Path.Combine(root,"content","PrismLauncher");
+        var type=PrismInstances.Modded.Single(t=>t.Game=="1.21.1" && t.Loader=="Fabric");
+        Profile Make(string name,InstanceType preset) => Scanner.Scan([PrismInstances.Create(parent,name,preset)]).Plans.Single().Profile;
+        var main=Make("Content main",type);
+        var separate=Make("Content other",type);
+        var vanilla=Make("Content vanilla",PrismInstances.Vanilla);
+        string[] roots=[parent];
+        var provider=new Provider();
+        using var http=new HttpClient(provider);
+        var catalog=new PackCatalog(http);
+        var ct=CancellationToken.None;
+        async Task Denied(Func<Task> action)
+        {
+            try { await action(); }
+            catch (Exception e) when(e is IOException or InvalidDataException or OperationCanceledException)
+                { check(true,"denied"); return; }
+            throw new Exception("Unsafe content operation was accepted.");
+        }
+        var mr=(await catalog.SearchContent(main,ContentKind.Mod,PackCatalog.MR,"Demo",ct)).Single();
+        var selected=(await catalog.ContentVersions(main,ContentKind.Mod,mr,ct)).Single();
+        var batch=await catalog.WithDependencies(main,selected,ct);
+        check(selected.Id=="good" && batch.Count==2 && batch.Last().Id=="pinned","wrong dependency, loader or Minecraft filter");
+        provider.Corrupt=true;
+        await Denied(()=>catalog.InstallContent(main,roots,batch,null,ct));
+        check(!File.Exists(Path.Combine(main.Mods,"a.jar")),"partial install on dependency failure");
+        provider.Corrupt=false;
+        await Denied(()=>catalog.InstallContent(main,roots,batch,null,new CancellationToken(true)));
+        await Denied(()=>catalog.InstallContent(main,roots,[selected with { Filename="../bad.jar" }],null,ct));
+        await Denied(()=>catalog.InstallContent(main,roots,[selected with { Game="26.3" }],null,ct));
+        await Denied(()=>catalog.InstallContent(main,roots,[selected with {Url="https://localhost/demo"}],null,ct));
+        check((await catalog.InstallContent(main,roots,batch,null,ct)).Length==2,"dependency installation");
+        check((await catalog.InstallContent(main,roots,batch,null,ct)).Length==0,"reinstalled identical file");
+        check(PackCatalog.InstalledContent(main,ContentKind.Mod).Contains("b.jar") &&
+            !PackCatalog.InstalledContent(separate,ContentKind.Mod).Contains("b.jar"),"cross instance writes");
+        var cf=(await catalog.SearchContent(separate,ContentKind.Mod,PackCatalog.Curse,"Demo",ct)).Single();
+        var choice=(await catalog.ContentVersions(separate,ContentKind.Mod,cf,ct)).Single();
+        check((await catalog.InstallContent(separate,roots,[choice],null,ct)).Single()=="other.jar","CurseForge file");
+        await Denied(()=>catalog.InstallContent(main,roots,[choice],null,ct)); // identical mod ID in another file
+        string Local(string file,byte[] bytes)
+        {
+            var path=Path.Combine(root,file);
+            File.WriteAllBytes(path,bytes);
+            return path;
+        }
+        var shader=Local("Sky.zip",Zip(("shaders/shadow.fsh","test")));
+        var resource=Local("Grass.zip",Zip(("pack.mcmeta","{\"pack\":{}}"),("assets/demo/readme.txt","demo")));
+        await catalog.ImportContent(main,roots,ContentKind.Shader,shader,ct);
+        await catalog.ImportContent(vanilla,roots,ContentKind.ResourcePack,resource,ct);
+        check(File.Exists(Path.Combine(main.Folder,"shaderpacks","Sky.zip")) &&
+            File.Exists(Path.Combine(vanilla.Folder,"resourcepacks","Grass.zip")),"pack destinations");
+        await Denied(()=>catalog.ImportContent(main,roots,ContentKind.ResourcePack,shader,ct));
+        await Denied(()=>catalog.ImportContent(main,roots,ContentKind.Shader,resource,ct));
+        await Denied(()=>catalog.ImportContent(main,roots,ContentKind.Shader,Local("escape.zip",Zip(("../escape",""),("shaders/file.fsh",""))),ct));
+        await Denied(()=>catalog.ImportContent(vanilla,roots,ContentKind.Mod,Local("Vanilla.jar",Fabric("test")),ct));
+        await Denied(()=>catalog.ImportContent(main,roots,ContentKind.Mod,Local("wrong.jar",Zip(("META-INF/mods.toml","modId='test'"))),ct));
+        await Denied(()=>catalog.ImportContent(main,roots,ContentKind.Mod,Local("standalone.jar",Fabric("e4mc")),ct));
+        var held=Path.Combine(Directory.CreateDirectory(Path.Combine(main.Folder,"logs")).FullName,"latest.log");
+        using (File.Open(held,FileMode.Create,FileAccess.ReadWrite,FileShare.None))
+            await Denied(()=>catalog.ImportContent(main,roots,ContentKind.ResourcePack,resource,ct));
+        var old=File.ReadAllBytes(Path.Combine(main.Folder,"shaderpacks","Sky.zip"));
+        await Denied(()=>catalog.ImportContent(main,roots,ContentKind.Shader,Local("Sky.zip",Zip(("shaders/x.fsh","different"))),ct));
+        check(old.SequenceEqual(File.ReadAllBytes(Path.Combine(main.Folder,"shaderpacks","Sky.zip"))),"overwrite");
+        check(!Directory.Exists(vanilla.Mods) && !Directory.EnumerateDirectories(main.Folder,".mcoop-content-*").Any() &&
+            Scanner.Scan(roots,only:main).Plans.Single().CanLaunch,"unsafe files or changed MCo-op");
+        check(PackCatalog.SearchPage(PackCatalog.Planet,ContentKind.Mod,"Furniture & More").AbsolutePath=="/mods/tag/furniture-more/" &&
+              PackCatalog.SearchPage(PackCatalog.Planet,ContentKind.Shader,"").AbsolutePath=="/texture-packs/tag/shaders/","Planet Minecraft routing");
+        Console.WriteLine("PASS per-instance mods, dependency pins, shaders, resource packs, imports, checksums, locks and rollback");
+    }
+}

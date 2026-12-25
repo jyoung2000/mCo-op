@@ -89,6 +89,14 @@ internal static class UpdateChecks
         check(catalog.Mods.Single(r => r.Game == "1.20.1").Version.ToString() == "1.0.2", "Forge/Fabric line");
         check(catalog.Mods.Single(r => r.Loaders.ContainsKey("Cleanroom")).Version.ToString() == "0.3.1", "Cleanroom line");
         check(catalog.Mods.Single(r => r.Game == "1.12.2" && r.Loaders.ContainsKey("Forge")).Version.ToString() == "0.3.0", "Forge line");
+        check(catalog.LatestInstaller?.ToString()=="1.2.3", "latest stable installer omitted");
+        var stable=new FakeGitHub { Bytes=[1,2,3] };
+        stable.Publish($"installer-v{GitHubUpdates.Current}", "MCo-op-Installer.exe",preview:false);
+        using var stableClient=new HttpClient(stable);
+        var same=await new GitHubUpdates(stableClient).CheckAsync();
+        check(same.LatestInstaller==GitHubUpdates.Current &&
+            (same.Installer!=null)==GitHubUpdates.DisplayVersion.Contains('-'), "stable release must supersede its own preview");
+        check(!GitHubUpdates.IsUpgrade(new Version(0,0,1)), "installer downgrade");
         check(api.Downloads == 0, "automatic check downloaded a binary");
 
         var parent = Directory.CreateDirectory(Path.Combine(root, "updates")).FullName;

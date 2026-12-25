@@ -177,7 +177,7 @@ public sealed class Scanner
         Parallel.For(0, targets.Count, new ParallelOptions { MaxDegreeOfParallelism = 3, CancellationToken = token }, i =>
         {
             var (p, shared) = targets[i];
-            plans[i] = Installer.Inspect(p, shared, token, catalog);
+            plans[i] = Installer.Inspect(p, shared, token, catalog) with { SharedFolder = shared };
             progress?.Report($"Checked {Interlocked.Increment(ref complete)} of {targets.Count} profiles");
         });
         return new(plans.OrderByDescending(p => p.CanLaunch)

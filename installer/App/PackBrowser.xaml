@@ -34,33 +34,9 @@
   </StackPanel>
   <Grid Grid.Row="2">
    <Grid.ColumnDefinitions><ColumnDefinition Width="5*"/><ColumnDefinition Width="4*" MinWidth="280"/></Grid.ColumnDefinitions>
-   <ListBox Name="Listing" Background="#16151C" Foreground="White" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+   <ListBox Name="Listing" Style="{StaticResource CatalogRows}" Background="#16151C" Foreground="White" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
     SelectionChanged="Pick" HorizontalContentAlignment="Stretch" AutomationProperties.Name="Pack search results">
-    <ListBox.ItemContainerStyle>
-     <Style TargetType="ListBoxItem">
-      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
-       <Border x:Name="Card" Padding="9" Margin="3,2" Background="#313039" BorderBrush="#46434E" BorderThickness="2">
-        <ContentPresenter/>
-       </Border>
-       <ControlTemplate.Triggers>
-        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Card" Property="BorderBrush" Value="#F4D59F"/></Trigger>
-        <Trigger Property="IsSelected" Value="True"><Setter TargetName="Card" Property="BorderBrush" Value="#A8D584"/><Setter TargetName="Card" Property="Background" Value="#324238"/></Trigger>
-       </ControlTemplate.Triggers>
-      </ControlTemplate></Setter.Value></Setter>
-     </Style>
-    </ListBox.ItemContainerStyle>
-    <ListBox.ItemTemplate>
-     <DataTemplate>
-      <DockPanel>
-       <Image Source="{Binding Art}" Width="52" Height="52" Margin="0,0,10,0"/>
-       <StackPanel VerticalAlignment="Center">
-        <TextBlock Text="{Binding Item.Name}" FontWeight="Bold" FontSize="15" Foreground="White" TextTrimming="CharacterEllipsis"/>
-        <TextBlock Text="{Binding Byline}" Foreground="#F9D79A" FontSize="12" Margin="0,3"/>
-        <TextBlock Text="{Binding Item.Summary}" Foreground="#D0D1D5" FontSize="12" TextTrimming="CharacterEllipsis"/>
-       </StackPanel>
-      </DockPanel>
-     </DataTemplate>
-    </ListBox.ItemTemplate>
+
    </ListBox>
    <Border Grid.Column="1" Background="#302F36" Padding="14" Margin="12,0,0,0">
     <ScrollViewer VerticalScrollBarVisibility="Auto">

@@ -1,4 +1,4 @@
-# MCo-op launcher 0.1.9 preview 3 for Windows x64
+# MCo-op launcher 0.1.9 preview 4 for Windows x64
 
 This unsigned test build includes an instance editor and the official portable Prism Launcher 12.0.0. There is no separate Prism installation step. The stable installer remains on 0.1.8.
 
@@ -9,6 +9,18 @@ This unsigned test build includes an instance editor and the official portable P
 3. Choose **+ New instance** or **Modpacks**. Keep **MCo-op library** selected for the integrated experience. Use the search box to find an instance by name, version, loader or launcher. The colored cards show the game, loader, status and available actions.
 4. Click **Launch**. First play requires internet for game files, loader dependencies and Java if needed. Complete any remaining setup in the panel. If setup returns to the library without launching, click **Launch** again. Minecraft opens in its own game window.
 5. Close Minecraft before making changes. Choose **••• → Edit instance…** to open the editor inside MCo-op. Closing the editor refreshes your cards. Keep MCo-op open during play to use **Stop** or **Force quit**. Force quitting may lose unsaved progress.
+
+## Installer updates
+
+Choose **Check updates** to compare the installed launcher with the latest verified stable installer on GitHub. The results also show MCo-op versions and profiles with updates. Choose **Update installer** if offered. The installer verifies the download, keeps a backup and restarts. A stable release supersedes a preview with the same version number. Test artifacts do not enter the stable update feed.
+
+## Adding content to one instance
+
+1. Close the game and choose **+ Content** on its card. The instance name, Minecraft version, loader and destination appear at the top. Use **Installed** to inspect files in the selected category.
+2. Select **Mods**, **Shaders** or **Resource packs**. **Modrinth** offers all three. **CurseForge** offers mod search through the Modpacks.ch catalog and opens its website for the other categories. Select a result and check its version. Only install files you trust.
+3. For a direct download, choose **Install**, review the files and select **Install files**. The launcher checks the published sizes and hashes, adds required mod dependencies where available and preserves existing files. It cannot guarantee mod interoperability. A missing compatible dependency, a conflicting mod ID or a damaged file can block installation.
+4. **Planet Minecraft** uses a tag search on the creator site. The website panel uses Microsoft Edge WebView2. Choose a Java Edition file for your game and loader. For completed in-panel downloads use **Install download…**. If a site needs verification, a separate browser or another source, use **Open in browser**, then **Import file…**. Imported files have no catalog checksum or automatic dependency resolution. The launcher checks archive structure and loader metadata where available.
+5. Mods go into `mods`, shader ZIPs into `shaderpacks` and resource ZIPs into `resourcepacks`. Enable resource packs under **Options → Resource Packs**. Install a compatible shader loader such as Iris first and select the shader in video settings. Shader and resource packs remain ZIPs. Vanilla profiles only offer resource packs.
 
 ## Choosing an instance
 
