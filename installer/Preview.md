@@ -1,4 +1,4 @@
-# MCo-op Launcher 0.1.12 for Windows x64
+# MCo-op Launcher 0.1.14 for Windows x64
 
 This unsigned build includes MCo-op 0.1.7 for Java 26.3, an instance editor and portable Prism Launcher 12.0.0. There is no separate Prism installation step.
 
@@ -12,9 +12,13 @@ This unsigned build includes MCo-op 0.1.7 for Java 26.3, an instance editor and 
 4. Click **Launch**. First play requires internet for game files, loader dependencies and Java if needed. Complete any remaining setup in the panel. If setup returns to the library without launching, click **Launch** again. Minecraft opens in its own game window.
 5. Close Minecraft before making changes. Choose **••• → Edit instance…** to open the editor inside MCo-op. Closing the editor refreshes your cards. Keep MCo-op open during play to use **Stop** or **Force quit**. Force quitting may lose unsaved progress.
 
+## New in 0.1.14
+
+Filter the library by Minecraft version or check several versions under **New instance > Start fresh > Custom** to create separate profiles. In **Tweaks**, preview creator screenshots before downloading shaders or texture packs. Check the release and Minecraft version for each target before confirming a multi-version download.
+
 ## Shared Tweaks
 
-Open **Tweaks** and choose a closed instance. Pick **All versions** for common settings, keybinds and shaders, or **Only** the selected Minecraft version to override them. Click a keycap and press a key, or use its arrow for mouse buttons. Unchecked settings keep their current values unless inherited from a shared preset.
+Open **Tweaks** and choose a closed instance. Pick **Shared defaults** for common settings, keybinds and shaders, or check individual Minecraft versions to override them. Click a keycap and press a key, or use its arrow for mouse buttons. Unchecked settings keep their current values unless inherited from a shared preset.
 
 In **Shaders** or **Texture packs**, download a compatible ZIP or select one already installed. Texture choices apply to the selected Minecraft version and replace external packs in the active list. Review Iris or Oculus and any required dependencies before installing. Without a supported loader the launcher leaves shader settings alone.
 
