@@ -11,6 +11,12 @@ Run [MCo-op Launcher 0.1.12](https://github.com/jyoung2000/mCo-op/releases/downl
 
 **Launch** rechecks the profile and uses your own launcher and account. Standard Prism and MultiMC instances launch by folder ID. Modern Modrinth uses its instance ID and ATLauncher uses the instance name. If prompted, locate your trusted launcher executable. For Minecraft Launcher, CurseForge, older Modrinth profiles or folders without a usable instance ID, choose the displayed profile inside the launcher and press **Play**.
 
+## Pack previews in 0.1.13
+
+Open **Tweaks**, choose **Shaders** or **Texture packs**, then open downloads. Pick a Modrinth project and browse its screenshots with the arrows or **Enlarge** before installing. These are creator images for the project. The selected version and your own hardware may look different.
+
+The launcher can save a screenshot alongside its local Tweaks cache after installation. Pick an installed ZIP in the dropdown to inspect it before choosing **Use**. For uncached ZIPs the launcher checks for an embedded preview, labels pack icons separately and indicates when no image is available.
+
 ## Shared Tweaks
 
 Open **Tweaks** and choose a closed instance. Pick **All versions** for common settings, keybinds and shaders, or **Only** the selected Minecraft version to override them. Click a keycap and press a key, or use its arrow for mouse buttons. Unchecked settings keep their current values unless inherited from a shared preset.

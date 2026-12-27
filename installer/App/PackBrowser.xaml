@@ -44,7 +44,7 @@
       <TextBlock Name="Chosen" Text="Choose a modpack" Style="{StaticResource Title}" TextWrapping="Wrap" FontSize="18"/>
       <TextBlock Name="Summary" Text="Select a result to see versions that support MCo-op." TextWrapping="Wrap" Foreground="#DDDDE6" Margin="0,6,0,12" MaxHeight="66" TextTrimming="CharacterEllipsis"/>
       <TextBlock Text="Game, loader and pack version" Foreground="#FCE59F"/>
-      <Button Name="Versions" Content="Select a pack" Click="VersionClick" IsEnabled="False" Margin="0,6,0,12" FontSize="13" Padding="3"/>
+      <Button Name="Versions" Background="#345368" Content="Select a pack" Click="VersionClick" IsEnabled="False" Margin="0,6,0,12" FontSize="13" Padding="3"/>
       <TextBlock Text="New instance name" Foreground="#FCE59F"/>
       <TextBox Name="TitleBox" MaxLength="56" AutomationProperties.Name="Pack instance name" Margin="0,6,0,10"/>
       <TextBlock Foreground="#D6D6DB" TextWrapping="Wrap" FontSize="13" Text="A separate instance includes MCo-op and any required Fabric API. Older loaders may be raised to the supported minimum. Only install packs you trust. Modded worlds may be Java-only."/>

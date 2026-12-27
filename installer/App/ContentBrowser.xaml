@@ -37,22 +37,34 @@
    <Grid.ColumnDefinitions><ColumnDefinition Width="5*"/><ColumnDefinition Width="4*" MinWidth="310"/></Grid.ColumnDefinitions>
    <ListBox Name="Listing" AutomationProperties.Name="Content results" Style="{StaticResource CatalogRows}" SelectionChanged="Pick"/>
    <TextBlock Name="Empty" TextWrapping="Wrap" Margin="24" Foreground="#D1CCDB" VerticalAlignment="Center" HorizontalAlignment="Center" TextAlignment="Center"/>
-   <Border Grid.Column="1" Margin="12,0,0,0" Background="#302F36" Padding="14">
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
+   <Border Grid.Column="1" Margin="12,0,0,0" Background="#24333D" Padding="14">
+    <DockPanel>
+    <Button Name="Install" DockPanel.Dock="Bottom" Content="Install" Background="#40772C" Margin="0,8,0,0" Click="InstallClick" IsEnabled="False"/>
+    <ScrollViewer Name="DetailsPanel" VerticalScrollBarVisibility="Auto">
      <StackPanel>
       <DockPanel Margin="0,0,0,10">
-       <Image Name="Preview" Width="64" Height="64" Margin="0,0,12,0" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+       <Image Name="Preview" Width="48" Height="48" Margin="0,0,12,0" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
        <TextBlock Name="Chosen" TextWrapping="Wrap" Style="{StaticResource Title}" FontSize="18"/>
       </DockPanel>
-      <TextBlock Name="Description" Foreground="#DFDFEA" TextWrapping="Wrap" MaxHeight="81" TextTrimming="CharacterEllipsis"/>
-      <TextBlock Text="Version" Foreground="#FFE099" Margin="0,14,0,5"/>
-      <Button Name="Versions" Click="VersionsClick" AutomationProperties.Name="Content version" Padding="5,3" FontSize="13" IsEnabled="False" Content="Select an item"/>
+      <Grid Name="Gallery" Height="174" Visibility="Collapsed" Margin="0,0,0,8" Background="#101A22" ClipToBounds="True">
+       <Image Name="Scene" Margin="0,0,0,32" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+       <TextBlock Name="SceneStatus" Foreground="#ECDAB4" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" Margin="12"/>
+       <Button Name="Zoom" Click="ZoomClick" HorizontalAlignment="Right" VerticalAlignment="Top" Background="#172737" Margin="5" FontSize="12" MinHeight="28" Padding="6,1" Content="Enlarge"/>
+       <DockPanel VerticalAlignment="Bottom" Background="#D609141C">
+        <Button Name="Prev" Content="‹" AutomationProperties.Name="Previous screenshot" Click="Step" MinHeight="32" Width="40" Padding="1" FontFamily="Segoe UI" FontSize="20"/>
+        <Button Name="Next" Content="›" AutomationProperties.Name="Next screenshot" Click="Step" DockPanel.Dock="Right" MinHeight="32" Width="40" Padding="1" FontFamily="Segoe UI" FontSize="20"/>
+        <TextBlock Name="Position" Foreground="#FFE09A" FontFamily="Consolas" FontSize="13" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+       </DockPanel>
+      </Grid>
+      <TextBlock Text="Version" Foreground="#FFE099" Margin="0,2,0,4"/>
+      <Button Name="Versions" Background="#345368" Click="VersionsClick" AutomationProperties.Name="Content version" Padding="5,3" FontSize="13" IsEnabled="False" Content="Select an item"/>
       <TextBlock Name="FileNameText" Margin="0,6" Foreground="#CFCEDC" TextWrapping="Wrap" FontSize="12"/>
-      <Button Name="Install" Content="Install" Background="#40772C" Margin="0,6,0,10" Click="InstallClick" IsEnabled="False"/>
+      <TextBlock Name="Description" Foreground="#DFDFEA" TextWrapping="Wrap" MaxHeight="81" TextTrimming="CharacterEllipsis" Margin="0,3,0,5"/>
       <TextBlock Name="Hint" Foreground="#FFE3AE" TextWrapping="Wrap" FontSize="13" LineHeight="18"/>
       <Button Name="FindLoader" Visibility="Collapsed" Click="LoaderClick" Background="#466783" Margin="0,10,0,0"/>
      </StackPanel>
     </ScrollViewer>
+    </DockPanel>
    </Border>
   </Grid>
   <DockPanel Grid.Row="3" Name="Files" Visibility="Collapsed">

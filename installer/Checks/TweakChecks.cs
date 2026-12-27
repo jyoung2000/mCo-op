@@ -35,6 +35,8 @@ internal static class TweakChecks
             ["fov"]="90",["autoJump"]="false",["gamma"]="90",["swapOffhand"]="f" };
         preset.For("26.3").Values["jump"]="g";
         preset.Shared.Shader=engine.Remember(fabric,ContentKind.Shader,"Soft Light.zip");
+        check(Path.GetFileName(engine.PreviewFile(fabric,ContentKind.Shader,"Soft Light.zip"))==preset.Shared.Shader.Hash+".png",
+            "Installed preview uses the pack content hash");
         preset.For("26.3").Texture=engine.Remember(fabric,ContentKind.ResourcePack,"Test.zip");
         engine.Save(preset);
         engine.Apply(fabric);

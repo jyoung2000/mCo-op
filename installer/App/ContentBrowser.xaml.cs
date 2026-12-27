@@ -124,6 +124,8 @@ public partial class ContentBrowser : UserControl
         Chosen.Text="Choose a result";
         Description.Text=FileNameText.Text=Empty.Text="";
         Preview.Source=null;
+        Gallery.Visibility=Visibility.Collapsed;
+        Scene.Source=null;
         Versions.Content="Select an item";
         Versions.IsEnabled=Install.IsEnabled=false;
         Native.Visibility=Files.Visibility=Site.Visibility=Visibility.Collapsed;
@@ -168,6 +170,8 @@ public partial class ContentBrowser : UserControl
         details.Cancel();
         details=new();
         var ct=details.Token;
+        DetailsPanel.ScrollToTop();
+        if(kind!=ContentKind.Mod) _=LoadGallery(row.Item,ct);
         Chosen.Text=row.Item.Name;
         Description.Text=row.Item.Summary;
         Description.ToolTip=Description.Text;
@@ -204,10 +208,12 @@ public partial class ContentBrowser : UserControl
     }
     private void VersionsClick(object sender,RoutedEventArgs e)
     {
-        var menu=new ContextMenu { PlacementTarget=Versions,MaxHeight=320, Background=Brushes.DarkSlateGray };
+        var menu=new ContextMenu { PlacementTarget=Versions,MaxHeight=320, Placement=System.Windows.Controls.Primitives.PlacementMode.Bottom,
+            MinWidth=Versions.ActualWidth,Background=new SolidColorBrush(Color.FromRgb(22,35,45)),BorderBrush=Brushes.SlateGray };
         foreach (var f in releases)
         {
-            var item=new MenuItem { Header=f.Display,Style=(Style)FindResource("ProfileAction"),ToolTip=f.Filename };
+            var item=new MenuItem { Header=(f==choice?"✓  ":"   ")+f.Display, Foreground=f==choice?Brushes.LightGreen:Brushes.White,Style=(Style)FindResource("ProfileAction"),ToolTip=f.Filename };
+            System.Windows.Automation.AutomationProperties.SetName(item,f.Display);
             item.Click+=(_,_)=>Choose(f);
             menu.Items.Add(item);
         }
@@ -273,6 +279,8 @@ public partial class ContentBrowser : UserControl
                 catalog.ImportContent(profile,roots,kind,local,cts.Token));
             Changed|=result.Length!=0;
             if (kind != ContentKind.Mod) SelectedFile=selectedFile?.Filename ?? Path.GetFileName(local);
+            if (selectedFile!=null && kind!=ContentKind.Mod && Scene.Source is System.Windows.Media.Imaging.BitmapSource image)
+                await KeepPreview(profile,kind,selectedFile.Filename,image);
             string next=kind switch { ContentKind.Mod=>"Start Minecraft to load the mod.",
                 ContentKind.Shader=>"Enable it in your shader loader’s video settings.",_=>"Enable it in Options → Resource Packs." };
             State(result.Length==0?"Already installed. No files changed.":$"Installed {result.Length} file(s) in {profile.Name}. {next}");

@@ -27,6 +27,27 @@ public sealed partial class PackCatalog
     private static IEnumerable<JsonElement> ArrayOf(JsonElement data,string name) =>
         data.ValueKind==JsonValueKind.Object && data.TryGetProperty(name,out var list) && list.ValueKind==JsonValueKind.Array
             ? list.EnumerateArray() : [];
+    public async Task<List<(string Full,string Small)>> Gallery(Pack pack,CancellationToken token)
+    {
+        if(pack.Source!=MR || !TechKey(pack.Id)) return [];
+        var data=await Json($"{ModrinthUrl}/project/{Escape(pack.Id)}",token);
+        if(Text(data,"id")!=pack.Id) return [];
+        string Image(string url) => Uri.TryCreate(url,UriKind.Absolute,out var uri) &&
+            uri.Scheme=="https" && uri.IsDefaultPort && uri.Host=="cdn.modrinth.com" && uri.UserInfo=="" &&
+            uri.AbsolutePath.StartsWith($"/data/{pack.Id}/images/",StringComparison.Ordinal) ? url : "";
+        return ArrayOf(data,"gallery").Where(x=>x.ValueKind==JsonValueKind.Object)
+            .OrderByDescending(x=>Text(x,"featured")=="True")
+            .Select(x=>(Full:Image(Text(x,"raw_url")),Small:Image(Text(x,"url"))))
+            .Where(x=>x.Full!="" || x.Small!="").Distinct().Take(24).ToList();
+    }
+
+    public async Task<byte[]> Screenshot(string url,CancellationToken token)
+    {
+        using var buffer=new MemoryStream();
+        await Copy(url,buffer,8<<20,token);
+        return buffer.ToArray();
+    }
+
     private static bool Contains(JsonElement e,string key,string value) => ArrayOf(e,key).Any(x=>x.ToString()==value);
     private static string ProjectType(ContentKind kind) => kind.ToString().ToLowerInvariant();
 

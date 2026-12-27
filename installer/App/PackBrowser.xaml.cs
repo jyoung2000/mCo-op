@@ -187,10 +187,12 @@ public partial class PackBrowser : UserControl
     }
     private void VersionClick(object sender,RoutedEventArgs e)
     {
-        var menu=new ContextMenu { MaxHeight=365,PlacementTarget=Versions,Background=Brushes.DarkSlateGray };
+        var menu=new ContextMenu { MaxHeight=365,PlacementTarget=Versions,Placement=System.Windows.Controls.Primitives.PlacementMode.Bottom,
+            MinWidth=Versions.ActualWidth,Background=new SolidColorBrush(Color.FromRgb(22,35,45)),BorderBrush=Brushes.SlateGray };
         foreach(var option in builds)
         {
-            var item=new MenuItem { Header=option.Label, Style=(Style)FindResource("ProfileAction") };
+            var item=new MenuItem { Header=(option==selection?"✓  ":"   ")+option.Label, Foreground=option==selection?Brushes.LightGreen:Brushes.White, Style=(Style)FindResource("ProfileAction") };
+            System.Windows.Automation.AutomationProperties.SetName(item,option.Label);
             item.Click+=(_,_)=>Choose(option);
             menu.Items.Add(item);
         }

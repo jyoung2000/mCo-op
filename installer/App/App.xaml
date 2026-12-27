@@ -49,6 +49,72 @@
     </Setter.Value>
    </Setter>
   </Style>
+  <Style TargetType="ComboBox">
+   <Setter Property="Foreground" Value="#F8FAEB"/>
+   <Setter Property="Background" Value="#263C48"/>
+   <Setter Property="FontFamily" Value="Consolas"/>
+   <Setter Property="FontSize" Value="14"/>
+   <Setter Property="MaxDropDownHeight" Value="310"/>
+   <Setter Property="ItemContainerStyle">
+    <Setter.Value>
+     <Style TargetType="ComboBoxItem">
+      <Setter Property="Foreground" Value="#F8FAEB"/>
+      <Setter Property="Template">
+       <Setter.Value>
+        <ControlTemplate TargetType="ComboBoxItem">
+         <Border Name="Cell" Background="#23343F" BorderThickness="4,0,0,0" BorderBrush="Transparent" Padding="10,9">
+          <ContentPresenter/>
+         </Border>
+         <ControlTemplate.Triggers>
+          <Trigger Property="IsSelected" Value="True">
+           <Setter TargetName="Cell" Property="Background" Value="#315E48"/>
+           <Setter TargetName="Cell" Property="BorderBrush" Value="#A0E16F"/>
+          </Trigger>
+          <Trigger Property="IsHighlighted" Value="True">
+           <Setter TargetName="Cell" Property="Background" Value="#405E72"/>
+           <Setter TargetName="Cell" Property="BorderBrush" Value="#FFE091"/>
+          </Trigger>
+         </ControlTemplate.Triggers>
+        </ControlTemplate>
+       </Setter.Value>
+      </Setter>
+     </Style>
+    </Setter.Value>
+   </Setter>
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="ComboBox">
+      <Grid>
+       <Border Name="Face" Background="{TemplateBinding Background}" BorderThickness="2" BorderBrush="#0C141A">
+        <Border BorderBrush="#506776" BorderThickness="1,1,0,0">
+         <DockPanel>
+          <Border DockPanel.Dock="Right" Background="#395669" Width="34">
+           <Path Name="Arrow" HorizontalAlignment="Center" VerticalAlignment="Center" Fill="#FFE099" Data="M0,0 H12 V3 H9 V6 H6 V9 H5 V6 H3 V3 H0 Z"/>
+          </Border>
+          <TextBlock Text="{TemplateBinding Text}" VerticalAlignment="Center" Margin="10,0,6,0" TextTrimming="CharacterEllipsis"/>
+         </DockPanel>
+        </Border>
+       </Border>
+       <ToggleButton Focusable="False" ClickMode="Press" IsChecked="{Binding IsDropDownOpen,RelativeSource={RelativeSource TemplatedParent},Mode=TwoWay}">
+        <ToggleButton.Template><ControlTemplate TargetType="ToggleButton"><Border Background="Transparent"/></ControlTemplate></ToggleButton.Template>
+       </ToggleButton>
+       <Popup Name="PART_Popup" Placement="Bottom" AllowsTransparency="True" IsOpen="{TemplateBinding IsDropDownOpen}" PopupAnimation="Fade">
+        <Border MinWidth="{Binding ActualWidth,RelativeSource={RelativeSource TemplatedParent}}" MaxHeight="{TemplateBinding MaxDropDownHeight}"
+                BorderThickness="2" BorderBrush="#668092" Background="#16232D" Padding="3">
+         <ScrollViewer VerticalScrollBarVisibility="Auto" CanContentScroll="True"><ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/></ScrollViewer>
+        </Border>
+       </Popup>
+      </Grid>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Face" Property="BorderBrush" Value="#97B7BD"/></Trigger>
+       <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="Face" Property="BorderBrush" Value="#FFE091"/></Trigger>
+       <Trigger Property="IsDropDownOpen" Value="True"><Setter TargetName="Face" Property="BorderBrush" Value="#99D87C"/></Trigger>
+       <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Face" Property="Opacity" Value=".65"/></Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+  </Style>
   <Style x:Key="ProfileAction" TargetType="MenuItem">
    <Setter Property="FontFamily" Value="Consolas"/>
    <Setter Property="FontWeight" Value="Bold"/>

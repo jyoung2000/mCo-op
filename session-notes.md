@@ -831,3 +831,6 @@ Approved opt-in local preset, version overrides, per-instance backups and confir
 26.3 source inspected before implementing option mappings. KeyMapping has `public String getName()` and `public String saveString()` returning the key name for persistence. Options uses `access.process("key_" + keyMapping.getName(), currentValue)`, `access.process("mouseSensitivity", this.sensitivity)`, FOV encoded as (degrees - 70) / 40.0 and JSON resource pack names. 1.12.2 GameSettings uses numeric key codes and swapHands. Verified Iris and Oculus shaderPack and enableShaders configuration names.
 
 Published installer-v0.1.12 from 6298440 after Windows CI 52071133717. Prior launcher 0.1.11 offers 0.1.12 and mod 0.1.7. Next live checks are in-game rendering and paired accounts.
+
+## Pack previews and dropdowns - launcher 0.1.13
+Local launcher 0.1.13. Added PackGallery, extended ContentBrowser, ContentCatalog and Tweaks, styled version and installed pack choices across App.xaml, instance creation, PackBrowser and TweakPage. Creator galleries use the existing Modrinth project endpoint. Cached PNGs use the installed ZIP hash. Verification in docs/VERIFICATION.md. No Java changes or publication.

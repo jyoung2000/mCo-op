@@ -38,6 +38,11 @@ internal static class ContentChecks
             object item=request.RequestUri!.AbsolutePath switch
             {
                 "/v2/search"=>new {hits=new[]{new{project_id="a",project_type="mod",title="Example"}}},
+                "/v2/project/a"=>new {id="a",gallery=new[]{
+                    new {featured=false,url="https://cdn.modrinth.com/data/a/images/2.png"},
+                    new {featured=true,url="https://cdn.modrinth.com/data/a/images/1.jpg"},
+                    new {featured=false,url="https://example.org/data/a/images/fake.jpg"},
+                    new {featured=false,url="https://cdn.modrinth.com/data/b/images/fake.jpg"}}},
                 "/v2/project/a/version"=>new[]{Version("bad","a",Mod,"forge"),Version("old","a",Mod,"fabric","1.20.1"),Version("good","a",Mod)},
                 "/v2/project/b/version"=>new[]{Version("wrong","b",Library),Version("pinned","b",Library)},
                 "/a"=>Mod,
@@ -73,6 +78,9 @@ internal static class ContentChecks
             throw new Exception("Unsafe content operation was accepted.");
         }
         var mr=(await catalog.SearchContent(main,ContentKind.Mod,PackCatalog.MR,"Demo",ct)).Single();
+        var gallery=await catalog.Gallery(mr,ct);
+        check(gallery.Count==2 && gallery[0].Small.EndsWith("/1.jpg"),"Featured screenshot first, external and unrelated images excluded");
+        await Denied(()=>catalog.Gallery(mr,new CancellationToken(true)));
         var selected=(await catalog.ContentVersions(main,ContentKind.Mod,mr,ct)).Single();
         var batch=await catalog.WithDependencies(main,selected,ct);
         check(selected.Id=="good" && batch.Count==2 && batch.Last().Id=="pinned","wrong dependency, loader or Minecraft filter");

@@ -78,7 +78,7 @@ public partial class MainWindow
         Label("Choose a starting point");
         var choices = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, Columns = 4 };
         surface.Children.Add(choices);
-        var version = new Button { HorizontalContentAlignment = HorizontalAlignment.Center, Margin = new Thickness(0,8,0,0), Height = 36 };
+        var version = new Button { Background=new SolidColorBrush(Color.FromRgb(52,83,104)), HorizontalContentAlignment = HorizontalAlignment.Center, Margin = new Thickness(0,8,0,0), Height = 36 };
         surface.Children.Add(version);
         var info = Label("");
         info.MinHeight = 52;
@@ -113,10 +113,12 @@ public partial class MainWindow
         Select(0);
         version.Click += (_, _) =>
         {
-            var menu = new ContextMenu { PlacementTarget = version, Background = new SolidColorBrush(Color.FromRgb(57,56,64)) };
+            var menu = new ContextMenu { PlacementTarget = version, Placement=System.Windows.Controls.Primitives.PlacementMode.Bottom,
+                MinWidth=version.ActualWidth, Background = new SolidColorBrush(Color.FromRgb(22,35,45)),BorderBrush=Brushes.SlateGray };
             foreach (var type in PrismInstances.Modded)
             {
-                var option = new MenuItem { Header = type.Label, Style = (Style)FindResource("ProfileAction") };
+                var option = new MenuItem { Header = (type==selected?"✓  ":"   ")+type.Label, Foreground=type==selected?Brushes.LightGreen:Brushes.White, Style = (Style)FindResource("ProfileAction") };
+                System.Windows.Automation.AutomationProperties.SetName(option,type.Label);
                 option.Click += (_,_) => { selected = type; version.Content = type.Label + "   ▼"; };
                 menu.Items.Add(option);
             }

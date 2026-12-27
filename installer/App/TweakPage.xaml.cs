@@ -93,6 +93,7 @@ public partial class TweakPage : UserControl
 
     private void RenderPage()
     {
+        previewRequest?.Cancel();
         Fields.Children.Clear();
         Scroll.ScrollToHome();
         var p=Current;
@@ -251,6 +252,24 @@ public partial class TweakPage : UserControl
     private static TextBlock Text(string message)=>new() { Text=message,Foreground=Brushes.White,
         TextWrapping=TextWrapping.Wrap,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,4,6,4) };
 
+    private CancellationTokenSource? previewRequest;
+    private static (ImageSource Image,string Label) InstalledScene(Profile p,ContentKind kind,string name)
+    {
+        string cache=Tweaks.Default.PreviewFile(p,kind,name);
+        if(new FileInfo(cache) is { Exists:true,LinkTarget:null,Length:>0 and <8388608 })
+            return (ContentBrowser.DecodeScene(File.ReadAllBytes(cache)),"Creator screenshot · project preview");
+        using var zip=System.IO.Compression.ZipFile.OpenRead(Path.Combine(PackCatalog.ContentDirectory(p,kind),name));
+        foreach(string path in new[]{"preview.jpg","preview.png","screenshot.png","pack.png"})
+        {
+            if(zip.GetEntry(path) is not {Length:>0 and <8388608} entry) continue;
+            using var input=entry.Open();
+            byte[] bytes=new byte[entry.Length];
+            input.ReadExactly(bytes);
+            return (ContentBrowser.DecodeScene(bytes),path=="pack.png"?"Pack icon · no screenshot available":"Preview included in this pack");
+        }
+        throw new InvalidDataException();
+    }
+
     private void Packs(ContentKind kind)
     {
         var p=Current;
@@ -298,7 +317,64 @@ public partial class TweakPage : UserControl
         }
         ActionRow(shader?"Find shaders for "+p.Game:"Find texture packs for "+p.Game,shader?"Download shaders":"Download textures",
             ()=>Browse(kind,false),"#345F80");
-        Fields.Children.Add(Text("Choose a pack, then save your tweaks."));
+        Fields.Children.Add(Text("Preview a pack before choosing Use. Save tweaks to apply your selection."));
+        var viewer=new StackPanel();
+        Fields.Children.Add(viewer);
+        if(installed.Count>0)
+        {
+            var picker=new ComboBox { Height=38,Margin=new Thickness(0,0,0,6) };
+            AutomationProperties.SetName(picker,shader?"Shader preview":"Texture preview");
+            foreach(var file in installed) picker.Items.Add(file);
+            var picture=new Image { Height=152,Stretch=Stretch.Uniform,Visibility=Visibility.Collapsed };
+            var status=Text("");
+            var use=new Button { Content="Use",MinWidth=96,Background=ColorOf("#397348"),Margin=new Thickness(8,0,0,6) };
+            var bar=new DockPanel();
+            DockPanel.SetDock(use,Dock.Right);
+            bar.Children.Add(use);
+            bar.Children.Add(picker);
+            viewer.Children.Add(bar);
+            var enlarge=new Button { Content="Enlarge",Background=ColorOf("#294458"),FontSize=12,
+                HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,
+                Padding=new Thickness(8,2,8,2),MinHeight=30,Margin=new Thickness(6),Visibility=Visibility.Collapsed };
+            enlarge.Click+=(_,_)=>{
+                if(picture.Source==null) return;
+                var panel=new DockPanel { Margin=new Thickness(10) };
+                var done=new Button { Content="Done",IsCancel=true,HorizontalAlignment=HorizontalAlignment.Right };
+                DockPanel.SetDock(done,Dock.Bottom);
+                panel.Children.Add(done);
+                panel.Children.Add(new Image { Source=picture.Source,Stretch=Stretch.Uniform,Margin=new Thickness(0,0,0,8) });
+                new Window { Owner=Window.GetWindow(this),Content=panel,Title=picker.Text+" • "+status.Text,
+                    Background=ColorOf("#101A22"),WindowStartupLocation=WindowStartupLocation.CenterOwner,
+                    Width=Math.Min(SystemParameters.WorkArea.Width-24,1250),Height=Math.Min(SystemParameters.WorkArea.Height-24,800) }.ShowDialog();
+            };
+            var frame=new Grid { Background=ColorOf("#101A22"),Children={picture,enlarge} };
+            viewer.Children.Add(frame);
+            viewer.Children.Add(status);
+            picker.SelectionChanged+=async (_,_)=>{
+                if(picker.SelectedItem is not string name) return;
+                previewRequest?.Cancel();
+                previewRequest=new();
+                var token=previewRequest.Token;
+                picture.Source=null;
+                picture.Visibility=enlarge.Visibility=Visibility.Collapsed;
+                status.Text="Loading preview…";
+                use.Content=current?.Name==name?"Selected":"Use";
+                try
+                {
+                    var sample=await Task.Run(()=>InstalledScene(p,kind,name),token);
+                    if(token.IsCancellationRequested) return;
+                    picture.Source=sample.Image;
+                    picture.Visibility=enlarge.Visibility=Visibility.Visible;
+                    status.Text=sample.Label;
+                }
+                catch(Exception) { if(!token.IsCancellationRequested) status.Text="No local preview. Browse downloads for creator screenshots."; }
+            };
+            use.Click+=(_,_)=>{
+                try { Select(Tweaks.Default.Remember(p,kind,(string)picker.SelectedItem)); RenderPage(); }
+                catch(Exception ex) { Feedback.Text=ex.Message; }
+            };
+            picker.SelectedIndex=Math.Max(0,installed.IndexOf(current?.Name??""));
+        }
         void PackRow(string name,bool active,Func<VisualPack?> choose)
         {
             var row=Row();
@@ -318,8 +394,7 @@ public partial class TweakPage : UserControl
         PackRow(shader?"Shaders off":"Default textures",current?.Name=="",()=>new VisualPack("",""));
         if(current is {Name.Length:>0} && !installed.Contains(current.Name))
             PackRow(current.Name+" (cached)",true,()=>current);
-        foreach(string file in installed)
-            PackRow(file,current?.Name==file,()=>Tweaks.Default.Remember(p,kind,file));
+
     }
 
     private async void SaveClick(object sender,RoutedEventArgs e)

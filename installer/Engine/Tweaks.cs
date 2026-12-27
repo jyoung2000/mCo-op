@@ -138,6 +138,14 @@ public sealed class Tweaks
         return path;
     }
 
+    public string PreviewFile(Profile profile,ContentKind kind,string name)
+    {
+        var path=PackPath(profile,kind,name);
+        Installer.CheckDirectory(Path.GetDirectoryName(path)!);
+        Installer.CheckDirectory(home);
+        return Path.Combine(home,Hash(path)+".png");
+    }
+
     public VisualPack Remember(Profile p,ContentKind kind,string name)
     {
         string path=PackPath(p,kind,name);
