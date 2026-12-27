@@ -68,6 +68,7 @@ public final class Friends {
                 status = "Invalid directory. Using Java friends.";
             }
         }
+        if (nativeMode()) FriendBridge.start(mc.gameDirectory.toPath(), request -> JavaFriends.local(mc, request, WORKER));
         if (!checkedLaunch && mc.gui.screen() instanceof net.minecraft.client.gui.screens.TitleScreen title
                 && mc.gui.overlay() == null) {
             checkedLaunch = true;

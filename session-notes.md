@@ -809,3 +809,7 @@ Inspected the 26.3 NeoForm merged sources and authlib 10.0.77 before using the s
 - Social actions return `public CompletableFuture<ResultCode> sendFriendRequest(String name)`, with the same return type for `acceptIncomingFriendRequest(UUID id)`, `declineIncomingFriendRequest(UUID id)`, `revokeOutgoingFriendRequest(UUID id)` and `removeFriend(UUID id)`. Authlib's `Optional<NameAndId> findProfileByName(String)` exposes `id()` and `name()`.
 - Checked `PlayerFaceExtractor.public static void extractRenderState(GuiGraphicsExtractor graphics, ResolvableProfile skinProfile, int x, int y, int size)`, `ResolvableProfile.createUnresolved(UUID id)` and `Gui.overlay()` returning a nullable Overlay.
 - Native Java Friends is the default. Explicit private directories keep their separate social graph. The approved 10-minute selection opens a screen only. Guest address sharing and the proposed join flow are documented in docs/FRIEND-EXCHANGE.md.
+
+### Running-game connection and launcher menu
+
+The user approved a protected local connection for sending and accepting in either window. FriendBridge and LocalFriends use a local session capability and the native social actions already listed above. User account fields use the existing getUser().getProfileId() and getUser().getName() calls. JavaFriends is now an inline menu with a separate search popup. Advanced settings are inline. Confirm the correct instance and account before sending. See docs/DESIGN.md for trust boundaries.

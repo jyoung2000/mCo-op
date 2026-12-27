@@ -61,7 +61,7 @@
       <TextBlock Name="VersionBadge" Foreground="#FFDF90" FontFamily="Consolas" FontSize="13" FontWeight="Bold"/>
      </Border>
      <StackPanel Orientation="Horizontal">
-      <Button Name="FriendsSetup" Background="#285C60" Click="FriendsClick" AutomationProperties.Name="Friends" Padding="10,3" Height="42" ToolTip="Search Java players, preview skins and open your in-game invitations">
+      <Button Name="FriendsSetup" Background="#285C60" Click="FriendsClick" AutomationProperties.Name="Friends" Padding="10,3" Height="42" ToolTip="Friends, invitations and online players">
        <StackPanel Orientation="Horizontal">
         <Path Width="23" Height="18" Stretch="Fill" Fill="#A8F4CA" Data="M3,0 H10 V7 H3 Z M0,9 H13 V17 H0 Z M14,2 H20 V8 H14 Z M15,10 H23 V17 H15 Z"/>
         <TextBlock Text="Friends" Margin="7,0,0,0"/>
@@ -72,7 +72,7 @@
     </StackPanel>
    </Grid>
   </Border>
-  <Border Grid.Row="1" Background="#202A30" BorderBrush="#0D1014" BorderThickness="0,0,3,0">
+  <Border Name="LibrarySidebar" Grid.Row="1" Background="#202A30" BorderBrush="#0D1014" BorderThickness="0,0,3,0">
    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
     <StackPanel Margin="12,13,12,4">
      <TextBlock Style="{StaticResource Section}" Text="LIBRARY"/>
@@ -89,7 +89,7 @@
     </StackPanel>
    </ScrollViewer>
   </Border>
-  <Grid Grid.Row="1" Grid.Column="1" Margin="13,0,13,0">
+  <Grid Name="LibraryBody" Grid.Row="1" Grid.Column="1" Margin="13,0,13,0">
       <Grid.RowDefinitions>
        <RowDefinition Height="Auto"/>
        <RowDefinition Height="*"/>
@@ -215,6 +215,8 @@
     <TextBlock Name="AutoNotice" Text="MCo-op installs automatically on compatible profiles. Vanilla stays unchanged." TextTrimming="CharacterEllipsis" FontSize="13" Foreground="#EBDBCC"/>
    </StackPanel>
   </DockPanel>
+  <ContentControl Name="FriendsMenu" Grid.Row="1" Grid.ColumnSpan="2" Visibility="Collapsed" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+  <ContentControl Name="FriendOptions" Grid.Row="1" Grid.ColumnSpan="2" Visibility="Collapsed" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
   <Border Name="RuntimeLayer" Grid.RowSpan="3" Grid.ColumnSpan="2" Background="#232229" Visibility="Hidden" BorderBrush="#09090B" BorderThickness="3">
    <DockPanel Margin="12">
     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">

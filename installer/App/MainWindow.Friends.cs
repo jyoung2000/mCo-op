@@ -9,16 +9,31 @@ namespace MCoop;
 
 public partial class MainWindow
 {
-    private async void FriendsClick(object sender, RoutedEventArgs e)
+    private void FriendsClick(object sender, RoutedEventArgs e)
     {
         if (scanning != null || installing || launching) return;
+        if (FriendsMenu.Content != null) { CloseFriends(); return; }
         var plans = result.Plans.Where(p => p.Profile.Game == "26.3" && p.State == State.Installed && p.CanLaunch
-            && !p.SharedFolder && !games.ContainsKey(p.Profile.Folder) && !Installer.InUse(p.Profile))
-            .OrderByDescending(p => IntegratedPrism.Default.Owns(p.Profile)).ToArray();
-        var picker = new JavaFriends(plans, () => DirectorySettings());
-        var dialog = Dialog("MCo-op  •  Java Friends", picker, 600, 528);
-        dialog.MinWidth = 530;
-        if (dialog.ShowDialog() != true || installing || launching || scanning != null) return;
+            && !p.SharedFolder)
+            .OrderByDescending(p => games.ContainsKey(p.Profile.Folder) || Installer.InUse(p.Profile))
+            .ThenByDescending(p => IntegratedPrism.Default.Owns(p.Profile)).ToArray();
+        LibrarySidebar.Visibility = LibraryBody.Visibility = Visibility.Collapsed;
+        FriendsMenu.Content = new JavaFriends(plans, DirectorySettings, CloseFriends, LaunchFriends,
+            body => Dialog("MCo-op  •  Add friend", body, 548, 392));
+        FriendsMenu.Visibility = Visibility.Visible;
+    }
+
+    private void CloseFriends()
+    {
+        FriendsMenu.Visibility = FriendOptions.Visibility = Visibility.Collapsed;
+        FriendsMenu.Content = FriendOptions.Content = null;
+        LibrarySidebar.Visibility = LibraryBody.Visibility = Visibility.Visible;
+    }
+
+    private async void LaunchFriends(JavaFriends picker, JavaPlayer? player)
+    {
+        if (installing || launching || scanning != null) return;
+        CloseFriends();
         var plan = picker.Selected;
         if (plan == null)
         {
@@ -38,7 +53,7 @@ public partial class MainWindow
             catch (Exception ex) { Message("Could not prepare Java Friends. " + ex.Message); return; }
             finally { installing = false; Busy(false); }
         }
-        if (IsLoaded) await LaunchProfile(new Row(plan, null), null, true, picker.Player);
+        if (IsLoaded) await LaunchProfile(new Row(plan, null), null, true, player);
     }
 
     private void DirectorySettings()
@@ -47,10 +62,12 @@ public partial class MainWindow
         var profiles = result.Plans.Where(p => p.Profile.Game == "26.3" && p.State == State.Installed &&
             !p.SharedFolder && !games.ContainsKey(p.Profile.Folder)).Select(p => p.Profile).ToArray();
         var body = new StackPanel { Margin = new Thickness(22) };
-        var window = Dialog("MCo-op  •  Friends", new ScrollViewer {
+        FriendsMenu.Visibility = Visibility.Collapsed;
+        FriendOptions.Content = new ScrollViewer {
             Content = body, Background = new SolidColorBrush(Color.FromRgb(28,38,44)),
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto }, 570, 488);
-        window.Owner = OwnedWindows.OfType<Window>().FirstOrDefault(w => w.IsVisible) ?? this;
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        FriendOptions.Visibility = Visibility.Visible;
+        body.MaxWidth = 760;
         var scene = new Image { Source = PixelArt.Panorama("Friends"), Height = 68, Stretch = Stretch.Fill };
         RenderOptions.SetBitmapScalingMode(scene, BitmapScalingMode.NearestNeighbor);
         body.Children.Add(scene);
@@ -88,7 +105,11 @@ public partial class MainWindow
         var off = Action("Turn off", 0x535961);
         var save = Action("Save server", 0x397130);
         var done = Action("Back", 0x535961);
-        done.IsCancel = true;
+        done.Click += (_,_) => {
+            FriendOptions.Visibility = Visibility.Collapsed;
+            FriendOptions.Content = null;
+            FriendsMenu.Visibility = Visibility.Visible;
+        };
         void Change(bool write, bool disable = false)
         {
             if (select.SelectedIndex < 0) return;
@@ -120,6 +141,6 @@ public partial class MainWindow
         };
         if (profiles.Length > 0) select.SelectedIndex = 0;
         else select.IsEnabled = url.IsEnabled = off.IsEnabled = save.IsEnabled = false;
-        window.ShowDialog();
+
     }
 }

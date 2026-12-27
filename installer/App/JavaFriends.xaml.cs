@@ -14,10 +14,20 @@ public partial class JavaFriends : UserControl
     internal JavaPlayer? Player { get; private set; }
     internal Plan? Selected => (Instances.SelectedItem as ComboBoxItem)?.Tag as Plan;
 
-    internal JavaFriends(Plan[] profiles, Action advanced)
+    private readonly Action back;
+    private readonly Action<JavaFriends,JavaPlayer?> launch;
+    private readonly Func<UIElement,Window> dialog;
+    private Window? popup;
+
+    internal JavaFriends(Plan[] profiles, Action advanced, Action back,
+        Action<JavaFriends,JavaPlayer?> launch, Func<UIElement,Window> dialog)
     {
         this.advanced = advanced;
+        this.back = back;
+        this.launch = launch;
+        this.dialog = dialog;
         InitializeComponent();
+        Page.Children.Remove(SearchPanel);
         Scene.Source = PixelArt.Panorama("Java Friends");
         Block.Source = PixelArt.Block("26.3");
         foreach (var plan in profiles)
@@ -28,12 +38,148 @@ public partial class JavaFriends : UserControl
         if (profiles.Length == 0)
             Instances.Items.Add(new ComboBoxItem { Content = "Create a new Friends instance" });
         Instances.SelectedIndex = 0;
-        Note.Text = profiles.Length == 0
-            ? "Create & play adds a separate NeoForge instance with MCo-op. Sign in to Minecraft to send or accept invitations."
-            : "Already playing? Open Friends with /coop friends.";
         Reset();
-        Loaded += (_,_) => Query.Focus();
-        Unloaded += (_,_) => lookup?.Cancel();
+        Instances.SelectionChanged += async (_,_) => {
+            session = null;
+            list = null;
+            Reset();
+            await RefreshList();
+        };
+        Loaded += async (_,_) => {
+            Instances.Focus();
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(5));
+            try {
+                do { await RefreshList(); } while (await timer.WaitForNextTickAsync(lifetime.Token));
+            } catch (OperationCanceledException) { }
+        };
+        Unloaded += (_,_) => { lookup?.Cancel(); lifetime.Cancel(); };
+    }
+
+    private readonly CancellationTokenSource lifetime = new();
+    private LocalFriends? session;
+    private FriendList? list;
+    private bool sending;
+    private int generation;
+    private bool Connected => session != null && list?.Ready == true;
+
+    private async Task RefreshList()
+    {
+        if (sending || lifetime.IsCancellationRequested) return;
+        int version = ++generation;
+        var selected = Selected;
+        LocalFriends? local = null;
+        FriendList? snapshot = null;
+        try
+        {
+            if (selected != null) local = LocalFriends.Find(selected.Profile);
+            if (local != null) snapshot = await local.List(lifetime.Token);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { local = null; }
+        if (version != generation || lifetime.IsCancellationRequested) return;
+        bool changed = list?.Account != snapshot?.Account || list?.Ready != snapshot?.Ready;
+        session = local;
+        list = snapshot;
+        if (changed && lookup == null)
+            Feedback.Text = Player == null ? Prompt() : Connected ? "Check the name and skin." : "Start Minecraft to invite.";
+        Draw();
+    }
+
+    private string Prompt() => Connected ? "Search by exact Java name." : "Start Minecraft to send or accept invites.";
+
+    private void Draw()
+    {
+        Account.Text = list == null ? "Minecraft Java 26.3" : list.User;
+        PopupAccount.Text = list?.User ?? "";
+        Play.Content = Connected ? "Refresh" : Selected == null ? "Create & play" : "Open in Minecraft";
+        Play.IsEnabled = !sending && list is not { Ready: false };
+        Open.Content = Connected ? "Send invite" : Play.Content;
+        Open.IsEnabled = Play.IsEnabled && Player != null && lookup == null;
+        Inbox.Children.Clear();
+        if (!Connected)
+        {
+            Note.Text = "Search for a Java player with + Add friend.";
+            Status.Text = list?.Message ?? (Selected == null ? "Creates a new 26.3 instance with MCo-op."
+                : "Keep your signed-in game open to use Friends here.");
+            return;
+        }
+        int total = list!.Rows.Count(r => r.Relation == "friend");
+        int online = list.Rows.Count(r => r.Relation == "friend" && r.State == "online");
+        Status.Text = $"{online} online   •   {total} {(total == 1 ? "friend" : "friends")}";
+        var requests = list.Rows.Where(r => r.Relation == "incoming").ToArray();
+        Note.Text = requests.Length == 0 ? "No pending invites" : $"Invites ({requests.Length})";
+        foreach (var row in requests.Concat(list.Rows.Where(r => r.Relation == "friend")
+            .OrderByDescending(r => r.State == "online").ThenBy(r => r.Name)))
+        {
+            var line = new DockPanel { Margin = new Thickness(0,3,0,3), Background = System.Windows.Media.Brushes.Transparent };
+            if (row.Relation == "incoming")
+            {
+                var accept = new Button { Content = "Accept", Width = 106, IsEnabled = !sending,
+                    Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(57,116,49)) };
+                AutomationProperties.SetName(accept, "Accept " + row.Name);
+                accept.Click += async (_,_) => await Perform(row);
+                DockPanel.SetDock(accept, Dock.Right);
+                line.Children.Add(accept);
+            }
+            else
+            {
+                var state = new TextBlock { Text = row.State == "online" ? "Online" : "Offline",
+                    Foreground = row.State == "online" ? System.Windows.Media.Brushes.LightGreen : System.Windows.Media.Brushes.LightGray };
+                DockPanel.SetDock(state, Dock.Right);
+                line.Children.Add(state);
+            }
+            line.Children.Add(new TextBlock { Text = row.Name, VerticalAlignment = VerticalAlignment.Center,
+                Foreground = System.Windows.Media.Brushes.White });
+            Inbox.Children.Add(line);
+        }
+    }
+
+    private async Task Perform(FriendEntry? incoming)
+    {
+        if (!Connected || sending || lookup != null) return;
+        if (incoming == null && Player == null) { await RefreshList(); return; }
+        sending = true;
+        generation++;
+        Query.IsEnabled = Instances.IsEnabled = Lookup.IsEnabled = false;
+        Feedback.Text = incoming == null ? "Sending invite…" : "Accepting " + incoming.Name + "…";
+        Draw();
+        try
+        {
+            var result = incoming == null
+                ? await session!.Add(list!.Account, Player!, lifetime.Token)
+                : await session!.Accept(list!.Account, incoming, lifetime.Token);
+            list = result;
+            Feedback.Text = result.Message;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            session = null;
+            list = null;
+            Feedback.Text = "Connection lost. Check Friends in Minecraft before retrying.";
+        }
+        finally
+        {
+            sending = false;
+            Query.IsEnabled = Instances.IsEnabled = true;
+            Lookup.IsEnabled = Query.Text.Trim().Length > 0;
+            Draw();
+            if (incoming != null || popup == null) Status.Text = Feedback.Text;
+        }
+    }
+
+    private void BackClick(object sender, RoutedEventArgs e) => back();
+
+    private void AddClick(object sender, RoutedEventArgs e)
+    {
+        if (sending) return;
+        Query.Clear();
+        Reset();
+        var scroll = new ScrollViewer { Content = SearchPanel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        popup = dialog(scroll);
+        popup.Loaded += (_,_) => Query.Focus();
+        popup.ShowDialog();
+        scroll.Content = null;
+        popup = null;
+        lookup?.Cancel();
     }
 
     private void Reset()
@@ -41,13 +187,12 @@ public partial class JavaFriends : UserControl
         lookup?.Cancel();
         lookup = null;
         Player = null;
-        PlayerName.Text = "Your invites";
-        Feedback.Text = "Open incoming requests in Minecraft, or search for a player above.";
+        PlayerName.Text = "Find a player";
+        Feedback.Text = Prompt();
         Skin.Source = null;
         Block.Visibility = Visibility.Visible;
-        Open.Content = Selected == null ? "Create & play" : "Open Friends in game";
-        Open.IsEnabled = string.IsNullOrWhiteSpace(Query.Text);
-        Lookup.IsEnabled = !Open.IsEnabled;
+        Draw();
+        Lookup.IsEnabled = Query.Text.Trim().Length > 0;
     }
 
     private void QueryChanged(object sender, TextChangedEventArgs e)
@@ -76,8 +221,8 @@ public partial class JavaFriends : UserControl
             current.Token.ThrowIfCancellationRequested();
             Player = player;
             PlayerName.Text = player.Name;
-            Open.Content = Selected == null ? "Create & play" : "Review invite in game";
-            Open.IsEnabled = true;
+            Draw();
+            Open.IsEnabled = false;
             Feedback.Text = "Loading skin…";
             var skin = await players.Skin(player.Id, current.Token);
             current.Token.ThrowIfCancellationRequested();
@@ -87,41 +232,41 @@ public partial class JavaFriends : UserControl
                 Block.Visibility = Visibility.Collapsed;
                 AutomationProperties.SetName(Skin, player.Name + " skin");
             }
-            Feedback.Text = (skin == null ? "Default skin. " : "") + "Confirm the invitation in Minecraft. Nothing has been sent.";
+            Feedback.Text = (skin == null ? "Default skin. " : "") + (Connected ? "Check the name and skin." : "Open Minecraft to invite.");
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             if (lookup != current) return;
             if (Player == null) PlayerName.Text = "Player search";
-            Feedback.Text = Player != null ? "Skin unavailable. You can still review this player in game."
+            Feedback.Text = Player != null ? "Skin unavailable. Check the username."
                 : ex is IOException ? ex.Message : "Could not reach Minecraft. Check your connection and retry.";
         }
         finally
         {
-            if (lookup == current) { lookup = null; Lookup.IsEnabled = Query.Text.Trim().Length > 0; }
+            if (lookup == current) { lookup = null; Draw(); Lookup.IsEnabled = Query.Text.Trim().Length > 0; }
         }
     }
 
     private void AdvancedClick(object sender, RoutedEventArgs e) => advanced();
 
-    private void InboxClick(object sender, RoutedEventArgs e)
+    private async void OpenClick(object sender, RoutedEventArgs e)
     {
-        Query.Clear();
-        if (Selected == null) { Feedback.Text = "Choose Create & play to open your invitations."; return; }
-        OpenClick(sender, e);
-    }
-
-    private void OpenClick(object sender, RoutedEventArgs e)
-    {
+        if (Connected)
+        {
+            if (sender == Play) await RefreshList();
+            else await Perform(null);
+            return;
+        }
         try
         {
             if (Selected != null && FriendSettings.Read(Selected.Profile).Length > 0)
             {
-                Feedback.Text = "This instance uses a private directory. Choose Advanced → Turn off to switch to Minecraft Friends.";
+                Status.Text = Feedback.Text = "This instance uses a private directory. Choose Advanced → Turn off to switch to Minecraft Friends.";
                 return;
             }
-            Window.GetWindow(this).DialogResult = true;
+            popup?.Close();
+            launch(this, sender == Play ? null : Player);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Feedback.Text = ex.Message; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Status.Text = Feedback.Text = ex.Message; }
     }
 }

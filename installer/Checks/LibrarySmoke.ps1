@@ -121,7 +121,9 @@ try {
     $null = Find-UI "Launch · $profileName"
     if (!(Test-Path "$profileDir/minecraft/mods/MCo-op-0.1.6.jar")) { throw 'Default library not used' }
     Click-UI 'Friends'
+    Click-UI 'Add friend'
     $null = Find-UI 'Java username'
+    Click-UI 'Done'
     Click-UI 'Advanced'
     Type-UI 'Friends server URL' 'https://friends.example.org'
     Click-UI 'Save server'
@@ -130,7 +132,7 @@ try {
     Click-UI 'Turn off'
     if (Test-Path -LiteralPath $setting) { throw 'Friends still enabled' }
     Click-UI 'Back'
-    Click-UI 'Done'
+    Click-UI '← Instances'
     Write-Host 'PASS per-instance Friends setup and opt-out'
     if (!$gui.CloseMainWindow() -or !$gui.WaitForExit(15000)) { throw 'Could not restart launcher' }
     $gui = Start-Process $app -PassThru

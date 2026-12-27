@@ -2,9 +2,9 @@
 
 **Java Friends is built in.** Use launcher 0.1.10 with MCo-op 0.1.6. Update existing 26.3 instances first. Sign in with a Java account that allows multiplayer and enable the Friends List and incoming requests in Online Options.
 
-1. Choose **Friends**, enter the exact Java username and click **Search**. Check the skin and select your instance. The launcher looks up public profiles and skins through Minecraft services. Your account credentials stay with Minecraft.
-2. Choose **Review invite in game** or create a new instance if prompted. Click **Invite** in Minecraft to send. The launcher selection expires after ten minutes and cannot send anything by itself.
-3. Choose **View invites** or open **Co-op Worlds → Friends** in game. Check the player name and choose **Accept** or **Decline**. Use `/coop friends` while playing. Online status depends on your friends’ privacy settings.
+1. Choose **Friends → Add friend**, enter the exact Java username and click **Search**. Check the skin and select your instance. The launcher looks up public profiles and skins through Minecraft services. Your account credentials stay with Minecraft.
+2. If the game is closed, choose **Open in Minecraft** or create a new instance. Click **Invite** in Minecraft or return to the launcher with that signed-in game running, check the account and choose **Send invite**. The launcher selection expires after ten minutes and cannot send anything by itself.
+3. Use **Accept** beside a name in the launcher Friends menu, or open **Co-op Worlds → Friends** in game. In Minecraft choose **Accept** or **Decline**. Use `/coop friends` while playing. Online status depends on your friends’ privacy settings.
 
 [Hosting and sharing a guest address](../docs/FRIEND-EXCHANGE.md) works without a directory. Automatic **Ask** and **Join** below require the optional directory. If you previously set a URL, close the game and choose **Friends → Advanced → Turn off** to return to Java Friends. Private friendships stay on that server.
 

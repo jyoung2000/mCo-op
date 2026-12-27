@@ -73,9 +73,38 @@ final class JavaFriends {
         Friends.result = null;
     }
 
+    static CompletableFuture<FriendBridge.Reply> local(Minecraft mc, FriendBridge.Request request, Executor worker) {
+        var reply = new CompletableFuture<FriendBridge.Reply>();
+        mc.execute(() -> {
+            if (reply.isDone()) return;
+            var user = mc.getUser();
+            var account = user.getProfileId();
+            boolean ready = refresh(mc);
+            java.util.function.Consumer<String> finish = message -> reply.complete(new FriendBridge.Reply(
+                    user.getName(), account, message, ready, Friends.rows));
+            if (!ready) finish.accept(problem);
+            else if ("list".equals(request.op())) finish.accept("");
+            else if (!account.equals(request.account())) finish.accept("Account changed. Refresh Friends.");
+            else if ("accept".equals(request.op()) && Friends.rows.stream().noneMatch(r ->
+                    "incoming".equals(r.relation()) && r.id().equals(request.id()) && r.name().equals(request.name())))
+                finish.accept("Request no longer available.");
+            else act(mc, request.op(), request.name(), request.id(), worker, finish);
+        });
+        return reply;
+    }
+
     static void act(Minecraft mc, String op, String name, UUID id, Executor executor) {
-        if (busy) { Friends.status = "Please wait…"; return; }
-        if (!refresh(mc) && !"search".equals(op)) { Friends.notice(problem); return; }
+        act(mc, op, name, id, executor, ignored -> {});
+    }
+
+    private static void act(Minecraft mc, String op, String name, UUID id, Executor executor,
+                            java.util.function.Consumer<String> callback) {
+        java.util.function.Consumer<String> done = text -> {
+            Friends.notice(text);
+            callback.accept(text);
+        };
+        if (busy) { callback.accept(Friends.status = "Please wait…"); return; }
+        if (!refresh(mc) && !"search".equals(op)) { done.accept(problem); return; }
         if ("search".equals(op) || "add".equals(op)) {
             clearSearch();
             int request = generation;
@@ -86,45 +115,45 @@ final class JavaFriends {
                     .whenCompleteAsync((profile, failure) -> {
                         if (!invite && request != generation) return;
                         busy = false;
-                        if (failure != null || profile.isEmpty()) { Friends.notice("Java player not found. Check the name or retry."); return; }
+                        if (failure != null || profile.isEmpty()) { done.accept("Java player not found. Check the name or retry."); return; }
                         var player = profile.get();
                         if (!player.name().equalsIgnoreCase(name) || (id != null && !id.equals(player.id()))) {
-                            Friends.notice("Username changed. Search again."); return;
+                            done.accept("Username changed. Search again."); return;
                         }
-                        if (player.id().equals(mc.getUser().getProfileId())) { Friends.notice("That is your profile."); return; }
-                        if (mc.isBlocked(player.id())) { Friends.notice("Player blocked."); return; }
+                        if (player.id().equals(mc.getUser().getProfileId())) { done.accept("That is your profile."); return; }
+                        if (mc.isBlocked(player.id())) { done.accept("Player blocked."); return; }
                         if (!invite) {
                             Friends.result = new Row(player.id(), player.name(), "found", "offline", false, false);
                             Friends.status = problem == null ? "Found " + player.name() : problem;
-                        } else if (!refresh(mc)) Friends.notice(problem);
-                        else if (Friends.rows.stream().anyMatch(r -> r.id().equals(player.id()))) Friends.notice("Check friends and pending requests.");
-                        else run(mc, mc.getPlayerSocialManager().sendFriendRequest(player.name()), "Invite sent to " + player.name());
+                        } else if (!refresh(mc)) done.accept(problem);
+                        else if (Friends.rows.stream().anyMatch(r -> r.id().equals(player.id()))) done.accept("Check friends and pending requests.");
+                        else run(mc, done, mc.getPlayerSocialManager().sendFriendRequest(player.name()), "Invite sent to " + player.name());
                     }, mc);
             return;
         }
         var player = Friends.rows.stream().filter(r -> r.id().equals(id)).findFirst().orElse(null);
-        if (player == null) { Friends.notice("Request no longer available."); return; }
+        if (player == null) { done.accept("Request no longer available."); return; }
         var social = mc.getPlayerSocialManager();
         if ("accept".equals(op) && "incoming".equals(player.relation())) {
-            run(mc, social.acceptIncomingFriendRequest(id), "Friends with " + name);
+            run(mc, done, social.acceptIncomingFriendRequest(id), "Friends with " + name);
         } else if ("remove".equals(op)) {
             switch (player.relation()) {
-                case "sent" -> run(mc, social.revokeOutgoingFriendRequest(id), "Cancelled invite to " + name);
-                case "incoming" -> run(mc, social.declineIncomingFriendRequest(id), "Declined " + name);
-                case "friend" -> run(mc, social.removeFriend(id), "Removed " + name);
+                case "sent" -> run(mc, done, social.revokeOutgoingFriendRequest(id), "Cancelled invite to " + name);
+                case "incoming" -> run(mc, done, social.declineIncomingFriendRequest(id), "Declined " + name);
+                case "friend" -> run(mc, done, social.removeFriend(id), "Removed " + name);
             }
         }
     }
 
-    private static void run(Minecraft mc, CompletableFuture<ResultCode> request, String success) {
+    private static void run(Minecraft mc, java.util.function.Consumer<String> done, CompletableFuture<ResultCode> request, String success) {
         busy = true;
         clearSearch();
         Friends.status = "Updating Java friends…";
         request.whenCompleteAsync((result, failure) -> {
             busy = false;
             refresh(mc);
-            if (failure != null || result == null) { Friends.notice("Could not update Java friends."); return; }
-            Friends.notice(switch (result) {
+            if (failure != null || result == null) { done.accept("Could not update Java friends."); return; }
+            done.accept(switch (result) {
                 case SUCCESS -> success;
                 case FORBIDDEN -> "Check both players’ Friends settings.";
                 case TOO_MANY_REQUESTS -> "Please wait before trying again.";
