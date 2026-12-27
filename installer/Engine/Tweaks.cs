@@ -68,6 +68,36 @@ public sealed class Tweaks
         }
         return mappings;
     }
+    public static Dictionary<string,string> ProfileSettings(Profile profile)
+    {
+        var values=new Dictionary<string,string>();
+        string path=Path.Combine(profile.Folder,"options.txt");
+        Installer.CheckDirectory(profile.Folder);
+        CheckFile(path);
+        if(!File.Exists(path)) return values;
+        foreach(string line in File.ReadLines(path))
+        {
+            int split=line.IndexOf(':');
+            if(split<1) continue;
+            string key=line[..split], raw=line[(split+1)..];
+            if(key is "autoJump" or "bobView" or "enableVsync" or "fullscreen")
+            {
+                if(bool.TryParse(raw,out var flag))
+                    values[key=="fullscreen"?"fullscreenModeEnabled":key]=flag?"true":"false";
+                continue;
+            }
+            if(!double.TryParse(raw,NumberStyles.Float,CultureInfo.InvariantCulture,out double number)) continue;
+            double display=key switch {
+                "fov"=>number*40+70,
+                "gamma" or "mouseSensitivity"=>number*100,
+                "renderDistance" or "maxFps"=>number,
+                _=>double.NaN
+            };
+            if(double.IsFinite(display)) values[key]=Math.Round(display).ToString(CultureInfo.InvariantCulture);
+        }
+        return values;
+    }
+
     private static Dictionary<string,int> BuildKeys()
     {
         var keys = new Dictionary<string,int> {
@@ -220,8 +250,11 @@ public sealed class Tweaks
     private static string Property(string text) => string.Concat(text.Select(c =>
         c > 126 || c=='\\' || c==' ' ? "\\u"+((int)c).ToString("x4") : c.ToString()));
 
-    public string Apply(Profile p)
+    public string Apply(Profile p) => Apply(p,out _);
+
+    public string Apply(Profile p,out string? warning)
     {
+        warning=null;
         var data=Load();
         if (!data.Enabled) return "Automatic Tweaks are off.";
         if (p.SetupIssue!=null || !Directory.Exists(p.Folder)) throw new IOException("Check the selected game folder.");
@@ -230,10 +263,12 @@ public sealed class Tweaks
         string options=Path.Combine(p.Folder,"options.txt");
         CheckFile(options);
         int version=p.Game switch {"1.12.2"=>1343,"1.20.1"=>3465,"1.21.1"=>3955,"26.3"=>5023,_=>0};
-        if (version==0 && !File.Exists(options)) return "Start this version once to create options.txt.";
+        if (version==0 && !File.Exists(options)) return warning="Start this version once to create options.txt.";
         var custom=data.For(p.Game);
         var patch=Encode(data.Shared,p.Game=="1.12.2");
         foreach(var (k,v) in Encode(custom,p.Game=="1.12.2")) patch[k]=v;
+        // 26.3 reapplies the graphics preset after loading options, overriding the chosen distance.
+        if(p.Game=="26.3" && patch.ContainsKey("renderDistance")) patch["graphicsPreset"]="\"custom\"";
         var shader=custom.Shader ?? data.Shared.Shader;
         var texture=custom.Texture;
         var created=new List<string>();
@@ -299,7 +334,8 @@ public sealed class Tweaks
                 Atomic(item.path,item.after);
                 applied.Push((item.path,item.before));
             }
-            return skipped ? "Saved. Shaders need a supported loader." : "Saved for launch • "+p.Name;
+            if(skipped) warning="Shaders need a supported loader.";
+            return warning==null ? "Saved for launch • "+p.Name : "Saved. "+warning;
         }
         catch
         {

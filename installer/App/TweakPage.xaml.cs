@@ -162,6 +162,7 @@ public partial class TweakPage : UserControl
         {
             if(tab=="settings")
             {
+                profileSettings=Tweaks.ProfileSettings(IsShared?Current:TargetsForEdit()[0]);
                 SliderField("fov","Field of view",30,110,70,1,"°");
                 SliderField("mouseSensitivity","Mouse sensitivity",0,100,50,1,"%");
                 SliderField("renderDistance","Render distance",2,32,12,1," chunks");
@@ -199,7 +200,9 @@ public partial class TweakPage : UserControl
         row.Children.Add(use);
         return (row,use);
     }
-    private string? Initial(string key)=>Group.Values.GetValueOrDefault(key)??preset.Shared.Values.GetValueOrDefault(key);
+    private Dictionary<string,string> profileSettings=new();
+    private string? Initial(string key)=>Group.Values.GetValueOrDefault(key)??preset.Shared.Values.GetValueOrDefault(key)
+        ??profileSettings.GetValueOrDefault(key);
 
     private void SliderField(string key,string title,int low,int high,int fallback,int step,string suffix)
     {
@@ -333,11 +336,11 @@ public partial class TweakPage : UserControl
             Fields.Children.Add(Text("Unsupported shader versions are excluded."));
         if(targets.Length>1) Fields.Children.Add(Text("Minecraft "+string.Join("  •  ",targets.Select(t=>t.Game))+"   /   Review each compatible release before installation."));
         var installed=PackCatalog.InstalledContent(p,kind).Where(f=>f.EndsWith(".zip",StringComparison.OrdinalIgnoreCase)).ToList();
-        void Browse(ContentKind type,bool loader)
+        void Browse(ContentKind type,Profile? loaderTarget=null)
         {
             try {
-                var files=browse(loader?[p]:targets,type,loader);
-                if(!loader && files.Count>0)
+                var files=browse(loaderTarget==null?targets:[loaderTarget],type,loaderTarget!=null);
+                if(loaderTarget==null && files.Count>0)
                 {
                     foreach(var (target,name) in files)
                     {
@@ -375,17 +378,18 @@ public partial class TweakPage : UserControl
                 Fields.Children.Add(Text("No supported automatic shader loader for this instance. Shader settings stay untouched."));
                 return;
             }
-            var loader=Tweaks.ShaderLoader(p);
-            if(loader==null)
+            foreach(var target in targets)
             {
-                var name=p.Loader=="Forge"?"Oculus":"Iris";
-                ActionRow("Shader loader required. Review compatible files and dependencies before installing.","Find "+name,
-                    ()=>Browse(ContentKind.Mod,true),"#76512C");
+                var name=target.Loader=="Forge"?"Oculus":"Iris";
+                var label=targets.Length>1?$"Minecraft {target.Game} • {target.Name}  /  ":"";
+                if(Tweaks.ShaderLoader(target)==null)
+                    ActionRow(label+"Shader loader required. Review files and dependencies before installing.","Find "+name,
+                        ()=>Browse(ContentKind.Mod,target),"#76512C");
+                else Fields.Children.Add(Text(label+name+" installed"));
             }
-            else Fields.Children.Add(Text(loader=="iris"?"Iris installed":"Oculus installed"));
         }
         ActionRow((shader?"Shaders":"Texture packs")+" for Minecraft "+string.Join(", ",targets.Select(t=>t.Game)),shader?"Download shaders":"Download textures",
-            ()=>Browse(kind,false),"#345F80");
+            ()=>Browse(kind),"#345F80");
         if(targets.Length>1)
         {
             foreach(var target in targets)
@@ -492,7 +496,11 @@ public partial class TweakPage : UserControl
                 var issues=new List<string>();
                 foreach(var target in apply)
                 {
-                    try { Tweaks.Default.Apply(target); }
+                    try
+                    {
+                        Tweaks.Default.Apply(target,out var warning);
+                        if(warning!=null) issues.Add(target.Game+"  "+warning);
+                    }
                     catch(Exception ex) { issues.Add(target.Game+"  "+ex.Message); }
                 }
                 return issues.Count==0?$"Preset saved for {apply.Length} Minecraft versions.":"Preset saved. Check "+string.Join(" • ",issues);

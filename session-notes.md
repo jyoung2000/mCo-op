@@ -847,3 +847,6 @@ Published installer-v0.1.15 from 181fa36 to jyoung2000/mCo-op. Updated download 
 
 ## Live catalog filters - launcher 0.1.16
 Local 0.1.16 adds live search, checkbox filters and cross-version content selection to both WPF catalogs. Changed CatalogFilters, SearchResults, PackBrowser, ContentBrowser, TweakPage, UnifiedSearch, ContentCatalog, checks, docs and version metadata. Library filtering stays local until Enter. Existing provider web views keep site filters. No Java or protocol changes. Next release requires a publication request.
+
+## Launcher 0.1.17 Tweaks
+Changed installer Engine/Tweaks.cs, App/TweakPage.xaml.cs, Checks/TweakChecks.cs, launcher guide and version metadata. Show real profile settings, review shader loaders per version and report skipped targets. A demo run changed renderDistance from 4 to 16. In the merged 26.3 source, Minecraft.java:569 calls options.applyGraphicsPreset after load. Options.java has public void applyGraphicsPreset(GraphicsPreset value) and public void loadSelectedResourcePacks(PackRepository repository). GraphicsPreset.java has public void apply(Minecraft minecraft) and selects distances 8, 16 or 32. Write graphicsPreset as "custom" only for managed 26.3 distance. Options uses (value.intValue() - 70.0) / 40.0 for FOV. No Java or preset format changes. Local build only. Next release awaits user request.
