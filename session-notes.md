@@ -817,3 +817,5 @@ The user approved a protected local connection for sending and accepting in eith
 ### Paired activity and session-only guest mods
 
 User approved encrypted per-friend pkarr exchange with a one-time code, automatic Modrinth lookup and eligible host fallback, and an explicit click before running downloaded code. See docs/FRIEND-EXCHANGE.md. Changes cover FriendLink, SecureChannel visibility, PkarrRendezvous text envelopes, ProtocolSniffer, SyncConnector, PairedFriends, GuestMods, launcher Activity and GuestInstance, plus tests. No tunnel source changes. Verified the integrated server signature `public int getPort()` in 26.3 IntegratedServer (returns publishedPort) for the isolated guest transfer probe. The launcher uses the supported loader pin. The mod list covers jars only. Next live test needs two signed-in Java accounts and a trusted modded host.
+
+Published v0.1.6 and installer-v0.1.10 to jyoung2000/mCo-op. Verified links, hashes, upgrade offers and Actions run 52067945946. See docs/VERIFICATION.md for local and CI results and outstanding two-account coverage.
