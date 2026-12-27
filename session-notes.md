@@ -823,3 +823,5 @@ Published v0.1.6 and installer-v0.1.10 to jyoung2000/mCo-op. Verified links, has
 ### Friends cards and separate downloads
 
 Launcher 0.1.11 and mod 0.1.7. Use the existing mcoop-pack.json fields to include optional release information in the approved encrypted activity. No new Minecraft API calls. Only a unique provider project, release name, game and loader match can install a published pack. Custom hosting falls back to mod jars. The launcher separates installing a pack from matching active mods to join. Changes cover FriendLink, PairedFriends, UI activity cards, FriendPacks, launcher and core tests, release pins and guides.
+
+Published v0.1.7 and installer-v0.1.11. GitHub Actions and updater compatibility passed. See docs/VERIFICATION.md.
