@@ -347,6 +347,9 @@ public partial class MainWindow : Window
                 if (!IsLoaded) return;
                 Installer.RequireClosed(profile);
             }
+            await Task.Run(()=>ClientLauncher.ConfigureGraphics(profile,request));
+            if(!IsLoaded) return;
+            Installer.RequireClosed(profile);
             var monitor = new LaunchWatch(profile);
             if (button != null) button.Tag = "Launching…";
             Message($"Launching {row.Name} through {request.Launcher}…");

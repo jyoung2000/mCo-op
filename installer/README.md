@@ -2,7 +2,7 @@
 
 See the [launcher guide](Preview.md) for installer update checks and per-instance mods, shaders and resource packs. The launcher supports Modrinth, CurseForge and Planet Minecraft alongside the modpack browser. On startup the launcher installs MCo-op in compatible existing profiles across launchers. Use `--manual-install` to review first-time installs yourself.
 
-Run [MCo-op Launcher 0.1.15](https://github.com/jyoung2000/mCo-op/releases/download/installer-v0.1.15/MCo-op-Installer.exe) on Windows 10 or 11 x64. It includes the .NET runtime, [MCo-op 0.1.7 for 26.3 and 0.1.1 for older versions](https://github.com/jyoung2000/mCo-op/releases) and matching Fabric API builds. Bundled installation works offline. Java Friends requires an internet connection. The mod itself can download native libraries when first used.
+Run [MCo-op Launcher 0.1.18](https://github.com/jyoung2000/mCo-op/releases/download/installer-v0.1.18/MCo-op-Installer.exe) on Windows 10 or 11 x64. It includes the .NET runtime, [MCo-op 0.1.7 for 26.3 and 0.1.1 for older versions](https://github.com/jyoung2000/mCo-op/releases) and matching Fabric API builds. Bundled installation works offline. Java Friends requires an internet connection. The mod itself can download native libraries when first used.
 
 1. Close Minecraft and back up your worlds. An existing supported modded profile is enough. For vanilla, follow the listed loader requirements in your launcher, start the profile once and rescan after closing Minecraft.
 2. Check the profile, game version, loader, and game directory. Use **Add folder** to browse or paste a path if your profile is missing. A custom location is remembered until the window closes.
@@ -18,6 +18,14 @@ In **Modpacks** and **+ Content**, typing or changing a checkbox refreshes resul
 Open **Minecraft**, **Loaders** or **Sources** below the search field. Check multiple choices in any group. For example, Minecraft 1.20.1 with Fabric and Forge shows releases for either loader on that game version. **Reset** restores all available choices. Source buttons are shortcuts for one catalog or all catalogs. Direct modpack links resolve against their original provider.
 
 **+ Content** starts on the current game version. Check other installed versions to find releases for eligible instances. When choosing a different target, review the version, loader, instance name and file before confirming. Tweaks downloads keep their chosen destinations. Website tabs use each site's own filters and compatibility information.
+
+## New in 0.1.18
+
+Search **Tweaks** for 77 game settings across Basics, Controls, Video, HUD, Chat, Sound and Skin. Keybinds and packs have their own tabs. Choose shared defaults or check Minecraft versions for overrides. Enable **Apply automatically before launch** and save to apply the checked settings. Version-specific options are skipped on unsupported versions. Minecraft 26.3 switches to Custom when you manage a setting controlled by a graphics preset.
+
+For direct 26.3 launches with Iris, MCo-op passes `-Dmax.bg.threads=1` through the new launcher process to reduce simultaneous shader compilation. This may slow background loading. If another launcher is already open or ignores inherited Java options, close it first or set the same argument in that instance's Java settings. Explicit thread limits take precedence.
+
+Modpack and content catalogs now update as you type. Combine multiple Minecraft versions, loaders and sources with checkboxes. The instance library still filters locally until you submit a search.
 
 ## Search across sources in 0.1.15
 

@@ -137,6 +137,15 @@ try {
     Click-UI 'Tweaks'
     $slider = Find-UI 'Field of view value'
     $slider.GetCurrentPattern([Windows.Automation.RangeValuePattern]::Pattern).SetValue(90)
+    Click-UI 'Sound'
+    $volume = Find-UI 'Music value'
+    $volume.GetCurrentPattern([Windows.Automation.RangeValuePattern]::Pattern).SetValue(38)
+    $query = (Find-UI 'Find a tweak' 8 ([Windows.Automation.ControlType]::Edit)).GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern)
+    $query.SetValue('sprint')
+    Click-UI 'Toggle sprint toggle'
+    Click-UI 'Sound'
+    if ((Find-UI 'Music value').GetCurrentPattern([Windows.Automation.RangeValuePattern]::Pattern).Current.Value -ne 38) { throw 'Lost volume setting' }
+    Click-UI 'Basics'
     Click-UI 'Keybinds'
     $null = Find-UI 'Jump key'
     Click-UI 'Shaders'

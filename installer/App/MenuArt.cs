@@ -15,6 +15,15 @@ internal sealed partial class PixelArt
         void Box(int x,int y,int w,int h,uint rgb)=>art.Box(x,y,w,h,rgb);
         switch(kind)
         {
+            case "sound":
+                Box(1,6,4,5,pale);
+                for(int i=0;i<4;i++) Box(4+i,5-i,1,7+2*i,blue);
+                Box(10,6,2,5,green); Box(13,4,1,9,green);
+                break;
+            case "chat":
+                Box(1,2,14,10,shadow); Box(2,3,12,8,green); Box(4,10,4,3,green); Box(4,13,2,1,green);
+                Box(4,5,8,1,shadow); Box(4,8,5,1,shadow);
+                break;
             case "settings":
                 foreach(var (x,y,color) in new[]{(4,2,green),(9,7,blue),(6,12,gold)})
                 {

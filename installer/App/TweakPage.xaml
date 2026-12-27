@@ -62,7 +62,7 @@
     </ScrollViewer>
    </Border>
    <Grid Grid.Column="1" Margin="16,0,12,0">
-    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
+    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
     <Border BorderThickness="2" BorderBrush="#0B151B" Margin="0,0,5,8">
      <Grid Height="76" ClipToBounds="True">
       <Image Name="Art" Stretch="Fill"/>
@@ -76,7 +76,15 @@
       </StackPanel>
      </Grid>
     </Border>
-    <ScrollViewer Name="Scroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Name="SettingBar" Grid.Row="1" Margin="0,0,5,8">
+     <DockPanel Margin="0,0,0,6">
+      <TextBlock Text="Find a tweak" Foreground="#FFDE95" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,12,0"/>
+      <Button Content="Clear" DockPanel.Dock="Right" Click="ClearSettings" Background="#35464E" Padding="10,1" MinHeight="32" Margin="8,0,0,0"/>
+      <TextBox Name="SettingQuery" AutomationProperties.Name="Find a tweak" VerticalContentAlignment="Center" MinHeight="32" Padding="8,1" TextChanged="FilterSettings"/>
+     </DockPanel>
+     <WrapPanel Name="Categories"/>
+    </StackPanel>
+    <ScrollViewer Name="Scroll" Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
      <StackPanel Name="Fields" Margin="0,0,5,6"/>
     </ScrollViewer>
    </Grid>

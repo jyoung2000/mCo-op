@@ -69,6 +69,17 @@ public static class ClientLauncher
         return new(start, direct, launcher);
     }
 
+    // Shaderc can crash in concurrent pipeline compilation on 26.3 with Iris.
+    // Prism passes JDK_JAVA_OPTIONS to its Java child. Never edit global Java or instance settings.
+    public static void ConfigureGraphics(Profile profile,LaunchRequest request)
+    {
+        if(!request.Direct || profile.Game!="26.3" || Tweaks.ShaderLoader(profile)!="iris") return;
+        var env=request.Command.Environment;
+        const string name="JDK_JAVA_OPTIONS";
+        if(env.TryGetValue(name,out var existing) && existing?.Contains("-Dmax.bg.threads=")==true) return;
+        env[name]=string.IsNullOrWhiteSpace(existing)?"-Dmax.bg.threads=1":existing+" -Dmax.bg.threads=1";
+    }
+
     private static string? Registered(string scheme, params string[] executables)
     {
         using var key = Registry.ClassesRoot.OpenSubKey($@"{scheme}\shell\open\command");

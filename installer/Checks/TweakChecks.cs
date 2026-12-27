@@ -36,6 +36,39 @@ internal static class TweakChecks
         Zip(forge,"mods","oculus.jar",("META-INF/mods.toml","[[mods]]\nmodId=\"oculus\""));
         Zip(fabric,"shaderpacks","Soft Light.zip",("shaders/color.fsh","test"));
         Zip(fabric,"resourcepacks","Test.zip",("pack.mcmeta","{\"pack\":{}}"),("assets/demo/test","test"));
+        const string java="JDK_JAVA_OPTIONS";
+        var start=new System.Diagnostics.ProcessStartInfo("prismlauncher.exe");
+        start.Environment[java]="-Xms128m";
+        var request=new LaunchRequest(start,true,"Prism Launcher");
+        ClientLauncher.ConfigureGraphics(forge,request);
+        ClientLauncher.ConfigureGraphics(fabric,request with {Direct=false});
+        ClientLauncher.ConfigureGraphics(fabric with {Folder=Dir("no-iris")},request);
+        check(start.Environment[java]=="-Xms128m","Skip older versions, indirect launches and instances without Iris");
+        ClientLauncher.ConfigureGraphics(fabric,request);
+        ClientLauncher.ConfigureGraphics(fabric,request);
+        check(start.Environment[java]=="-Xms128m -Dmax.bg.threads=1","Serialize 26.3 Iris background compilation once per process");
+        start.Environment[java]="-Dmax.bg.threads=3";
+        ClientLauncher.ConfigureGraphics(fabric,request);
+        check(start.Environment[java]=="-Dmax.bg.threads=3","Respect explicit thread limits");
+
+        var all=new TweakPreset { Enabled=true };
+        var other=fabric with {Folder=Dir("all-tweaks")};
+        check(GameSetting.Extra.Count==68,"68 additional options besides the nine basics");
+        foreach(var setting in GameSetting.Extra.Values)
+            all.Shared.Values[setting.Key]=setting.Max==0?(setting.Default==0?"true":"false"):
+                (setting.Percent?61:setting.Max).ToString();
+        engine.Save(all);
+        engine.Apply(other);
+        var actual=Tweaks.ProfileSettings(other);
+        foreach(var (key,value) in all.Shared.Values)
+            check(actual.GetValueOrDefault(key)==value,"Round-trip "+key);
+        var oldProfile=legacy with { Folder=Dir("legacy-tweaks") };
+        engine.Apply(oldProfile);
+        string oldText=File.ReadAllText(Path.Combine(oldProfile.Folder,"options.txt"));
+        check(!oldText.Contains("toggleSprint:") && !oldText.Contains("toggleAttack:") &&
+            oldText.Contains("invertMouse:true") && oldText.Contains("soundCategory_music:0.61"),
+            "Legacy version compatibility for controls and volumes");
+        engine.Save(new());
         var preset=engine.Load();
         preset.Enabled=true;
         preset.Shared.Values=new() { ["jump"]="r",["sprint"]="left.control",["attack"]="mouse.left",

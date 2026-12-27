@@ -132,6 +132,7 @@ public partial class TweakPage : UserControl
         Fields.Children.Clear();
         Scroll.ScrollToHome();
         var p=Current;
+        SettingBar.Visibility=tab=="settings"?Visibility.Visible:Visibility.Collapsed;
         Shared.Visibility=tab=="texture"?Visibility.Collapsed:Visibility.Visible;
         updating=true;
         foreach(CheckBox box in Games.Children)
@@ -163,20 +164,62 @@ public partial class TweakPage : UserControl
             if(tab=="settings")
             {
                 profileSettings=Tweaks.ProfileSettings(IsShared?Current:TargetsForEdit()[0]);
-                SliderField("fov","Field of view",30,110,70,1,"°");
-                SliderField("mouseSensitivity","Mouse sensitivity",0,100,50,1,"%");
-                SliderField("renderDistance","Render distance",2,32,12,1," chunks");
-                SliderField("maxFps","Frame limit",10,260,120,10," FPS");
-                SliderField("gamma","Brightness",0,100,50,1,"%");
-                Switch("autoJump","Auto-jump",false);
-                Switch("bobView","View bobbing",true);
-                Switch("enableVsync","Vertical sync",true);
-                Switch("fullscreenModeEnabled","Fullscreen",false);
+                RenderSettings();
             }
             else if(tab=="keys") KeyFields();
             else Packs(tab=="shader"?ContentKind.Shader:ContentKind.ResourcePack);
         }
         catch(Exception ex) { Feedback.Text=ex.Message; }
+    }
+
+    private string category="Basics";
+    private void FilterSettings(object sender,TextChangedEventArgs e)
+    {
+        if(!ready || tab!="settings" || (!IsShared && games.Count==0)) return;
+        Fields.Children.Clear();
+        Scroll.ScrollToHome();
+        RenderSettings();
+    }
+    private void ClearSettings(object sender,RoutedEventArgs e)=>SettingQuery.Clear();
+
+    private void RenderSettings()
+    {
+        string query=SettingQuery.Text.Trim();
+        bool Matches(string section,string label)=>query.Length==0?category==section:
+            (section+" "+label).Contains(query,StringComparison.OrdinalIgnoreCase);
+        var available=GameSetting.Extra.Values.Where(s=>IsShared || games.Any(s.Supports)).ToArray();
+        var sections=available.Select(s=>s.Section).Distinct().Prepend("Basics").ToArray();
+        if(!sections.Contains(category)) category="Basics";
+        Categories.Children.Clear();
+        foreach(string section in sections)
+        {
+            var button=new Button { Content=section,Padding=new Thickness(10,2,10,2),FontSize=13,
+                MinHeight=32,Margin=new Thickness(0,0,5,3),
+                Background=ColorOf(query.Length==0 && category==section?"#37744B":"#35464E") };
+            button.Click+=(_,_)=>{
+                category=section;
+                if(SettingQuery.Text.Length>0) SettingQuery.Clear();
+                else RenderPage();
+            };
+            Categories.Children.Add(button);
+        }
+        Hint.Text=$"{9+available.Length} settings  •  Search all categories. Only checked options apply to compatible versions.";
+        if(Matches("Basics","Field of view")) SliderField("fov","Field of view",30,110,70,1,"°");
+        if(Matches("Basics","Mouse sensitivity")) SliderField("mouseSensitivity","Mouse sensitivity",0,100,50,1,"%");
+        if(Matches("Basics","Render distance")) SliderField("renderDistance","Render distance",2,32,12,1," chunks");
+        if(Matches("Basics","Frame limit")) SliderField("maxFps","Frame limit",10,260,120,10," FPS");
+        if(Matches("Basics","Brightness")) SliderField("gamma","Brightness",0,100,50,1,"%");
+        if(Matches("Basics","Auto-jump")) Switch("autoJump","Auto-jump",false);
+        if(Matches("Basics","View bobbing")) Switch("bobView","View bobbing",true);
+        if(Matches("Basics","Vertical sync")) Switch("enableVsync","Vertical sync",true);
+        if(Matches("Basics","Fullscreen")) Switch("fullscreenModeEnabled","Fullscreen",false);
+        foreach(var item in available)
+        {
+            if(!Matches(item.Section,item.Title)) continue;
+            if(item.Max==0) Switch(item.Key,item.Title,item.Default==1);
+            else SliderField(item.Key,item.Title,item.Min,item.Max,item.Default,1,item.Percent?"%":"");
+        }
+        if(Fields.Children.Count==0) Fields.Children.Add(Text("No matching tweaks. Try another name or clear the search."));
     }
 
     private DockPanel Row()
@@ -191,7 +234,13 @@ public partial class TweakPage : UserControl
     {
         var groups=Groups;
         var row=Row();
-        if(tab=="settings") row.Children.Add(PixelArt.MenuIcon(key,22));
+        if(tab=="settings")
+        {
+            var icon=GameSetting.Extra.GetValueOrDefault(key)?.Section switch {
+                "Controls"=>"keys","Sound"=>"sound","Video"=>"maxFps","Skin"=>"person","HUD"=>"fov","Chat"=>"chat",_=>key
+            };
+            row.Children.Add(PixelArt.MenuIcon(icon,22));
+        }
         var use=new CheckBox { Content=title,Foreground=Brushes.White,IsChecked=groups.All(g=>g.Values.ContainsKey(key))?true:groups.Any(g=>g.Values.ContainsKey(key))?null:false,
             VerticalAlignment=VerticalAlignment.Center, VerticalContentAlignment=VerticalAlignment.Center,
             Width=184,FontWeight=FontWeights.SemiBold, ToolTip="Manage "+title };

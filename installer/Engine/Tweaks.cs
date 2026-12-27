@@ -80,7 +80,10 @@ public sealed class Tweaks
             int split=line.IndexOf(':');
             if(split<1) continue;
             string key=line[..split], raw=line[(split+1)..];
-            if(key is "autoJump" or "bobView" or "enableVsync" or "fullscreen")
+            if(profile.Game=="1.12.2" && key=="invertMouse") key="invertYMouse";
+            GameSetting.Extra.TryGetValue(key,out var extra);
+            if(extra!=null && !extra.Supports(profile.Game)) continue;
+            if(extra?.Max==0 || key is "autoJump" or "bobView" or "enableVsync" or "fullscreen")
             {
                 if(bool.TryParse(raw,out var flag))
                     values[key=="fullscreen"?"fullscreenModeEnabled":key]=flag?"true":"false";
@@ -91,6 +94,7 @@ public sealed class Tweaks
                 "fov"=>number*40+70,
                 "gamma" or "mouseSensitivity"=>number*100,
                 "renderDistance" or "maxFps"=>number,
+                _ when extra!=null=>extra.Percent?number*100:number,
                 _=>double.NaN
             };
             if(double.IsFinite(display)) values[key]=Math.Round(display).ToString(CultureInfo.InvariantCulture);
@@ -217,8 +221,9 @@ public sealed class Tweaks
         created.Add(dest);
     }
 
-    private static Dictionary<string,string> Encode(TweakSet set,bool legacy)
+    private static Dictionary<string,string> Encode(TweakSet set,string game)
     {
+        bool legacy=game=="1.12.2";
         var patch=new Dictionary<string,string>();
         foreach(var (key,value) in set.Values)
         {
@@ -228,7 +233,21 @@ public sealed class Tweaks
                 patch["key_key."+id]=legacy ? code.ToString(CultureInfo.InvariantCulture) :
                     (value.StartsWith("mouse.",StringComparison.Ordinal) ? "key." : "key.keyboard.") + value;
             }
-            else if (key is "autoJump" or "bobView" or "enableVsync" or "fullscreenModeEnabled" or "invertYMouse")
+            else if(GameSetting.Extra.TryGetValue(key,out var setting))
+            {
+                if(!setting.Supports(game)) continue;
+                if(setting.Max==0)
+                {
+                    if(bool.TryParse(value,out bool on))
+                        patch[legacy && key=="invertYMouse"?"invertMouse":key]=on?"true":"false";
+                }
+                else if(int.TryParse(value,out int raw))
+                {
+                    int number=Math.Clamp(raw,setting.Min,setting.Max);
+                    patch[key]=(setting.Percent?number/100d:number).ToString("0.####",CultureInfo.InvariantCulture);
+                }
+            }
+            else if (key is "autoJump" or "bobView" or "enableVsync" or "fullscreenModeEnabled")
             {
                 if (bool.TryParse(value,out bool enabled)) patch[key=="fullscreenModeEnabled"?"fullscreen":key]=enabled?"true":"false";
             }
@@ -265,10 +284,11 @@ public sealed class Tweaks
         int version=p.Game switch {"1.12.2"=>1343,"1.20.1"=>3465,"1.21.1"=>3955,"26.3"=>5023,_=>0};
         if (version==0 && !File.Exists(options)) return warning="Start this version once to create options.txt.";
         var custom=data.For(p.Game);
-        var patch=Encode(data.Shared,p.Game=="1.12.2");
-        foreach(var (k,v) in Encode(custom,p.Game=="1.12.2")) patch[k]=v;
+        var patch=Encode(data.Shared,p.Game);
+        foreach(var (k,v) in Encode(custom,p.Game)) patch[k]=v;
         // 26.3 reapplies the graphics preset after loading options, overriding the chosen distance.
-        if(p.Game=="26.3" && patch.ContainsKey("renderDistance")) patch["graphicsPreset"]="\"custom\"";
+        if(p.Game=="26.3" && (patch.ContainsKey("renderDistance") ||
+            GameSetting.Extra.Values.Any(s=>s.Graphics && patch.ContainsKey(s.Key)))) patch["graphicsPreset"]="\"custom\"";
         var shader=custom.Shader ?? data.Shared.Shader;
         var texture=custom.Texture;
         var created=new List<string>();

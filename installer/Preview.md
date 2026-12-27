@@ -1,4 +1,4 @@
-# MCo-op Launcher 0.1.15 for Windows x64
+# MCo-op Launcher 0.1.18 for Windows x64
 
 This unsigned build includes MCo-op 0.1.7 for Java 26.3, an instance editor and portable Prism Launcher 12.0.0. There is no separate Prism installation step.
 
@@ -11,6 +11,14 @@ This unsigned build includes MCo-op 0.1.7 for Java 26.3, an instance editor and 
 3. Choose **+ New instance**. Pick **Start fresh** to choose a preset, **Modpacks** to browse catalogs, or **Import link** to paste a pack URL. Keep **MCo-op library** selected for the integrated experience. Use the search box to find an instance by name, version, loader or launcher. The colored cards show the game, loader, status and available actions.
 4. Click **Launch**. First play requires internet for game files, loader dependencies and Java if needed. Complete any remaining setup in the panel. If setup returns to the library without launching, click **Launch** again. Minecraft opens in its own game window.
 5. Close Minecraft before making changes. Choose **••• → Edit instance…** to open the editor inside MCo-op. Closing the editor refreshes your cards. Keep MCo-op open during play to use **Stop** or **Force quit**. Force quitting may lose unsaved progress.
+
+## New in 0.1.18
+
+Search **Tweaks** for 77 game settings across Basics, Controls, Video, HUD, Chat, Sound and Skin. Keybinds and packs have their own tabs. Choose shared defaults or check Minecraft versions for overrides. Enable **Apply automatically before launch** and save to apply the checked settings. Version-specific options are skipped on unsupported versions. Minecraft 26.3 switches to Custom when you manage a setting controlled by a graphics preset.
+
+For direct 26.3 launches with Iris, MCo-op passes `-Dmax.bg.threads=1` through the new launcher process to reduce simultaneous shader compilation. This may slow background loading. If another launcher is already open or ignores inherited Java options, close it first or set the same argument in that instance's Java settings. Explicit thread limits take precedence.
+
+Modpack and content catalogs now update as you type. Combine multiple Minecraft versions, loaders and sources with checkboxes. The instance library still filters locally until you submit a search.
 
 ## New in 0.1.15
 
