@@ -19,6 +19,16 @@ Open **Minecraft**, **Loaders** or **Sources** below the search field. Check mul
 
 **+ Content** starts on the current game version. Check other installed versions to find releases for eligible instances. When choosing a different target, review the version, loader, instance name and file before confirming. Tweaks downloads keep their chosen destinations. Website tabs use each site's own filters and compatibility information.
 
+## Client HUD preview in 0.1.19
+
+Install the bundled MCo-op 0.1.8 on Minecraft Java 26.3 Fabric or NeoForge. **Tweaks → Client HUD** explains the controls. In a world, press **F7** to edit. The HUD starts off. Press F7 again or choose Apply to use your layout for this game session. Escape cancels. F1 hides the HUD with the rest of Minecraft.
+
+- **Widgets** toggles FPS, XYZ, compass direction, ping, armor points, local time, left/right clicks per second and keystrokes. Drag a widget by its text or keycaps. Switch the toolbar between top and bottom to reach covered widgets. Coordinates and direction respect reduced debug information.
+- **Style** changes scale, color, panel backgrounds and zoom. Choose 2×, 4× or 8× and hold Z while playing. Click the key button and press an unused letter to rebind. Release to restore normal FOV and sensitivity.
+- **Aim** cycles between vanilla, plus, dot, ring and corners. Adjust radius, gap, outline and shared accent. The vanilla cooldown indicator remains separate.
+
+[Feather](https://feathermc.com/) advertises an editable HUD, FPS and keystrokes. The [client comparison](https://microcontrollersdev.github.io/Alternatives/latest/feather/) also lists zoom, coordinates, crosshairs and additional combat and server-specific modules. This preview implements the HUD features above. It does not include Feather's full mod collection, server automation or voice chat.
+
 ## New in 0.1.18
 
 Search **Tweaks** for 77 game settings across Basics, Controls, Video, HUD, Chat, Sound and Skin. Keybinds and packs have their own tabs. Choose shared defaults or check Minecraft versions for overrides. Enable **Apply automatically before launch** and save to apply the checked settings. Version-specific options are skipped on unsupported versions. Minecraft 26.3 switches to Custom when you manage a setting controlled by a graphics preset.

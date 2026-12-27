@@ -48,6 +48,7 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
      <StackPanel Margin="12">
       <TextBlock Text="CONTROLS" Style="{DynamicResource Section}"/>
+      <Button Name="ClientHud" Content="Client HUD" Tag="hud" Click="Tab" Margin="0,0,0,6"/>
       <Button Name="Settings" Content="Game settings" Tag="settings" Click="Tab" Margin="0,0,0,6"/>
       <Button Name="Binds" Content="Keybinds" Tag="keys" Click="Tab" Margin="0,0,0,16"/>
       <TextBlock Text="APPEARANCE" Style="{DynamicResource Section}"/>
@@ -89,7 +90,7 @@
     </ScrollViewer>
    </Grid>
   </Grid>
-  <Border Grid.Row="2" Background="#111B20" Padding="16,10" BorderThickness="0,2,0,0" BorderBrush="#070F12">
+  <Border Name="SaveBar" Grid.Row="2" Background="#111B20" Padding="16,10" BorderThickness="0,2,0,0" BorderBrush="#070F12">
    <DockPanel>
     <Button Name="Save" Content="Save tweaks" DockPanel.Dock="Right" Padding="18,4" Height="46" Click="SaveClick" Background="#397431"/>
     <StackPanel VerticalAlignment="Center" Margin="0,0,10,0">

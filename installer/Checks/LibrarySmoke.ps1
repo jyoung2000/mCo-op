@@ -119,7 +119,7 @@ try {
     Click-UI 'MCo-op only'
     Click-UI 'Create instance'
     $null = Find-UI "Launch · $profileName"
-    if (!(Test-Path "$profileDir/minecraft/mods/MCo-op-0.1.7.jar")) { throw 'Default library not used' }
+    if (!(Test-Path "$profileDir/minecraft/mods/MCo-op-0.1.8.jar")) { throw 'Default library not used' }
     Click-UI 'Friends'
     Click-UI 'Add friend'
     $null = Find-UI 'Java username'
@@ -135,6 +135,9 @@ try {
     Click-UI '← Instances'
     Write-Host 'PASS per-instance Friends setup and opt-out'
     Click-UI 'Tweaks'
+    Click-UI 'Client HUD'
+    $null = Find-UI 'F7   •   Edit in game'
+    Click-UI 'Game settings'
     $slider = Find-UI 'Field of view value'
     $slider.GetCurrentPattern([Windows.Automation.RangeValuePattern]::Pattern).SetValue(90)
     Click-UI 'Sound'
@@ -171,7 +174,7 @@ try {
     $null = Find-UI 'Import file…'
     Click-UI 'Installed'
     $null = Find-UI 'Installed files'
-    $null = Find-UI 'MCo-op-0.1.7.jar'
+    $null = Find-UI 'MCo-op-0.1.8.jar'
     Click-UI 'Shaders'
     Click-UI 'Modrinth'
     $null = Find-UI 'Find Iris'

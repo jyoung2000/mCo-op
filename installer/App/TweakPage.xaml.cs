@@ -68,7 +68,7 @@ public partial class TweakPage : UserControl
         this.close=close;
         this.browse=browse;
         InitializeComponent();
-        foreach(var b in new[]{Settings,Binds,Shaders,Textures})
+        foreach(var b in new[]{ClientHud,Settings,Binds,Shaders,Textures})
         {
             var name=(string)b.Content;
             AutomationProperties.SetName(b,name);
@@ -143,9 +143,15 @@ public partial class TweakPage : UserControl
         updating=false;
         ScopeNote.Text=IsShared?"Shared unless a version overrides it. Check versions to edit them separately."
             : games.Count==0?"Check a Minecraft version to edit.":games.Count==1?"Editing Minecraft "+games.First():$"Editing {games.Count} versions together.";
-        foreach(var item in new[]{Settings,Binds,Shaders,Textures})
+        foreach(var item in new[]{ClientHud,Settings,Binds,Shaders,Textures})
             item.Background=ColorOf((string)item.Tag==tab?"#37744B":"#35464E");
         Heading.Text=tab switch { "keys"=>"Keybinds", "shader"=>"Shaders", "texture"=>"Texture packs", _=>"Game settings" };
+        SaveBar.Visibility=tab=="hud"?Visibility.Collapsed:Visibility.Visible;
+        if(tab=="hud")
+        {
+            HudGuide();
+            return;
+        }
         if(!IsShared && games.Count==0)
         {
             Hint.Text="Check one or more Minecraft versions in the sidebar.";
@@ -170,6 +176,34 @@ public partial class TweakPage : UserControl
             else Packs(tab=="shader"?ContentKind.Shader:ContentKind.ResourcePack);
         }
         catch(Exception ex) { Feedback.Text=ex.Message; }
+    }
+
+    private void HudGuide()
+    {
+        Heading.Text="Client HUD  •  Java 26.3";
+        Art.Source=PixelArt.Panorama("Client HUD");
+        Emblem.Source=PixelArt.Glyph("hud");
+        Hint.Text=Current.Game=="26.3" && Current.Loader is "Fabric" or "NeoForge"
+            ?"Open a world with MCo-op 0.1.8 and press F7 to edit your HUD."
+            :"Choose Minecraft 26.3 with Fabric or NeoForge to use these features.";
+        ScopeNote.Text="The in-game editor applies changes for this session.";
+        void Guide(string icon,string title,string detail)
+        {
+            var row=Row();
+            row.Children.Add(PixelArt.MenuIcon(icon,32));
+            var column=new StackPanel();
+            var label=Text(title);
+            label.Foreground=Brushes.LightGreen;
+            label.FontWeight=FontWeights.Bold;
+            column.Children.Add(label);
+            column.Children.Add(Text(detail));
+            row.Children.Add(column);
+        }
+        Guide("hud","F7   •   Edit in game","Switch widgets on, drag them into place and press F7 to apply. Use Dock high or Dock low to move the toolbar. Escape cancels.");
+        Guide("maxFps","Widgets   •   Live stats","FPS, coordinates, direction, ping, armor and a clock. Server restrictions on coordinates still apply.");
+        Guide("keys","Keystrokes   •   Clicks per second","Show movement, jump, attack and use with your current bindings. Clicks/s tracks the left and right mouse buttons separately.");
+        Guide("fov","Style   •   Zoom and layout","Choose a scale, accent and background. Enable 2×, 4× or 8× zoom. Hold Z to zoom or choose an unused letter.");
+        Guide("mouseSensitivity","Aim   •   Custom crosshair","Pick a plus, dot, ring or corners. Adjust radius, gap, outline and color while previewing the result in your world.");
     }
 
     private string category="Basics";

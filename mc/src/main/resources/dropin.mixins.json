@@ -23,6 +23,10 @@
     "defaultRequire": 1
   },
   "client": [
+    "mc.ClientHudMixin",
+    "mc.ClientKeysMixin",
+    "mc.ClientMouseMixin",
+    "mc.ClientZoomMixin",
     "mc.FriendTickMixin",
     "mc.FriendChatMixin",
     "mc.ClientCommonPacketListenerImplMixin",
