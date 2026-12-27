@@ -48,6 +48,7 @@ internal static class PackChecks
             object data = request.RequestUri!.AbsolutePath switch
             {
                 "/v2/search" => new { hits = new[] { new { project_id = "abc", title = "Demo" } } },
+                "/v2/project/abc" => new { project_type = "modpack", id = "abc", title = "Demo" },
                 "/v2/project/abc/version" => new[] { new { version_number = "r1", version_type = "release",
                     game_versions = new[] {"1.21.1", "1.13"}, loaders = new[] {"fabric","quilt"},
                     files = new[] { new { filename = "test.mrpack", url = "https://cdn.modrinth.com/pack",
@@ -55,7 +56,7 @@ internal static class PackChecks
                 "/pack" => archive,
                 "/blob" => Corrupt ? new byte[] { 1, 2, 4 } : FileBytes,
                 ftb+"/search/20" => new { packs = new[] { 7 } },
-                ftb+"/7" => new { status = "success", name = "Test pack", art = Array.Empty<object>(),
+                ftb+"/7" => new { id = 7, status = "success", name = "Test pack", art = Array.Empty<object>(),
                                    versions = new[] { new { id = 42, name = "r2", targets } } },
                 ftb+"/7/42" => new { id = 42, targets, files = new object[] {
                     new { path = "./config", name = "test.txt", url = "https://files.feed-the-beast.com/blob",
@@ -79,6 +80,19 @@ internal static class PackChecks
         {
             var result = (await catalog.Search(source,"Demo",ct)).Single();
             var build = (await catalog.Versions(result,ct)).Single();
+            var releasePin = new FriendPack(source,result.Id,build.Name,"1");
+            var activity = new Activity(Guid.NewGuid(),"coop",result.Name,build.Loader,"session",false,
+                "","","",releasePin,build.Game);
+            var separate = await catalog.InstallFriendPack(activity,Path.Combine(root,"Friends " + source),new Progress<string>(),ct);
+            check(File.Exists(Path.Combine(separate,"minecraft","config","test.txt")) &&
+                File.Exists(Path.Combine(separate,"mcoop-pack.json")), "Standalone friend pack retains settings");
+            foreach (var wrong in new[]{activity with { Game = "26.3" },activity with { Loader = "wrong" },
+                activity with { Release = releasePin with { Version = "unpublished" } },
+                activity with { Release = releasePin with { Project = "../invalid" } }})
+            {
+                try { await catalog.FriendBuild(wrong,ct); throw new Exception("Incorrect release selected"); }
+                catch (IOException) { check(true,"Rejected unmatched friend pack"); }
+            }
             var folder = await catalog.Install(build,runtime.Library,source,null,ct);
             var plan = Scanner.Scan([folder]).Plans.Single();
             var p = plan.Profile;

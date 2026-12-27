@@ -2,7 +2,7 @@
 
 See the [launcher guide](Preview.md) for installer update checks and per-instance mods, shaders and resource packs. The launcher supports Modrinth, CurseForge and Planet Minecraft alongside the modpack browser. On startup the launcher installs MCo-op in compatible existing profiles across launchers. Use `--manual-install` to review first-time installs yourself.
 
-Run [MCo-op Launcher 0.1.10](https://github.com/jyoung2000/mCo-op/releases/download/installer-v0.1.10/MCo-op-Installer.exe) on Windows 10 or 11 x64. It includes the .NET runtime, [MCo-op 0.1.6 for 26.3 and 0.1.1 for older versions](https://github.com/jyoung2000/mCo-op/releases) and matching Fabric API builds. Bundled installation works offline. Java Friends requires an internet connection. The mod itself can download native libraries when first used.
+Run [MCo-op Launcher 0.1.11](https://github.com/jyoung2000/mCo-op/releases/download/installer-v0.1.11/MCo-op-Installer.exe) on Windows 10 or 11 x64. It includes the .NET runtime, [MCo-op 0.1.7 for 26.3 and 0.1.1 for older versions](https://github.com/jyoung2000/mCo-op/releases) and matching Fabric API builds. Bundled installation works offline. Java Friends requires an internet connection. The mod itself can download native libraries when first used.
 
 1. Close Minecraft and back up your worlds. An existing supported modded profile is enough. For vanilla, follow the listed loader requirements in your launcher, start the profile once and rescan after closing Minecraft.
 2. Check the profile, game version, loader, and game directory. Use **Add folder** to browse or paste a path if your profile is missing. A custom location is remembered until the window closes.
@@ -38,7 +38,7 @@ The installer watches the profile log for up to five minutes after launch, inclu
 
 Tracking continues across rescans in the same installer session. Closing the installer leaves games running. An ambiguous log owner, an older process or an inaccessible game stays outside these controls. Use Minecraft's own quit option in that case.
 
-For Minecraft 26.3, use **Check updates** and **Update** to get MCo-op **0.1.6**. Look for **Co-op Worlds** to the right of **Singleplayer**. Narrow windows may show **Co**.
+For Minecraft 26.3, use **Check updates** and **Update** to get MCo-op **0.1.7**. Look for **Co-op Worlds** to the right of **Singleplayer**. Narrow windows may show **Co**.
 
 ## Optional Bedrock LAN preview
 

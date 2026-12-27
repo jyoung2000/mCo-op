@@ -96,7 +96,7 @@ public final class TestGame {
         $mods = New-Item -ItemType Directory -Path (Join-Path $dir 'minecraft/mods') -Force
         "name=$n" | Set-Content (Join-Path $dir 'instance.cfg')
         '{"components":[{"uid":"net.minecraft","version":"26.3"},{"uid":"net.neoforged","version":"26.3.0.103"}]}' | Set-Content (Join-Path $dir 'mmc-pack.json')
-        Copy-Item (Join-Path $installer 'payload/MCo-op-0.1.6.jar') $mods.FullName
+        Copy-Item (Join-Path $installer 'payload/MCo-op-0.1.7.jar') $mods.FullName
     }
     $gui = Start-Process $app -ArgumentList @('--folder',('"' + $root + '"')) -PassThru
     $null = $gui.WaitForInputIdle(30000)

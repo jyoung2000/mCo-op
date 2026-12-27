@@ -19,7 +19,10 @@ public partial class MainWindow
             .ThenByDescending(p => IntegratedPrism.Default.Owns(p.Profile)).ToArray();
         LibrarySidebar.Visibility = LibraryBody.Visibility = Visibility.Collapsed;
         FriendsMenu.Content = new JavaFriends(plans, DirectorySettings, CloseFriends, LaunchFriends,
-            body => Dialog("MCo-op  •  Add friend", body, 548, 392)) { RunGuest = LaunchGuest };
+            body => Dialog("MCo-op  •  Add friend", body, 548, 392)) {
+                RunGuest = LaunchGuest,
+                PackInstalled = async folder => { added.Add(folder); await Refresh(); }
+            };
         FriendsMenu.Visibility = Visibility.Visible;
     }
 
@@ -135,7 +138,7 @@ public partial class MainWindow
         save.Click += (_, _) => Change(true);
         off.Click += (_, _) => Change(true, true);
         guide.Click += (_, _) => {
-            const string link = "https://github.com/jyoung2000/mCo-op/blob/v0.1.6/friends/README.md";
+            const string link = "https://github.com/jyoung2000/mCo-op/blob/v0.1.7/friends/README.md";
             try { Process.Start(new ProcessStartInfo(link) { UseShellExecute = true }); }
             catch (System.ComponentModel.Win32Exception) { feedback.Text = link; }
         };
