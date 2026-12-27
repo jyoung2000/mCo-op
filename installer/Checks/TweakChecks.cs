@@ -1,0 +1,70 @@
+using MCoop;
+using System.IO.Compression;
+using System.Text;
+internal static class TweakChecks
+{
+    public static void Run(string root,Action<bool,string> check,Action<Action,string> reject)
+    {
+        string Dir(string path)=>Directory.CreateDirectory(Path.Combine(root,path)).FullName;
+        var engine=new Tweaks(Dir("shared tweaks"));
+        var fabric=new Profile("Prism","First",Dir("tweaks-first"),"26.3","Fabric","0.20.1");
+        var forge=fabric with {Folder=Dir("tweaks-forge"),Game="1.20.1",Loader="Forge"};
+        var legacy=forge with {Folder=Dir("tweaks-legacy"),Game="1.12.2"};
+        string options=Path.Combine(fabric.Folder,"options.txt");
+        string original="version:5023\r\nresourcePacks:[\"fabric\",\"file/Old.zip\"]\r\nkey_key.jump:key.keyboard.space\r\nunknown:leave:alone\r\n";
+        File.WriteAllText(options,original);
+        engine.Apply(fabric);
+        check(File.ReadAllText(options)==original,"Tweaks default to off");
+        void Zip(Profile p,string folder,string name,params (string path,string value)[] entries)
+        {
+            string dest=Directory.CreateDirectory(Path.Combine(p.Folder,folder)).FullName;
+            using var file=ZipFile.Open(Path.Combine(dest,name),ZipArchiveMode.Create);
+            foreach(var entry in entries)
+            {
+                using var writer=new StreamWriter(file.CreateEntry(entry.path).Open());
+                writer.Write(entry.value);
+            }
+        }
+        Zip(fabric,"mods","iris.jar",("fabric.mod.json","{\"id\":\"iris\"}"));
+        Zip(forge,"mods","oculus.jar",("META-INF/mods.toml","[[mods]]\nmodId=\"oculus\""));
+        Zip(fabric,"shaderpacks","Soft Light.zip",("shaders/color.fsh","test"));
+        Zip(fabric,"resourcepacks","Test.zip",("pack.mcmeta","{\"pack\":{}}"),("assets/demo/test","test"));
+        var preset=engine.Load();
+        preset.Enabled=true;
+        preset.Shared.Values=new() { ["jump"]="r",["sprint"]="left.control",["attack"]="mouse.left",
+            ["fov"]="90",["autoJump"]="false",["gamma"]="90",["swapOffhand"]="f" };
+        preset.For("26.3").Values["jump"]="g";
+        preset.Shared.Shader=engine.Remember(fabric,ContentKind.Shader,"Soft Light.zip");
+        preset.For("26.3").Texture=engine.Remember(fabric,ContentKind.ResourcePack,"Test.zip");
+        engine.Save(preset);
+        engine.Apply(fabric);
+        var result=File.ReadAllText(options);
+        check(result.Contains("key_key.jump:key.keyboard.g") && result.Contains("fov:0.5") &&
+            result.Contains("gamma:0.9") && result.Contains("unknown:leave:alone"),"Version override and safe merge");
+        check(result.Contains("resourcePacks:[\"fabric\",\"file/Test.zip\"]"),"Preserves built-in resources");
+        var backup=Path.Combine(fabric.Folder,"mcoop-tweaks-backups");
+        check(File.ReadAllText(Directory.GetFiles(backup,"options.txt",SearchOption.AllDirectories).Single())==original,"Original settings backed up");
+        engine.Apply(fabric);
+        check(Directory.GetDirectories(backup).Length==1,"No duplicate writes");
+        check(File.ReadAllText(Path.Combine(fabric.Folder,"config","iris.properties")).Contains(@"shaderPack=Soft\u0020Light.zip"),"Iris selection");
+        engine.Apply(forge);
+        check(File.ReadAllText(Path.Combine(forge.Folder,"options.txt")).Contains("key_key.jump:key.keyboard.r") &&
+            File.Exists(Path.Combine(forge.Folder,"shaderpacks","Soft Light.zip")) &&
+            File.ReadAllText(Path.Combine(forge.Folder,"config","oculus.properties")).Contains("enableShaders=true"),"Shared shader with Oculus");
+        engine.Apply(legacy);
+        var old=File.ReadAllText(Path.Combine(legacy.Folder,"options.txt"));
+        check(Tweaks.ProfileKeys(legacy)["jump"]=="r" && Tweaks.ProfileKeys(legacy)["swapOffhand"]=="f" &&
+            Tweaks.ProfileKeys(forge)["jump"]=="r","Keycap labels reflect legacy and modern bindings");
+        check(old.Contains("key_key.jump:19") && old.Contains("key_key.attack:-100") &&
+            old.Contains("key_key.swapHands:33") && !Directory.Exists(Path.Combine(legacy.Folder,"shaderpacks")),"Legacy keys without unsupported shader changes");
+        string logs=Directory.CreateDirectory(Path.Combine(fabric.Folder,"logs")).FullName;
+        using(File.Create(Path.Combine(logs,"latest.log"))) reject(()=>engine.Apply(fabric),"Changed running profile");
+        File.WriteAllText(Path.Combine(forge.Folder,"shaderpacks","Soft Light.zip"),"other");
+        reject(()=>engine.Apply(forge),"Clobbered unrelated shader");
+        preset.Enabled=false;
+        engine.Save(preset);
+        File.WriteAllText(options,original);
+        engine.Apply(fabric);
+        check(File.ReadAllText(options)==original,"Opt out stops shared changes");
+    }
+}

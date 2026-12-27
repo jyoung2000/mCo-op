@@ -2,7 +2,7 @@
 
 See the [launcher guide](Preview.md) for installer update checks and per-instance mods, shaders and resource packs. The launcher supports Modrinth, CurseForge and Planet Minecraft alongside the modpack browser. On startup the launcher installs MCo-op in compatible existing profiles across launchers. Use `--manual-install` to review first-time installs yourself.
 
-Run [MCo-op Launcher 0.1.11](https://github.com/jyoung2000/mCo-op/releases/download/installer-v0.1.11/MCo-op-Installer.exe) on Windows 10 or 11 x64. It includes the .NET runtime, [MCo-op 0.1.7 for 26.3 and 0.1.1 for older versions](https://github.com/jyoung2000/mCo-op/releases) and matching Fabric API builds. Bundled installation works offline. Java Friends requires an internet connection. The mod itself can download native libraries when first used.
+Run [MCo-op Launcher 0.1.12](https://github.com/jyoung2000/mCo-op/releases/download/installer-v0.1.12/MCo-op-Installer.exe) on Windows 10 or 11 x64. It includes the .NET runtime, [MCo-op 0.1.7 for 26.3 and 0.1.1 for older versions](https://github.com/jyoung2000/mCo-op/releases) and matching Fabric API builds. Bundled installation works offline. Java Friends requires an internet connection. The mod itself can download native libraries when first used.
 
 1. Close Minecraft and back up your worlds. An existing supported modded profile is enough. For vanilla, follow the listed loader requirements in your launcher, start the profile once and rescan after closing Minecraft.
 2. Check the profile, game version, loader, and game directory. Use **Add folder** to browse or paste a path if your profile is missing. A custom location is remembered until the window closes.
@@ -10,6 +10,14 @@ Run [MCo-op Launcher 0.1.11](https://github.com/jyoung2000/mCo-op/releases/downl
 4. Profiles with **Launch** appear first in **All** and **Installed**. Click **Launch** and choose **Co-op Worlds** on the title screen. Profiles that need setup appear below the playable ones.
 
 **Launch** rechecks the profile and uses your own launcher and account. Standard Prism and MultiMC instances launch by folder ID. Modern Modrinth uses its instance ID and ATLauncher uses the instance name. If prompted, locate your trusted launcher executable. For Minecraft Launcher, CurseForge, older Modrinth profiles or folders without a usable instance ID, choose the displayed profile inside the launcher and press **Play**.
+
+## Shared Tweaks
+
+Open **Tweaks** and choose a closed instance. Pick **All versions** for common settings, keybinds and shaders, or **Only** the selected Minecraft version to override them. Click a keycap and press a key, or use its arrow for mouse buttons. Unchecked settings keep their current values unless inherited from a shared preset.
+
+In **Shaders** or **Texture packs**, download a compatible ZIP or select one already installed. Texture choices apply to the selected Minecraft version and replace external packs in the active list. Review Iris or Oculus and any required dependencies before installing. Without a supported loader the launcher leaves shader settings alone.
+
+Enable **Apply automatically before launch** and click **Save tweaks** to apply the selection now and on subsequent launches through MCo-op. The preset and cached packs stay under `%LOCALAPPDATA%\MCo-op\Tweaks`. Existing settings files are backed up under `mcoop-tweaks-backups` inside each changed instance. Turning automatic application off stops future changes and leaves existing settings in place.
 
 ## New instances and search
 

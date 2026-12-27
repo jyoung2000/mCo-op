@@ -122,7 +122,7 @@ public partial class MainWindow : Window
         Progress.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
         All.IsEnabled = Ready.IsEnabled = Installed.IsEnabled = Incompatible.IsEnabled = !busy;
         CheckUpdates.IsEnabled = SelfUpdate.IsEnabled = Cards.IsEnabled = Add.IsEnabled = Report.IsEnabled = !busy;
-        FriendsSetup.IsEnabled = OpenLibrary.IsEnabled = NewInstance.IsEnabled = ProfileSearch.IsEnabled = !busy;
+        TweakButton.IsEnabled = FriendsSetup.IsEnabled = OpenLibrary.IsEnabled = NewInstance.IsEnabled = ProfileSearch.IsEnabled = !busy;
         InstallAll.IsEnabled = UpdateAll.IsEnabled = IncludeOther.IsEnabled = false;
         Rescan.IsEnabled = !installing && !launching;
         Rescan.Content = scanning != null ? "Cancel" : "Rescan";
@@ -339,6 +339,13 @@ public partial class MainWindow : Window
                 if (!IsLoaded) return;
             }
             Installer.RequireClosed(profile);
+            if (!current.SharedFolder && current.State != State.Blocked)
+            {
+                Message("Checking shared Tweaks…");
+                await Task.Run(() => Tweaks.Default.Apply(profile));
+                if (!IsLoaded) return;
+                Installer.RequireClosed(profile);
+            }
             var monitor = new LaunchWatch(profile);
             if (button != null) button.Tag = "Launching…";
             Message($"Launching {row.Name} through {request.Launcher}…");

@@ -1,0 +1,94 @@
+<UserControl x:Class="MCoop.TweakPage" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Background="#19232A" UseLayoutRounding="True" RenderOptions.BitmapScalingMode="NearestNeighbor">
+ <UserControl.Resources>
+  <Style TargetType="Slider">
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="Slider">
+      <Grid Height="24">
+       <Border Height="12" Background="#101A20" BorderBrush="#071116" BorderThickness="2"/>
+       <Track x:Name="PART_Track" VerticalAlignment="Center" Height="22">
+        <Track.DecreaseRepeatButton>
+         <RepeatButton Command="Slider.DecreaseLarge" Height="8" Focusable="False">
+          <RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border Background="#7BB84C" BorderBrush="#C0F48A" BorderThickness="0,2,0,0"/></ControlTemplate></RepeatButton.Template>
+         </RepeatButton>
+        </Track.DecreaseRepeatButton>
+        <Track.Thumb>
+         <Thumb Width="16" Height="22" Cursor="Hand">
+          <Thumb.Template><ControlTemplate TargetType="Thumb">
+           <Border BorderBrush="#0A1017" BorderThickness="2" Background="#D2D8D1">
+            <Border BorderThickness="2,2,2,4" BorderBrush="#8997A3"><Border BorderBrush="White" BorderThickness="2,2,0,0"/></Border>
+           </Border>
+          </ControlTemplate></Thumb.Template>
+         </Thumb>
+        </Track.Thumb>
+        <Track.IncreaseRepeatButton>
+         <RepeatButton Command="Slider.IncreaseLarge" Focusable="False">
+          <RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border Background="Transparent"/></ControlTemplate></RepeatButton.Template>
+         </RepeatButton>
+        </Track.IncreaseRepeatButton>
+       </Track>
+      </Grid>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+  </Style>
+ </UserControl.Resources>
+ <Grid>
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+  <Grid Margin="17,12">
+   <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="1.618*"/></Grid.ColumnDefinitions>
+   <Button Content="← Instances" Click="Back" Background="#37464D" Padding="12,4"/>
+   <TextBlock Text="Tweaks" Grid.Column="1" FontSize="23" VerticalAlignment="Center" Style="{StaticResource Title}" Margin="16,0"/>
+   <ComboBox Name="Targets" Grid.Column="2" VerticalContentAlignment="Center" AutomationProperties.Name="Tweaks instance" SelectionChanged="ChangeTarget"/>
+  </Grid>
+  <Grid Grid.Row="1">
+   <Grid.ColumnDefinitions><ColumnDefinition Width="2*" MinWidth="218" MaxWidth="245"/><ColumnDefinition Width="7*"/></Grid.ColumnDefinitions>
+   <Border Background="#202E35" BorderBrush="#0B1114" BorderThickness="0,0,3,0">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+     <StackPanel Margin="12">
+      <TextBlock Text="CONTROLS" Style="{DynamicResource Section}"/>
+      <Button Name="Settings" Content="Game settings" Tag="settings" Click="Tab" Margin="0,0,0,6"/>
+      <Button Name="Binds" Content="Keybinds" Tag="keys" Click="Tab" Margin="0,0,0,16"/>
+      <TextBlock Text="APPEARANCE" Style="{DynamicResource Section}"/>
+      <Button Name="Shaders" Content="Shaders" Tag="shader" Click="Tab" Margin="0,0,0,6"/>
+      <Button Name="Textures" Content="Texture packs" Tag="texture" Click="Tab" Margin="0,0,0,16"/>
+      <TextBlock Text="APPLY TO" Style="{DynamicResource Section}"/>
+      <ComboBox Name="Scope" Height="34" VerticalContentAlignment="Center" AutomationProperties.Name="Tweaks scope" SelectionChanged="ChangeScope">
+       <ComboBoxItem Content="All versions"/><ComboBoxItem Name="VersionScope" Content="This version"/>
+      </ComboBox>
+      <TextBlock Name="ScopeNote" TextWrapping="Wrap" Margin="1,10,1,0" Foreground="#C4D3DB" FontSize="13"/>
+     </StackPanel>
+    </ScrollViewer>
+   </Border>
+   <Grid Grid.Column="1" Margin="16,0,12,0">
+    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
+    <Border BorderThickness="2" BorderBrush="#0B151B" Margin="0,0,5,8">
+     <Grid Height="76" ClipToBounds="True">
+      <Image Name="Art" Stretch="Fill"/>
+      <Border><Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+       <GradientStop Color="#F8101C24" Offset="0"/><GradientStop Color="#D3101C24" Offset=".56"/><GradientStop Color="#09101C24" Offset="1"/>
+      </LinearGradientBrush></Border.Background></Border>
+      <Image Name="Emblem" HorizontalAlignment="Left" Width="44" Height="44" Margin="16,0"/>
+      <StackPanel VerticalAlignment="Center" Margin="74,0,42,0">
+       <TextBlock Name="Heading" Style="{StaticResource Title}" FontSize="19"/>
+       <TextBlock Name="Hint" Foreground="#FFF0B8" TextWrapping="Wrap" FontSize="13"><TextBlock.Effect><DropShadowEffect BlurRadius="2" ShadowDepth="1"/></TextBlock.Effect></TextBlock>
+      </StackPanel>
+     </Grid>
+    </Border>
+    <ScrollViewer Name="Scroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+     <StackPanel Name="Fields" Margin="0,0,5,6"/>
+    </ScrollViewer>
+   </Grid>
+  </Grid>
+  <Border Grid.Row="2" Background="#111B20" Padding="16,10" BorderThickness="0,2,0,0" BorderBrush="#070F12">
+   <DockPanel>
+    <Button Name="Save" Content="Save tweaks" DockPanel.Dock="Right" Padding="18,4" Height="46" Click="SaveClick" Background="#397431"/>
+    <StackPanel VerticalAlignment="Center" Margin="0,0,10,0">
+     <CheckBox Name="Auto" Content="Apply automatically before launch" Foreground="White" FontWeight="Bold" VerticalContentAlignment="Center"/>
+     <TextBlock Name="Feedback" Text="Only selected options change. Original settings are backed up." TextWrapping="Wrap" Foreground="#CDDCE6" FontSize="13" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite"/>
+    </StackPanel>
+   </DockPanel>
+  </Border>
+ </Grid>
+</UserControl>

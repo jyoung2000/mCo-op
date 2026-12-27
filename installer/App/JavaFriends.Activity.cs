@@ -63,6 +63,7 @@ public partial class JavaFriends
         var actions = new WrapPanel { VerticalAlignment = VerticalAlignment.Center, MaxWidth = 476 };
         DockPanel.SetDock(actions,Dock.Right);
         line.Children.Add(actions);
+        line.Children.Add(PixelArt.MenuIcon("person",36));
         var label = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0,0,10,0) };
         line.Children.Add(label);
         label.Children.Add(new TextBlock { Text = row.Name, FontSize = 16, FontWeight = FontWeights.Bold, Foreground = Brushes.White });

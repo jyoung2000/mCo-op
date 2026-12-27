@@ -825,3 +825,7 @@ Published v0.1.6 and installer-v0.1.10 to jyoung2000/mCo-op. Verified links, has
 Launcher 0.1.11 and mod 0.1.7. Use the existing mcoop-pack.json fields to include optional release information in the approved encrypted activity. No new Minecraft API calls. Only a unique provider project, release name, game and loader match can install a published pack. Custom hosting falls back to mod jars. The launcher separates installing a pack from matching active mods to join. Changes cover FriendLink, PairedFriends, UI activity cards, FriendPacks, launcher and core tests, release pins and guides.
 
 Published v0.1.7 and installer-v0.1.11. GitHub Actions and updater compatibility passed. See docs/VERIFICATION.md.
+
+## Launcher 0.1.12 - Tweaks
+Approved opt-in local preset, version overrides, per-instance backups and confirmed shader loader installation. Changes are in installer/App (TweakPage, MenuArt, MainWindow, Friends and ContentBrowser), Engine (Tweaks and content validation), Checks and release metadata. Mod stays at 0.1.7.
+26.3 source inspected before implementing option mappings. KeyMapping has `public String getName()` and `public String saveString()` returning the key name for persistence. Options uses `access.process("key_" + keyMapping.getName(), currentValue)`, `access.process("mouseSensitivity", this.sensitivity)`, FOV encoded as (degrees - 70) / 40.0 and JSON resource pack names. 1.12.2 GameSettings uses numeric key codes and swapHands. Verified Iris and Oculus shaderPack and enableShaders configuration names.

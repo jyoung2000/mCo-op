@@ -134,6 +134,21 @@ try {
     Click-UI 'Back'
     Click-UI '← Instances'
     Write-Host 'PASS per-instance Friends setup and opt-out'
+    Click-UI 'Tweaks'
+    $slider = Find-UI 'Field of view value'
+    $slider.GetCurrentPattern([Windows.Automation.RangeValuePattern]::Pattern).SetValue(90)
+    Click-UI 'Keybinds'
+    $null = Find-UI 'Jump key'
+    Click-UI 'Shaders'
+    $null = Find-UI 'Download shaders'
+    Click-UI 'Texture packs'
+    Click-UI 'Use Default textures'
+    $null = Find-UI 'Selected Default textures'
+    Click-UI 'Game settings'
+    $slider = Find-UI 'Field of view value'
+    if ($slider.GetCurrentPattern([Windows.Automation.RangeValuePattern]::Pattern).Current.Value -ne 90) { throw 'Lost shared setting' }
+    Click-UI '← Instances'
+    Write-Host 'PASS Tweaks navigation, selected texture and shared FOV'
     if (!$gui.CloseMainWindow() -or !$gui.WaitForExit(15000)) { throw 'Could not restart launcher' }
     $gui = Start-Process $app -PassThru
     $null = $gui.WaitForInputIdle(30000)

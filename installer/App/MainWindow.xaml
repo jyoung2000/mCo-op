@@ -82,6 +82,7 @@
      <Button Style="{StaticResource Rail}" x:Name="Incompatible" CommandParameter="M0,3 H17 V6 H0 Z M0,11 H17 V14 H0 Z" Tag="Incompatible" Content="Not compatible" Click="FilterClick"/>
      <Border Height="2" Background="#3D494E" Margin="0,6,0,9"/>
      <TextBlock Style="{StaticResource Section}" Text="TOOLS"/>
+     <Button Style="{StaticResource Rail}" Name="TweakButton" CommandParameter="M0,2 H4 V0 H7 V2 H18 V5 H7 V7 H4 V5 H0 Z M0,12 H11 V10 H14 V12 H18 V15 H14 V17 H11 V15 H0 Z" Content="Tweaks" Background="#285C60" Click="TweaksClick" ToolTip="Shared keybinds, settings, shaders and texture packs"/>
      <Button Style="{StaticResource Rail}" Name="Add" CommandParameter="M0,2 H7 V5 H17 V16 H0 Z" Content="Add folder" AutomationProperties.Name="+ Add folder" Click="AddClick" ToolTip="Browse or paste a launcher or instance path"/>
      <Button Style="{StaticResource Rail}" Name="Rescan" CommandParameter="M0,3 H12 V0 L18,5 12,10 V7 H4 V13 H0 Z M18,10 V16 H6 V19 L0,14 6,9 V12 H14 V10 Z" Content="Rescan" Click="ScanClick" ToolTip="Search launcher folders and any folders you added"/>
      <Button Style="{StaticResource Rail}" Name="CheckUpdates" CommandParameter="M0,7 L8,0 16,7 H11 V15 H5 V7 Z M0,17 H16 V19 H0 Z" Content="Check updates" Click="CheckClick" ToolTip="Check GitHub for MCo-op and launcher releases"/>
@@ -215,6 +216,7 @@
     <TextBlock Name="AutoNotice" Text="MCo-op installs automatically on compatible profiles. Vanilla stays unchanged." TextTrimming="CharacterEllipsis" FontSize="13" Foreground="#EBDBCC"/>
    </StackPanel>
   </DockPanel>
+  <ContentControl Name="TweakMenu" Grid.Row="1" Grid.ColumnSpan="2" Visibility="Collapsed" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
   <ContentControl Name="FriendsMenu" Grid.Row="1" Grid.ColumnSpan="2" Visibility="Collapsed" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
   <ContentControl Name="FriendOptions" Grid.Row="1" Grid.ColumnSpan="2" Visibility="Collapsed" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
   <Border Name="RuntimeLayer" Grid.RowSpan="3" Grid.ColumnSpan="2" Background="#232229" Visibility="Hidden" BorderBrush="#09090B" BorderThickness="3">

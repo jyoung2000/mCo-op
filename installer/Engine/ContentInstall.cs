@@ -35,7 +35,7 @@ public sealed partial class PackCatalog
         return Relative(name);
     }
 
-    private static string[] InspectArchive(string file,Profile p,ContentKind kind)
+    internal static string[] InspectArchive(string file,Profile p,ContentKind kind)
     {
         using var zip=ZipFile.OpenRead(file);
         if (zip.Entries.Count is 0 or >100000 || zip.GetEntry("manifest.json")!=null && zip.GetEntry("modlist.html")!=null ||
@@ -81,7 +81,7 @@ public sealed partial class PackCatalog
         return ids.ToArray();
     }
 
-    private static HashSet<string> ExistingIds(Profile p,string dir)
+    internal static HashSet<string> ExistingIds(Profile p,string dir)
     {
         var ids=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var folder in p.Game=="1.12.2"?new[]{dir,Path.Combine(dir,p.Game)}:new[]{dir})

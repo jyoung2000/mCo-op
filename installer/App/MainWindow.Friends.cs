@@ -12,6 +12,7 @@ public partial class MainWindow
     private void FriendsClick(object sender, RoutedEventArgs e)
     {
         if (scanning != null || installing || launching) return;
+        if (TweakMenu.Content != null) CloseTweaks();
         if (FriendsMenu.Content != null) { CloseFriends(); return; }
         var plans = result.Plans.Where(p => p.Profile.Game == "26.3" && p.State == State.Installed && p.CanLaunch
             && !p.SharedFolder)

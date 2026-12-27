@@ -25,7 +25,9 @@ public partial class ContentBrowser : UserControl
     private Window OwnerWindow=>Window.GetWindow(this);
     public bool Changed { get; private set; }
 
-    public ContentBrowser(Profile p,string[] scanRoots)
+    internal string? SelectedFile { get; private set; }
+    private string? loaderId;
+    public ContentBrowser(Profile p,string[] scanRoots,ContentKind? initial = null,bool loaderOnly = false)
     {
         InitializeComponent();
         profile=p;
@@ -34,6 +36,12 @@ public partial class ContentBrowser : UserControl
         bool modded=p.Loader is "Fabric" or "Forge" or "NeoForge" or "Cleanroom";
         Mods.IsEnabled=Shaders.IsEnabled=modded;
         kind=modded?ContentKind.Mod:ContentKind.ResourcePack;
+        if (initial != null) kind=initial.Value;
+        if (loaderOnly)
+        {
+            loaderId=p.Loader=="Forge" ? "GchcoXML" : "YL57xq9U";
+            Query.Text=p.Loader=="Forge" ? "Oculus" : "Iris";
+        }
         if (!modded) Mods.ToolTip=Shaders.ToolTip="Choose a supported modded profile for mods and shaders.";
         Loaded+=async (_,_)=>{
             OwnerWindow.Closing+=(_,e)=>
@@ -86,6 +94,7 @@ public partial class ContentBrowser : UserControl
     }
     private async void KindClick(object sender,RoutedEventArgs e)
     {
+        loaderId=null;
         kind=sender==Mods?ContentKind.Mod:sender==Shaders?ContentKind.Shader:ContentKind.ResourcePack;
         Query.Clear();
         if (Files.IsVisible) ShowFiles();
@@ -93,6 +102,7 @@ public partial class ContentBrowser : UserControl
     }
     private async void SourceClick(object sender,RoutedEventArgs e)
     {
+        loaderId=null;
         source=sender==Mr?PackCatalog.MR:sender==Cf?PackCatalog.Curse:PackCatalog.Planet;
         await Fetch();
     }
@@ -135,7 +145,8 @@ public partial class ContentBrowser : UserControl
         State($"Searching {source}…",true);
         try
         {
-            var results=await catalog.SearchContent(profile,kind,source,Query.Text,ct);
+            var results=loaderId==null ? await catalog.SearchContent(profile,kind,source,Query.Text,ct)
+                : new List<Pack> { new(PackCatalog.MR,loaderId,Query.Text,"Shader loader for "+profile.Loader,"",0,default) };
             if (ct.IsCancellationRequested) return;
             var list=results.Select(p=>new CatalogResult(p)).ToList();
             Listing.ItemsSource=list;
@@ -261,6 +272,7 @@ public partial class ContentBrowser : UserControl
                 catalog.InstallContent(profile,roots,batch,progress,cts.Token):
                 catalog.ImportContent(profile,roots,kind,local,cts.Token));
             Changed|=result.Length!=0;
+            if (kind != ContentKind.Mod) SelectedFile=selectedFile?.Filename ?? Path.GetFileName(local);
             string next=kind switch { ContentKind.Mod=>"Start Minecraft to load the mod.",
                 ContentKind.Shader=>"Enable it in your shader loader’s video settings.",_=>"Enable it in Options → Resource Packs." };
             State(result.Length==0?"Already installed. No files changed.":$"Installed {result.Length} file(s) in {profile.Name}. {next}");
