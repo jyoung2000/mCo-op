@@ -54,6 +54,20 @@ var root = Dir(Path.GetTempPath(), "MCoop tests " + Guid.NewGuid().ToString("N")
 try
 {
     var matrix = Dir(root, "matrix");
+    var friend = new Profile("Prism", "Friends", Dir(root, "friends"), "26.3", "Fabric", "0.20.1");
+    Check(FriendSettings.Read(friend) == "", "Friends must default to off");
+    foreach (var url in new[] { "http://example.org", "https://user@example.org", "https://example.org/v1", "https://server/?secret", "" })
+        Reject(() => FriendSettings.Save(friend, url), "Invalid friends origin accepted");
+    Reject(() => FriendSettings.Save(friend with { Game = "1.21.1" }, "https://example.org"), "Unsupported profile");
+    FriendSettings.Save(friend, "https://friends.example.org/");
+    Check(FriendSettings.Read(friend) == "https://friends.example.org", "Server origin");
+    using (File.Create(Path.Combine(Dir(friend.Folder, "logs"), "latest.log")))
+        Reject(() => FriendSettings.Save(friend, null), "Open game changed");
+    FriendSettings.Save(friend, "http://127.0.0.1:8787");
+    Check(FriendSettings.Read(friend) == "http://127.0.0.1:8787", "Loopback port");
+    FriendSettings.Save(friend, null);
+    Check(FriendSettings.Read(friend) == "" && Directory.GetFiles(friend.Folder, "*.bak", SearchOption.AllDirectories).Length == 2,
+          "Opt out preserves old settings");
     var ids = new Dictionary<string, string> { ["Fabric"] = "net.fabricmc.fabric-loader", ["Forge"] = "net.minecraftforge",
         ["NeoForge"] = "net.neoforged", ["Cleanroom"] = "com.cleanroommc" };
     foreach (var r in Release.All)

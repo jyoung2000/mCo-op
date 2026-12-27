@@ -1,7 +1,7 @@
 [
   {
     "game": "26.3", "java": 25, "loaders": { "Fabric": "0.20.1", "NeoForge": "26.3.0.103" },
-    "mod": { "name": "MCo-op-0.1.4.jar", "source": "v0.1.4", "hash": "f61b204f9f1af404d15aa0f4a2d404a4db7c0341390cc8797b96bdab0f4a2f8e" },
+    "mod": { "name": "MCo-op-0.1.5.jar", "source": "v0.1.5", "hash": "247f4885e636df2b238527a90f12da6ed2a977dd2db056344d53fc9b5a4095c8" },
     "api": { "name": "fabric-api-0.166.2+26.3.jar", "source": "0.166.2+26.3", "hash": "e8acacc7836f39237c83c2a664b039647ee36f93822797acc40cda44666002ea" }
   },
   {

@@ -1,6 +1,8 @@
-# MCo-op launcher 0.1.9 preview 4 for Windows x64
+# MCo-op Launcher 0.1.9 for Windows x64
 
-This unsigned test build includes an instance editor and the official portable Prism Launcher 12.0.0. There is no separate Prism installation step. The stable installer remains on 0.1.8.
+This unsigned build includes MCo-op 0.1.5 for Java 26.3, an instance editor and portable Prism Launcher 12.0.0. There is no separate Prism installation step.
+
+**Friends** is optional. Install or update MCo-op on a 26.3 profile, close the game, then choose **Friends** in the top banner. Select the instance, enter your group's trusted HTTPS server origin and choose **Save server**. In game, open **Co-op Worlds → Friends** or type `/coop friends`. **Turn off** keeps a backup. [Server and privacy guide](https://github.com/jyoung2000/mCo-op/blob/v0.1.5/friends/README.md).
 
 **Before opening** close your games and back up any profiles you care about. This preview automatically installs MCo-op and missing Fabric API dependencies into compatible profiles it discovers, including profiles from other launchers. It skips Vanilla, unsupported or shared directories, disabled copies, profiles with an MCo-op backup folder and games detected as running. The installer checks again after the game closes. To review new installations manually, start `MCo-op-Installer.exe --manual-install`. New packs and new modded instances created here always include MCo-op.
 

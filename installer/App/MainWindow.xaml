@@ -2,78 +2,125 @@
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="MCo-op Installer" Background="#31241D"
  FontFamily="Segoe UI" FontSize="14" Foreground="#FFFAEF" TextOptions.TextFormattingMode="Display"
  SnapsToDevicePixels="True" UseLayoutRounding="True" RenderOptions.BitmapScalingMode="NearestNeighbor"
- Width="1030" Height="824" MinWidth="800" MinHeight="585" WindowStartupLocation="CenterScreen"
+ Width="1152" Height="810" MinWidth="800" MinHeight="585" WindowStartupLocation="CenterScreen"
  Loaded="OnLoaded" Closing="OnClosing">
- <Grid>
+ <Window.Resources>
+  <Style x:Key="Rail" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+   <Setter Property="Margin" Value="0,0,0,4"/>
+   <Setter Property="Padding" Value="4,2"/>
+   <Setter Property="Background" Value="#303B40"/>
+   <Setter Property="FontSize" Value="14"/>
+   <Setter Property="MinHeight" Value="34"/>
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="Button">
+      <Border x:Name="Face" BorderBrush="Transparent" BorderThickness="2" Background="{TemplateBinding Background}">
+       <DockPanel Margin="10,3,9,3">
+        <Path x:Name="Mark" Fill="#BED3D1" Width="16" Height="16" Stretch="Uniform" Margin="0,0,11,0"
+              Data="{Binding CommandParameter, RelativeSource={RelativeSource TemplatedParent}}"/>
+        <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" VerticalAlignment="Center">
+         <ContentPresenter/>
+        </Viewbox>
+       </DockPanel>
+      </Border>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Face" Property="BorderBrush" Value="#F4D592"/></Trigger>
+       <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Face" Property="BorderBrush" Value="White"/></Trigger>
+       <Trigger Property="IsPressed" Value="True"><Setter TargetName="Face" Property="Background" Value="#162129"/></Trigger>
+       <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Face" Property="Opacity" Value="0.6"/></Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+  </Style>
+  <Style x:Key="Section" TargetType="TextBlock">
+   <Setter Property="FontFamily" Value="Consolas"/>
+   <Setter Property="FontWeight" Value="Bold"/>
+   <Setter Property="Foreground" Value="#A8C5C1"/>
+   <Setter Property="Margin" Value="3,0,0,5"/>
+  </Style>
+ </Window.Resources>
+ <Grid Background="#151B20">
+  <!-- Two ninths for navigation, seven for the library. Bound both extremes for small and wide displays. -->
+  <Grid.ColumnDefinitions><ColumnDefinition Width="2*" MinWidth="214" MaxWidth="256"/><ColumnDefinition Width="7*"/></Grid.ColumnDefinitions>
   <Grid.RowDefinitions>
-   <RowDefinition Height="121"/>
-   <RowDefinition Height="Auto"/>
-   <RowDefinition Height="*"/>
+   <RowDefinition Height="1.618*" MinHeight="92" MaxHeight="156"/>
+   <RowDefinition Height="7.382*"/>
    <RowDefinition Height="Auto"/>
   </Grid.RowDefinitions>
-  <Border BorderBrush="#171212" BorderThickness="0,0,0,4">
+  <Border Grid.ColumnSpan="2" BorderBrush="#0C1013" BorderThickness="0,0,0,4">
    <Grid ClipToBounds="True">
-    <Image x:Name="Scenery" Stretch="Fill" />
-    <StackPanel VerticalAlignment="Center" Margin="27,0,0,0" HorizontalAlignment="Left">
-     <Image x:Name="Logo" Width="264" Height="81" HorizontalAlignment="Left" AutomationProperties.Name="MCo-op"/>
-     <TextBlock Margin="7,-7,0,4" Style="{StaticResource Title}" FontSize="18" Foreground="#FFE48B" Text="L A U N C H E R"/>
+    <Grid.ColumnDefinitions><ColumnDefinition Width="1.618*" MinWidth="300"/><ColumnDefinition Width="*" MinWidth="316"/></Grid.ColumnDefinitions>
+    <Image x:Name="Scenery" Grid.ColumnSpan="2" Stretch="Fill"/>
+    <StackPanel VerticalAlignment="Center" Margin="24,0,0,0" HorizontalAlignment="Left">
+     <Image x:Name="Logo" Width="244" Height="69" HorizontalAlignment="Left" AutomationProperties.Name="MCo-op"/>
+     <TextBlock Margin="9,-4,0,2" Foreground="#FFECA8" FontFamily="Consolas" FontWeight="Bold" FontSize="15" Text="J A V A   L A U N C H E R"/>
     </StackPanel>
-    <Border Background="#DA181421" BorderBrush="#241925" BorderThickness="2" HorizontalAlignment="Right"
-            VerticalAlignment="Top" Margin="0,12,16,0" Padding="10,5">
-     <TextBlock Name="VersionBadge" Foreground="#FFE599" FontFamily="Consolas" FontSize="13" FontWeight="Bold"/>
-    </Border>
+    <StackPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,21,0">
+     <Border Background="#DF152028" HorizontalAlignment="Right" Padding="9,4" Margin="0,0,0,6">
+      <TextBlock Name="VersionBadge" Foreground="#FFDF90" FontFamily="Consolas" FontSize="13" FontWeight="Bold"/>
+     </Border>
+     <StackPanel Orientation="Horizontal">
+      <Button Name="FriendsSetup" Background="#285C60" Click="FriendsClick" AutomationProperties.Name="Friends" Padding="10,3" Height="42" ToolTip="Set up a trusted Friends service for a Java 26.3 instance">
+       <StackPanel Orientation="Horizontal">
+        <Path Width="23" Height="18" Stretch="Fill" Fill="#A8F4CA" Data="M3,0 H10 V7 H3 Z M0,9 H13 V17 H0 Z M14,2 H20 V8 H14 Z M15,10 H23 V17 H15 Z"/>
+        <TextBlock Text="Friends" Margin="7,0,0,0"/>
+       </StackPanel>
+      </Button>
+      <Button Name="OpenLibrary" Content="Microsoft sign-in" Background="#354560" Margin="7,0,0,0" Height="42" Click="LibraryClick" Padding="9,2" ToolTip="Manage your Microsoft account and library using the included Prism runtime"/>
+     </StackPanel>
+    </StackPanel>
    </Grid>
   </Border>
-  <Grid Grid.Row="1" Margin="24,15,24,13">
-   <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-   <StackPanel VerticalAlignment="Center" Margin="0,0,8,0">
-    <TextBlock Style="{StaticResource Title}" Text="Your instances"/>
-    <TextBlock Name="Summary" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" Margin="0,3,0,0" Text="Searching launcher folders…" Foreground="#EDDFD0" FontSize="13"/>
-   </StackPanel>
-   <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right">
-    <Button Name="CheckUpdates" Content="Check updates" Click="CheckClick" Margin="0,0,8,0" ToolTip="Check GitHub for MCo-op and installer releases"/>
-    <Button Name="Rescan" Content="Rescan" Click="ScanClick" Width="94" Margin="0,0,8,0" ToolTip="Search launcher folders and any folders you added"/>
-    <Button Name="Add" Content="+ Add folder" Click="AddClick" Width="140" Background="#516689" ToolTip="Browse or paste a launcher or instance path"/>
-   </StackPanel>
-  </Grid>
-  <Border Grid.Row="2" Margin="22,0" BorderThickness="3" BorderBrush="#100D0D" Background="#AEA9A4">
-   <Border BorderThickness="3,3,4,4" BorderBrush="#E1DDD7" Padding="4" Background="#979591">
-    <Border BorderThickness="2" BorderBrush="#27242A" Background="#17171C">
-     <Grid>
+  <Border Grid.Row="1" Background="#202A30" BorderBrush="#0D1014" BorderThickness="0,0,3,0">
+   <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Margin="12,13,12,4">
+     <TextBlock Style="{StaticResource Section}" Text="LIBRARY"/>
+     <Button Style="{StaticResource Rail}" x:Name="All" CommandParameter="M0,0 H7 V7 H0 Z M10,0 H17 V7 H10 Z M0,10 H7 V17 H0 Z M10,10 H17 V17 H10 Z" Tag="All" Content="All" Click="FilterClick"/>
+     <Button Style="{StaticResource Rail}" x:Name="Installed" CommandParameter="M1,0 L16,9 1,18 Z" Tag="Installed" Content="Installed" Click="FilterClick"/>
+     <Button Style="{StaticResource Rail}" x:Name="Ready" CommandParameter="M6,0 H11 V8 H16 L8,15 0,8 H6 Z M0,16 H16 V18 H0 Z" Tag="Ready" Content="Ready" Click="FilterClick"/>
+     <Button Style="{StaticResource Rail}" x:Name="Incompatible" CommandParameter="M0,3 H17 V6 H0 Z M0,11 H17 V14 H0 Z" Tag="Incompatible" Content="Not compatible" Click="FilterClick"/>
+     <Border Height="2" Background="#3D494E" Margin="0,6,0,9"/>
+     <TextBlock Style="{StaticResource Section}" Text="TOOLS"/>
+     <Button Style="{StaticResource Rail}" Name="Add" CommandParameter="M0,2 H7 V5 H17 V16 H0 Z" Content="Add folder" AutomationProperties.Name="+ Add folder" Click="AddClick" ToolTip="Browse or paste a launcher or instance path"/>
+     <Button Style="{StaticResource Rail}" Name="Rescan" CommandParameter="M0,3 H12 V0 L18,5 12,10 V7 H4 V13 H0 Z M18,10 V16 H6 V19 L0,14 6,9 V12 H14 V10 Z" Content="Rescan" Click="ScanClick" ToolTip="Search launcher folders and any folders you added"/>
+     <Button Style="{StaticResource Rail}" Name="CheckUpdates" CommandParameter="M0,7 L8,0 16,7 H11 V15 H5 V7 Z M0,17 H16 V19 H0 Z" Content="Check updates" Click="CheckClick" ToolTip="Check GitHub for MCo-op and launcher releases"/>
+     <Button Style="{StaticResource Rail}" Name="Info" CommandParameter="M6,0 H11 V4 H6 Z M4,7 H11 V15 H14 V18 H3 V15 H6 V10 H4 Z" Content="Supported versions" Click="InfoClick"/>
+    </StackPanel>
+   </ScrollViewer>
+  </Border>
+  <Grid Grid.Row="1" Grid.Column="1" Margin="13,0,13,0">
       <Grid.RowDefinitions>
        <RowDefinition Height="Auto"/>
        <RowDefinition Height="*"/>
        <RowDefinition Height="Auto"/>
        <RowDefinition Height="Auto"/>
       </Grid.RowDefinitions>
-      <StackPanel>
-      <DockPanel Background="#25242A" LastChildFill="False">
-       <StackPanel Orientation="Horizontal" Margin="6,5">
-        <Button x:Name="All" Tag="All" Content="All" Click="FilterClick" MinHeight="32" MinWidth="64" FontSize="14" Padding="9,2"/>
-        <Button x:Name="Ready" Tag="Ready" Content="Ready" Click="FilterClick" MinHeight="32" MinWidth="78" FontSize="14" Padding="9,2" Margin="4,0"/>
-        <Button x:Name="Installed" Tag="Installed" Content="Installed" Click="FilterClick" MinHeight="32" MinWidth="95" FontSize="14" Padding="9,2"/>
-        <Button x:Name="Incompatible" Tag="Incompatible" Content="Not compatible" Click="FilterClick" MinHeight="32" Margin="4,0,0,0" FontSize="14" Padding="9,2"/>
-       </StackPanel>
-       <Button DockPanel.Dock="Right" Name="Info" Content="Supported versions" FontSize="14" MinHeight="32" Margin="6,5" Padding="10,2" Click="InfoClick"/>
-      </DockPanel>
-      <DockPanel Background="#25242A" LastChildFill="True">
-       <Button x:Name="NewInstance" DockPanel.Dock="Right" Content="+ New instance ▾" AutomationProperties.Name="+ New instance"
-               Background="#40772C" Margin="6,0,6,7" Height="34" Padding="10,2" Click="ChooseInstanceClick"
-               ToolTip="Create an instance, browse modpacks or import a pack link"/>
-       <Button Name="OpenLibrary" Content="Microsoft sign-in" DockPanel.Dock="Right" Background="#516689" Margin="4,0,4,7" Height="34" Click="LibraryClick" Padding="10,2" ToolTip="Manage your Microsoft account and library using the included Prism runtime"/>
-       <Button Content="Clear" DockPanel.Dock="Right" Margin="4,0,0,7" Height="34" Click="ClearProfileSearch" Padding="10,2" AutomationProperties.Name="Clear profile search"/>
-       <Grid Margin="6,0,2,7">
-        <TextBox Name="ProfileSearch" KeyDown="ProfileSearchKey" ToolTip="Find an instance, or paste a modpack link and press Enter" Background="#17171C" Foreground="#FFFBEF" CaretBrush="White" VerticalContentAlignment="Center" BorderBrush="#777883" BorderThickness="2" Padding="9,3" TextChanged="SearchProfiles" AutomationProperties.Name="Search profiles"/>
-        <TextBlock Text="Search or paste a pack link…" IsHitTestVisible="False" VerticalAlignment="Center" Margin="12,0" Foreground="#BABBC8">
-         <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers>
-          <DataTrigger Binding="{Binding Text, ElementName=ProfileSearch}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger>
-         </Style.Triggers></Style></TextBlock.Style>
-        </TextBlock>
-       </Grid>
-      </DockPanel>
+      <StackPanel Margin="6,14,6,5">
+       <DockPanel>
+        <Button x:Name="NewInstance" DockPanel.Dock="Right" Content="+ New instance ▾" AutomationProperties.Name="+ New instance"
+                Background="#38722F" Margin="8,0,0,0" Height="46" Padding="14,2" Click="ChooseInstanceClick"
+                ToolTip="Create an instance, browse modpacks or import a pack link"/>
+        <StackPanel VerticalAlignment="Center">
+         <TextBlock Style="{StaticResource Title}" Text="Your instances"/>
+         <TextBlock Name="Summary" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" Margin="0,2,0,0" Text="Searching launcher folders…" Foreground="#B4C6CF" FontSize="13"/>
+        </StackPanel>
+       </DockPanel>
+       <DockPanel Margin="0,10,0,0">
+        <Button Content="Clear" DockPanel.Dock="Right" Background="#39474E" Margin="6,0,0,0" Height="38" Click="ClearProfileSearch" Padding="10,2" AutomationProperties.Name="Clear profile search"/>
+        <Grid>
+         <TextBox Name="ProfileSearch" KeyDown="ProfileSearchKey" ToolTip="Find an instance, or paste a modpack link and press Enter" Background="#0C1116" Foreground="#FFFBEF" CaretBrush="White" VerticalContentAlignment="Center" BorderBrush="#50616B" BorderThickness="2" Padding="34,3,9,3" TextChanged="SearchProfiles" AutomationProperties.Name="Search profiles"/>
+         <Path IsHitTestVisible="False" Stroke="#A5BFC5" StrokeThickness="2" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="12,0" Data="M0,0 H10 V10 H0 Z M10,10 L16,16"/>
+         <TextBlock Text="Search instances or paste a modpack link…" IsHitTestVisible="False" VerticalAlignment="Center" Margin="39,0,4,0" Foreground="#98ADB9">
+          <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers>
+           <DataTrigger Binding="{Binding Text, ElementName=ProfileSearch}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+          </Style.Triggers></Style></TextBlock.Style>
+         </TextBlock>
+        </Grid>
+       </DockPanel>
       </StackPanel>
       <ScrollViewer x:Name="Results" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="False" Padding="4,2">
-       <ItemsControl x:Name="Cards">
+       <ItemsControl x:Name="Cards" VerticalAlignment="Top">
         <ItemsControl.ItemsPanel>
          <ItemsPanelTemplate><UniformGrid SizeChanged="TilesResized" Columns="2"/></ItemsPanelTemplate>
         </ItemsControl.ItemsPanel>
@@ -82,15 +129,15 @@
           <Border BorderThickness="2" Margin="4" ToolTip="{Binding Folder}">
            <Border.Style>
             <Style TargetType="Border">
-             <Setter Property="Background" Value="#2C2B32"/><Setter Property="BorderBrush" Value="#514F58"/>
-             <Style.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="BorderBrush" Value="#F0D28A"/><Setter Property="Background" Value="#34323C"/></Trigger></Style.Triggers>
+             <Setter Property="Background" Value="#232E35"/><Setter Property="BorderBrush" Value="#40505A"/>
+             <Style.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="BorderBrush" Value="#F0D28A"/><Setter Property="Background" Value="#2D3941"/></Trigger></Style.Triggers>
             </Style>
            </Border.Style>
            <Grid>
-            <Grid.RowDefinitions><RowDefinition Height="76"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <Grid.RowDefinitions><RowDefinition Height="81"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
             <Image Source="{Binding Scene}" Stretch="Fill"/>
             <Border>
-             <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Offset="0" Color="#DE14141D"/><GradientStop Offset=".66" Color="#B31B1926"/><GradientStop Offset="1" Color="#27141019"/></LinearGradientBrush></Border.Background>
+             <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Offset="0" Color="#DE14141D"/><GradientStop Offset=".618" Color="#B31B1926"/><GradientStop Offset="1" Color="#27141019"/></LinearGradientBrush></Border.Background>
             </Border>
             <DockPanel Margin="11,8">
              <Border DockPanel.Dock="Left" Width="56" Height="56" BorderBrush="#B28C8086" Background="#C9211E26" Padding="4" BorderThickness="2" Margin="0,0,10,0">
@@ -145,10 +192,11 @@
        </ItemsControl>
       </ScrollViewer>
       <StackPanel Name="Empty" Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="520">
+       <Image Name="EmptyIcon" Width="58" Height="58" Margin="0,0,0,10"/>
        <TextBlock Name="EmptyTitle" Style="{StaticResource Title}" Text="Searching for Minecraft…" TextAlignment="Center"/>
        <TextBlock Name="EmptyText" TextAlignment="Center" TextWrapping="Wrap" Foreground="#CBCAD7" Margin="15,8" LineHeight="22"/>
       </StackPanel>
-      <DockPanel Grid.Row="2" Background="#25242A" LastChildFill="True">
+      <DockPanel Grid.Row="2" Background="#202A30" Margin="6,5,6,8" LastChildFill="True">
        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="6,6">
         <Button Name="InstallAll" Click="InstallAllClick" Content="Install all" Background="#437829" Margin="0,0,6,0" ToolTipService.ShowOnDisabled="True"/>
         <Button Name="UpdateAll" Click="UpdateAllClick" Content="Update all" Background="#426590" ToolTipService.ShowOnDisabled="True"/>
@@ -157,20 +205,17 @@
                  Checked="IncludeOtherChanged" Unchecked="IncludeOtherChanged" Content="Include same-version builds" ToolTip="Also replace different builds of the same version with the published jar. A backup is kept in each game folder."/>
       </DockPanel>
       <ProgressBar Grid.Row="3" Name="Progress" Height="5" Foreground="#9BDB52" Background="#373339" BorderThickness="0" IsIndeterminate="True"/>
-     </Grid>
-    </Border>
-   </Border>
-  </Border>
-  <DockPanel Grid.Row="3" Margin="24,10,24,13">
-   <Button Name="Report" DockPanel.Dock="Right" Content="Scan details" Click="ReportClick" Margin="12,0,0,0" FontSize="14" MinHeight="35"/>
+  </Grid>
+  <DockPanel Grid.Row="2" Grid.ColumnSpan="2" Background="#101519" LastChildFill="True">
+   <Button Name="Report" DockPanel.Dock="Right" Content="Scan details" Click="ReportClick" Margin="12,8,19,8" FontSize="14" MinHeight="35" Background="#37464D"/>
    <Button Name="SelfUpdate" DockPanel.Dock="Right" Visibility="Collapsed" Click="SelfUpdateClick" Margin="10,0,0,0" Background="#426590" ToolTip="Download, verify and restart the installer. The previous executable is kept as a backup."/>
-   <StackPanel VerticalAlignment="Center">
+   <StackPanel VerticalAlignment="Center" Margin="18,7,0,7">
     <TextBlock Name="Status" Foreground="#FFF4CB" FontWeight="SemiBold" Text="Looking for Java Edition profiles…" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite"/>
     <TextBlock Name="UpdateStatus" Foreground="#BADAFF" FontSize="13" Text="Checking GitHub…" TextTrimming="CharacterEllipsis"/>
     <TextBlock Name="AutoNotice" Text="MCo-op installs automatically on compatible profiles. Vanilla stays unchanged." TextTrimming="CharacterEllipsis" FontSize="13" Foreground="#EBDBCC"/>
    </StackPanel>
   </DockPanel>
-  <Border Name="RuntimeLayer" Grid.RowSpan="4" Background="#232229" Visibility="Hidden" BorderBrush="#09090B" BorderThickness="3">
+  <Border Name="RuntimeLayer" Grid.RowSpan="3" Grid.ColumnSpan="2" Background="#232229" Visibility="Hidden" BorderBrush="#09090B" BorderThickness="3">
    <DockPanel Margin="12">
     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
      <Button Content="← Instances" DockPanel.Dock="Left" Click="ReturnToLibrary" Padding="14,4" Background="#40772C" AutomationProperties.Name="Return to instances"/>

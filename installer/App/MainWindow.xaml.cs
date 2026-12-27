@@ -99,8 +99,9 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         ConfigureHost();
-        Title = $"MCo-op Installer {GitHubUpdates.Current}";
-        VersionBadge.Text = $"{GitHubUpdates.DisplayVersion}  •  JAVA EDITION";
+        Title = $"MCo-op Launcher {GitHubUpdates.DisplayVersion}";
+        VersionBadge.Text = $"LAUNCHER {GitHubUpdates.DisplayVersion}  •  MOD {Release.All.Single(r => r.Game == "26.3").Version}";
+        EmptyIcon.Source = PixelArt.Block("26.3");
         if (!AutoInstall) AutoNotice.Text = "Manual installation • Choose the profiles you want to set up.";
         Background = PixelArt.Dirt();
         Scenery.Source = PixelArt.Landscape();
@@ -121,7 +122,7 @@ public partial class MainWindow : Window
         Progress.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
         All.IsEnabled = Ready.IsEnabled = Installed.IsEnabled = Incompatible.IsEnabled = !busy;
         CheckUpdates.IsEnabled = SelfUpdate.IsEnabled = Cards.IsEnabled = Add.IsEnabled = Report.IsEnabled = !busy;
-        OpenLibrary.IsEnabled = NewInstance.IsEnabled = ProfileSearch.IsEnabled = !busy;
+        FriendsSetup.IsEnabled = OpenLibrary.IsEnabled = NewInstance.IsEnabled = ProfileSearch.IsEnabled = !busy;
         InstallAll.IsEnabled = UpdateAll.IsEnabled = IncludeOther.IsEnabled = false;
         Rescan.IsEnabled = !installing && !launching;
         Rescan.Content = scanning != null ? "Cancel" : "Rescan";
@@ -228,9 +229,9 @@ public partial class MainWindow : Window
         var plans = result.Plans;
         int ready = plans.Count(p => p.IsNewInstall);
         int installed = plans.Count(p => p.CanLaunch);
-        Summary.Text = $"{ready} ready   •   {installed} installed   •   {plans.Count - ready - installed} need setup";
+        Summary.Text = $"{installed} playable   •   {ready} ready to install   •   {plans.Count - ready - installed} need setup";
         foreach (var button in new[] { All, Ready, Installed, Incompatible })
-            button.Background = new SolidColorBrush((string)button.Tag == filter ? Color.FromRgb(64, 105, 64) : Color.FromRgb(76, 77, 86));
+            button.Background = new SolidColorBrush((string)button.Tag == filter ? Color.FromRgb(54, 102, 65) : Color.FromRgb(47, 60, 67));
         All.Content = $"All ({plans.Count})";
         Ready.Content = $"Ready ({ready})";
         Installed.Content = $"Installed ({installed})";

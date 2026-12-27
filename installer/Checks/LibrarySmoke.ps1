@@ -119,7 +119,16 @@ try {
     Click-UI 'MCo-op only'
     Click-UI 'Create instance'
     $null = Find-UI "Launch · $profileName"
-    if (!(Test-Path "$profileDir/minecraft/mods/MCo-op-0.1.4.jar")) { throw 'Default library not used' }
+    if (!(Test-Path "$profileDir/minecraft/mods/MCo-op-0.1.5.jar")) { throw 'Default library not used' }
+    Click-UI 'Friends'
+    Type-UI 'Friends server URL' 'https://friends.example.org'
+    Click-UI 'Save server'
+    $setting = "$profileDir/minecraft/config/dropin/friends-url.txt"
+    if ((Get-Content -LiteralPath $setting -Raw) -ne 'https://friends.example.org') { throw 'Friends URL not saved' }
+    Click-UI 'Turn off'
+    if (Test-Path -LiteralPath $setting) { throw 'Friends still enabled' }
+    Click-UI 'Done'
+    Write-Host 'PASS per-instance Friends setup and opt-out'
     if (!$gui.CloseMainWindow() -or !$gui.WaitForExit(15000)) { throw 'Could not restart launcher' }
     $gui = Start-Process $app -PassThru
     $null = $gui.WaitForInputIdle(30000)
@@ -133,7 +142,7 @@ try {
     $null = Find-UI 'Import file…'
     Click-UI 'Installed'
     $null = Find-UI 'Installed files'
-    $null = Find-UI 'MCo-op-0.1.4.jar'
+    $null = Find-UI 'MCo-op-0.1.5.jar'
     Click-UI 'Shaders'
     Click-UI 'Modrinth'
     $null = Find-UI 'Find Iris'
