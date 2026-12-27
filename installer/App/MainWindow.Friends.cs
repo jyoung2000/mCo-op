@@ -9,7 +9,39 @@ namespace MCoop;
 
 public partial class MainWindow
 {
-    private void FriendsClick(object sender, RoutedEventArgs e)
+    private async void FriendsClick(object sender, RoutedEventArgs e)
+    {
+        if (scanning != null || installing || launching) return;
+        var plans = result.Plans.Where(p => p.Profile.Game == "26.3" && p.State == State.Installed && p.CanLaunch
+            && !p.SharedFolder && !games.ContainsKey(p.Profile.Folder) && !Installer.InUse(p.Profile))
+            .OrderByDescending(p => IntegratedPrism.Default.Owns(p.Profile)).ToArray();
+        var picker = new JavaFriends(plans, () => DirectorySettings());
+        var dialog = Dialog("MCo-op  •  Java Friends", picker, 600, 528);
+        dialog.MinWidth = 530;
+        if (dialog.ShowDialog() != true || installing || launching || scanning != null) return;
+        var plan = picker.Selected;
+        if (plan == null)
+        {
+            installing = true;
+            Busy(true);
+            try
+            {
+                var root = IntegratedPrism.Default.Library;
+                string name = "Java Friends";
+                for (int i=2; Directory.Exists(Path.Combine(root, "instances", name)); i++) name = $"Java Friends {i}";
+                var created = await Task.Run(() => PrismInstances.Create(root, name, PrismInstances.Clean));
+                added.Add(created);
+                installing = false;
+                await Refresh();
+                plan = result.Plans.Single(p => ContainsPath(created, p.Profile.Folder));
+            }
+            catch (Exception ex) { Message("Could not prepare Java Friends. " + ex.Message); return; }
+            finally { installing = false; Busy(false); }
+        }
+        if (IsLoaded) await LaunchProfile(new Row(plan, null), null, true, picker.Player);
+    }
+
+    private void DirectorySettings()
     {
         if (scanning != null || installing || launching) return;
         var profiles = result.Plans.Where(p => p.Profile.Game == "26.3" && p.State == State.Installed &&
@@ -18,6 +50,7 @@ public partial class MainWindow
         var window = Dialog("MCo-op  •  Friends", new ScrollViewer {
             Content = body, Background = new SolidColorBrush(Color.FromRgb(28,38,44)),
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto }, 570, 488);
+        window.Owner = OwnedWindows.OfType<Window>().FirstOrDefault(w => w.IsVisible) ?? this;
         var scene = new Image { Source = PixelArt.Panorama("Friends"), Height = 68, Stretch = Stretch.Fill };
         RenderOptions.SetBitmapScalingMode(scene, BitmapScalingMode.NearestNeighbor);
         body.Children.Add(scene);
@@ -27,7 +60,7 @@ public partial class MainWindow
             body.Children.Add(line);
             return line;
         }
-        Line("Friends   /   Java 26.3").Style = (Style)FindResource("Title");
+        Line("Advanced • Private directory").Style = (Style)FindResource("Title");
         Line("Use the same trusted server as your friends. Its operator can see your profile, friendships, activity and guest address.").Foreground = Brushes.Wheat;
         var select = new ComboBox { Height = 32, VerticalContentAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(select, "Friends instance");
@@ -54,7 +87,7 @@ public partial class MainWindow
         var guide = Action("Setup guide", 0x345874);
         var off = Action("Turn off", 0x535961);
         var save = Action("Save server", 0x397130);
-        var done = Action("Done", 0x535961);
+        var done = Action("Back", 0x535961);
         done.IsCancel = true;
         void Change(bool write, bool disable = false)
         {
@@ -67,7 +100,7 @@ public partial class MainWindow
                 save.IsEnabled = url.IsEnabled = true;
                 off.IsEnabled = value.Length != 0;
                 feedback.Foreground = Brushes.PaleGreen;
-                feedback.Text = value.Length == 0 ? "Friends is off. Enter a server such as https://friends.example.org." :
+                feedback.Text = value.Length == 0 ? "Minecraft Java Friends is active. No server URL required." :
                     (write ? "Saved. " : "") + "In game, open Co-op Worlds → Friends or type /coop friends.";
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
@@ -81,7 +114,7 @@ public partial class MainWindow
         save.Click += (_, _) => Change(true);
         off.Click += (_, _) => Change(true, true);
         guide.Click += (_, _) => {
-            const string link = "https://github.com/jyoung2000/mCo-op/blob/v0.1.5/friends/README.md";
+            const string link = "https://github.com/jyoung2000/mCo-op/blob/v0.1.6/friends/README.md";
             try { Process.Start(new ProcessStartInfo(link) { UseShellExecute = true }); }
             catch (System.ComponentModel.Win32Exception) { feedback.Text = link; }
         };

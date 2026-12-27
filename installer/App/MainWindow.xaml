@@ -61,7 +61,7 @@
       <TextBlock Name="VersionBadge" Foreground="#FFDF90" FontFamily="Consolas" FontSize="13" FontWeight="Bold"/>
      </Border>
      <StackPanel Orientation="Horizontal">
-      <Button Name="FriendsSetup" Background="#285C60" Click="FriendsClick" AutomationProperties.Name="Friends" Padding="10,3" Height="42" ToolTip="Set up a trusted Friends service for a Java 26.3 instance">
+      <Button Name="FriendsSetup" Background="#285C60" Click="FriendsClick" AutomationProperties.Name="Friends" Padding="10,3" Height="42" ToolTip="Search Java players, preview skins and open your in-game invitations">
        <StackPanel Orientation="Horizontal">
         <Path Width="23" Height="18" Stretch="Fill" Fill="#A8F4CA" Data="M3,0 H10 V7 H3 Z M0,9 H13 V17 H0 Z M14,2 H20 V8 H14 Z M15,10 H23 V17 H15 Z"/>
         <TextBlock Text="Friends" Margin="7,0,0,0"/>

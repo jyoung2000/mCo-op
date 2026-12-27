@@ -280,7 +280,11 @@ public partial class MainWindow : Window
     private async void LaunchClick(object sender, RoutedEventArgs e)
     {
         var button = (Button)sender;
-        var row = (Row)button.DataContext;
+        await LaunchProfile((Row)button.DataContext, button);
+    }
+
+    private async Task LaunchProfile(Row row, Button? button, bool friends = false, JavaPlayer? player = null)
+    {
         if (games.ContainsKey(row.Folder) || !row.Plan.CanLaunch || installing || scanning != null || launching) return;
         if (lastLaunch == row.Folder && Environment.TickCount64 - lastLaunchTime < 8000)
         {
@@ -288,7 +292,7 @@ public partial class MainWindow : Window
             return;
         }
         launching = true;
-        button.Tag = "Checking…";
+        if (button != null) button.Tag = "Checking…";
         Busy(true);
         bool refreshAfterLaunch = false;
         Message($"Checking {row.Name} before launch…");
@@ -300,7 +304,7 @@ public partial class MainWindow : Window
             if (!IsLoaded) return;
             if (current?.CanAutoRepair == true)
             {
-                button.Tag = "Repairing…";
+                if (button != null) button.Tag = "Repairing…";
                 Message($"Repairing {row.Name} before launch…");
                 installing = true;
                 var outcome = (await Task.Run(() => InstallBatch.RunAsync([current], roots, catalog, github))).Single();
@@ -336,10 +340,20 @@ public partial class MainWindow : Window
             }
             Installer.RequireClosed(profile);
             var monitor = new LaunchWatch(profile);
-            button.Tag = "Launching…";
+            if (button != null) button.Tag = "Launching…";
             Message($"Launching {row.Name} through {request.Launcher}…");
             long requested = DateTime.UtcNow.ToFileTimeUtc();
-            using var process = Process.Start(request.Command) ?? throw new IOException($"Could not start {request.Launcher}.");
+            if (friends && (current.State != State.Installed || current.SharedFolder))
+                throw new IOException("Update this instance before opening Java Friends.");
+            string? hint = friends ? FriendSettings.StageLaunch(profile, player) : null;
+            Process started;
+            try { started = Process.Start(request.Command) ?? throw new IOException($"Could not start {request.Launcher}."); }
+            catch
+            {
+                if (hint != null) File.Delete(hint);
+                throw;
+            }
+            using var process = started;
             if (IntegratedPrism.Default.Owns(profile)) HostRuntime(process, "Play  •  " + row.Name);
             lastLaunch = row.Folder;
             lastLaunchTime = Environment.TickCount64;
@@ -366,7 +380,7 @@ public partial class MainWindow : Window
                 }
                 catch (Exception ex) { result = new([], []); Message($"Rescan failed. {ex.Message}"); }
             }
-            button.Tag = "Launch";
+            if (button != null) button.Tag = "Launch";
             Rescan.ToolTip = "Search launcher folders and any folders you added";
             launching = false;
             Busy(false);

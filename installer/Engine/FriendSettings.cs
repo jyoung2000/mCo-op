@@ -2,6 +2,27 @@ namespace MCoop;
 
 public static class FriendSettings
 {
+    // The mod consumes this once. It cannot carry a command, account token or invite authorization.
+    public static string StageLaunch(Profile profile, JavaPlayer? player)
+    {
+        if (Read(profile).Length != 0)
+            throw new IOException("This instance uses a private directory. Turn it off in Advanced to use Java Friends.");
+        Installer.RequireClosed(profile);
+        string directory = Path.GetDirectoryName(SettingsPath(profile))!;
+        Directory.CreateDirectory(directory);
+        string path = Path.Combine(directory, "open-friends.json");
+        string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            File.WriteAllBytes(temp, System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new {
+                issued = DateTimeOffset.UtcNow.ToUnixTimeSeconds(), name = player?.Name ?? "", id = player?.Id
+            }));
+            File.Move(temp, path, true);
+            return path;
+        }
+        finally { if (File.Exists(temp)) File.Delete(temp); }
+    }
+
     private static string SettingsPath(Profile profile)
     {
         if (profile.Game != "26.3" || Release.For(profile) == null || !Directory.Exists(profile.Folder))

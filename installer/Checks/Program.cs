@@ -55,11 +55,28 @@ try
 {
     var matrix = Dir(root, "matrix");
     var friend = new Profile("Prism", "Friends", Dir(root, "friends"), "26.3", "Fabric", "0.20.1");
-    Check(FriendSettings.Read(friend) == "", "Friends must default to off");
+    Check(FriendSettings.Read(friend) == "", "Private directory must default to off");
+    await JavaPlayerChecks.Run(Check);
+    var inviteTarget = new JavaPlayer(Guid.NewGuid(), "Player_1");
+    var hint = FriendSettings.StageLaunch(friend, inviteTarget);
+    using (var json = JsonDocument.Parse(File.ReadAllBytes(hint)))
+    {
+        var fields = json.RootElement;
+        Check(fields.EnumerateObject().Count() == 3 && fields.GetProperty("name").GetString() == inviteTarget.Name
+            && fields.GetProperty("id").GetGuid() == inviteTarget.Id
+            && Math.Abs(fields.GetProperty("issued").GetInt64() - DateTimeOffset.UtcNow.ToUnixTimeSeconds()) < 10,
+            "Friends launch passes only the selected identity and timestamp");
+    }
+    FriendSettings.StageLaunch(friend, null);
+    using (var inbox = JsonDocument.Parse(File.ReadAllBytes(hint)))
+        Check(inbox.RootElement.GetProperty("id").ValueKind == JsonValueKind.Null
+            && inbox.RootElement.GetProperty("name").GetString() == "", "Inbox clears selection");
+    File.Delete(hint);
     foreach (var url in new[] { "http://example.org", "https://user@example.org", "https://example.org/v1", "https://server/?secret", "" })
         Reject(() => FriendSettings.Save(friend, url), "Invalid friends origin accepted");
     Reject(() => FriendSettings.Save(friend with { Game = "1.21.1" }, "https://example.org"), "Unsupported profile");
     FriendSettings.Save(friend, "https://friends.example.org/");
+    Reject(() => FriendSettings.StageLaunch(friend, inviteTarget), "Private directory overridden");
     Check(FriendSettings.Read(friend) == "https://friends.example.org", "Server origin");
     using (File.Create(Path.Combine(Dir(friend.Folder, "logs"), "latest.log")))
         Reject(() => FriendSettings.Save(friend, null), "Open game changed");
