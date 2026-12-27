@@ -1,4 +1,4 @@
-# MCo-op Launcher 0.1.14 for Windows x64
+# MCo-op Launcher 0.1.15 for Windows x64
 
 This unsigned build includes MCo-op 0.1.7 for Java 26.3, an instance editor and portable Prism Launcher 12.0.0. There is no separate Prism installation step.
 
@@ -11,6 +11,10 @@ This unsigned build includes MCo-op 0.1.7 for Java 26.3, an instance editor and 
 3. Choose **+ New instance**. Pick **Start fresh** to choose a preset, **Modpacks** to browse catalogs, or **Import link** to paste a pack URL. Keep **MCo-op library** selected for the integrated experience. Use the search box to find an instance by name, version, loader or launcher. The colored cards show the game, loader, status and available actions.
 4. Click **Launch**. First play requires internet for game files, loader dependencies and Java if needed. Complete any remaining setup in the panel. If setup returns to the library without launching, click **Launch** again. Minecraft opens in its own game window.
 5. Close Minecraft before making changes. Choose **••• → Edit instance…** to open the editor inside MCo-op. Closing the editor refreshes your cards. Keep MCo-op open during play to use **Stop** or **Force quit**. Force quitting may lose unsaved progress.
+
+## New in 0.1.15
+
+Type in the library to filter installed instances. Press **Enter** to search Modrinth, CurseForge, Feed The Beast and Technic together or open a supported modpack link. **+ Content** combines mod results across Modrinth and CurseForge, checks eligible loaders for the same Minecraft version and keeps website searches in labeled tabs. Review the destination before installing. Online search sends your query to providers, so keep private codes out of the search field.
 
 ## New in 0.1.14
 
