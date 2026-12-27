@@ -25,7 +25,43 @@ public partial class ContentBrowser : UserControl
     private Window OwnerWindow=>Window.GetWindow(this);
     public bool Changed { get; private set; }
 
-    internal string? SelectedFile { get; private set; }
+    internal Profile[] PackTargets { get; init; }=[];
+    internal Dictionary<Profile,string> InstalledPacks { get; }=new();
+    internal Profile[] OtherInstances { get; init; }=[];
+    private readonly HashSet<Profile> extras=new();
+    private Profile[] ActiveTargets=>PackTargets.Length>0?PackTargets:
+        kind!=ContentKind.Mod && source==PackCatalog.MR ? [profile,..extras] : [profile];
+    private bool Multiple=>ActiveTargets.Length>1;
+
+    private void TargetHeading()
+    {
+        Heading.Text=Multiple?$"{ActiveTargets.Length} Minecraft versions":profile.Name;
+        Location.Text=Multiple?"Minecraft "+string.Join("  •  ",ActiveTargets.Select(t=>t.Game))+"   /   Review each release before installing"
+            :$"Minecraft {profile.Game}  •  {profile.Loader}  /  {PackCatalog.DirectoryName(kind)}";
+        Local.IsEnabled=Installed.IsEnabled=!Multiple;
+        if(PackTargets.Length>0) Cf.IsEnabled=Pm.IsEnabled=!Multiple;
+    }
+
+    private void ExtraVersions()
+    {
+        MoreVersions.Children.Clear();
+        MoreVersions.Visibility=Visibility.Collapsed;
+        if(kind==ContentKind.Mod || source!=PackCatalog.MR || OtherInstances.Length==0) { extras.Clear(); return; }
+        var others=OtherInstances.Where(p=>p.Game!=profile.Game && (kind!=ContentKind.Shader ||
+            p.Game!="1.12.2" && p.Loader is "Fabric" or "NeoForge" or "Forge")).DistinctBy(p=>p.Game).ToArray();
+        extras.IntersectWith(others);
+        if(others.Length==0) return;
+        MoreVersions.Visibility=Visibility.Visible;
+        MoreVersions.Children.Add(new TextBlock { Text="Also install for",Foreground=Brushes.Wheat,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,8,0) });
+        foreach(var target in others)
+        {
+            var check=MainWindow.VersionCheck(target.Game,"Also install for Minecraft "+target.Game,extras.Contains(target));
+            check.ToolTip=target.Name+" • "+target.Loader;
+            check.Checked+=(_,_)=>{extras.Add(target);TargetHeading();};
+            check.Unchecked+=(_,_)=>{extras.Remove(target);TargetHeading();};
+            MoreVersions.Children.Add(check);
+        }
+    }
     private string? loaderId;
     public ContentBrowser(Profile p,string[] scanRoots,ContentKind? initial = null,bool loaderOnly = false)
     {
@@ -51,6 +87,11 @@ public partial class ContentBrowser : UserControl
                 details.Cancel();
                 CloseWeb();
             };
+            if(PackTargets.Length>0 && !loaderOnly)
+            {
+                Kinds.IsEnabled=false;
+                if(Multiple) Local.IsEnabled=Cf.IsEnabled=Pm.IsEnabled=Installed.IsEnabled=false;
+            }
             Query.Focus();
             await Fetch();
         };
@@ -65,7 +106,15 @@ public partial class ContentBrowser : UserControl
 
     private void Highlight()
     {
-        Location.Text=$"Minecraft {profile.Game}  •  {profile.Loader}  /  {PackCatalog.DirectoryName(kind)}";
+        ExtraVersions();
+        TargetHeading();
+        ReleaseLabel.Text=kind switch
+        {
+            ContentKind.Shader=>"Shader version",
+            ContentKind.ResourcePack=>"Texture pack version",
+            _=>"Mod version"
+        };
+        GameLabel.Text="Minecraft "+profile.Game;
         Location.ToolTip=Path.Combine(profile.Folder,PackCatalog.DirectoryName(kind));
         Mods.Background=kind==ContentKind.Mod?selected:Brushes.DimGray;
         Shaders.Background=kind==ContentKind.Shader?selected:Brushes.DimGray;
@@ -80,7 +129,7 @@ public partial class ContentBrowser : UserControl
             ContentKind.Shader=>"Use a compatible shader loader. Select the installed shader in Minecraft’s video settings.",
             _=>"Enable the installed pack in Minecraft under Options → Resource Packs."
         };
-        FindLoader.Visibility=kind==ContentKind.Shader && profile.Game!="1.12.2" ? Visibility.Visible : Visibility.Collapsed;
+        FindLoader.Visibility=PackTargets.Length==0 && kind==ContentKind.Shader && profile.Game!="1.12.2" ? Visibility.Visible : Visibility.Collapsed;
         FindLoader.Content=profile.Loader=="Forge"?"Find Oculus":"Find Iris";
         Install.Content=kind switch { ContentKind.Mod=>"Install mod",ContentKind.Shader=>"Install shader",_=>"Install resource pack" };
     }
@@ -202,7 +251,7 @@ public partial class ContentBrowser : UserControl
     {
         choice=file;
         Versions.Content=(file.Display.Length>32?file.Display[..30]+"…":file.Display)+"  ▼";
-        Versions.ToolTip=file.Display;
+        Versions.ToolTip=$"{ReleaseLabel.Text}  {file.Display}\nMinecraft {file.Game}";
         FileNameText.Text=file.Filename;
         Versions.IsEnabled=Install.IsEnabled=true;
     }
@@ -212,7 +261,7 @@ public partial class ContentBrowser : UserControl
             MinWidth=Versions.ActualWidth,Background=new SolidColorBrush(Color.FromRgb(22,35,45)),BorderBrush=Brushes.SlateGray };
         foreach (var f in releases)
         {
-            var item=new MenuItem { Header=(f==choice?"✓  ":"   ")+f.Display, Foreground=f==choice?Brushes.LightGreen:Brushes.White,Style=(Style)FindResource("ProfileAction"),ToolTip=f.Filename };
+            var item=new MenuItem { Header=(f==choice?"✓  ":"   ")+f.Display, Foreground=f==choice?Brushes.LightGreen:Brushes.White,Style=(Style)FindResource("ProfileAction"),ToolTip=$"{ReleaseLabel.Text}  {f.Label}\nMinecraft {f.Game}\n{f.Filename}" };
             System.Windows.Automation.AutomationProperties.SetName(item,f.Display);
             item.Click+=(_,_)=>Choose(f);
             menu.Items.Add(item);
@@ -262,7 +311,7 @@ public partial class ContentBrowser : UserControl
         if (operation!=null) return;
         using var cts=new CancellationTokenSource();
         operation=cts;
-        Sources.IsEnabled=Kinds.IsEnabled=Native.IsEnabled=Local.IsEnabled=Installed.IsEnabled=Site.IsEnabled=Downloaded.IsEnabled=false;
+        MoreVersions.IsEnabled=Sources.IsEnabled=Kinds.IsEnabled=Native.IsEnabled=Local.IsEnabled=Installed.IsEnabled=Site.IsEnabled=Downloaded.IsEnabled=false;
         Done.Content="Cancel";
         try
         {
@@ -272,27 +321,57 @@ public partial class ContentBrowser : UserControl
             string list=local??string.Join("\n",batch.Select(f=>f.Filename));
             var warning=local!=null?"Check the source, game version, loader and dependencies yourself. Local files have no provider checksum.":
                 "Required dependencies are included. Existing files are preserved.";
+            if (selectedFile!=null)
+                list=$"{ReleaseLabel.Text}  {selectedFile.Label}\nMinecraft {selectedFile.Game}  •  {profile.Loader}\n\n"+list;
+            var extra=new List<(Profile Profile,AddonRelease File)>();
+            if(Multiple)
+            {
+                if(selectedFile==null || kind==ContentKind.Mod) throw new IOException("Choose one instance for local files and mods.");
+                list=profile.Name+"\n"+list;
+                foreach(var target in ActiveTargets.Skip(1))
+                {
+                    var file=await catalog.MatchingPack(target,selectedFile,cts.Token);
+                    extra.Add((target,file));
+                    list+=$"\n\n{target.Name}\n{ReleaseLabel.Text}  {file.Label}\nMinecraft {target.Game}  •  {target.Loader}\n{file.Filename}";
+                }
+                warning="Each instance gets its own compatible release. Review all versions before installing.";
+                cts.Token.ThrowIfCancellationRequested();
+            }
             if (!Confirm(list,warning)) { State("Installation canceled."); return; }
             var progress=new Progress<string>(s=>{if(operation==cts) State(s,true);});
             var result=await Task.Run(()=>local==null?
                 catalog.InstallContent(profile,roots,batch,progress,cts.Token):
                 catalog.ImportContent(profile,roots,kind,local,cts.Token));
             Changed|=result.Length!=0;
-            if (kind != ContentKind.Mod) SelectedFile=selectedFile?.Filename ?? Path.GetFileName(local);
+            if(kind!=ContentKind.Mod)
+            {
+                InstalledPacks.Clear();
+                InstalledPacks[profile]=selectedFile?.Filename ?? Path.GetFileName(local)!;
+            }
             if (selectedFile!=null && kind!=ContentKind.Mod && Scene.Source is System.Windows.Media.Imaging.BitmapSource image)
                 await KeepPreview(profile,kind,selectedFile.Filename,image);
+            foreach(var (target,file) in extra)
+            {
+                await Task.Run(()=>catalog.InstallContent(target,roots,[file],progress,cts.Token));
+                InstalledPacks[target]=file.Filename;
+                Changed=true;
+                if(Scene.Source is System.Windows.Media.Imaging.BitmapSource preview)
+                    await KeepPreview(target,kind,file.Filename,preview);
+            }
             string next=kind switch { ContentKind.Mod=>"Start Minecraft to load the mod.",
                 ContentKind.Shader=>"Enable it in your shader loader’s video settings.",_=>"Enable it in Options → Resource Packs." };
-            State(result.Length==0?"Already installed. No files changed.":$"Installed {result.Length} file(s) in {profile.Name}. {next}");
+            State(Multiple?$"Installed compatible releases for {InstalledPacks.Count} Minecraft versions.":result.Length==0?"Already installed. No files changed.":$"Installed {result.Length} file(s) in {profile.Name}. {next}");
             Downloaded.Visibility=Visibility.Collapsed;
             if (Files.IsVisible) FileList.ItemsSource=PackCatalog.InstalledContent(profile,kind);
         }
-        catch(OperationCanceledException) when (cts.IsCancellationRequested) { State("Installation canceled."); }
-        catch(Exception ex) { State($"Installation failed. {ex.Message}"); }
+        catch(OperationCanceledException) when (cts.IsCancellationRequested) { State("Installation canceled. Completed installs are kept."); }
+        catch(Exception ex) { State($"Installation stopped. {ex.Message}"); }
         finally
         {
             operation=null;
-            Sources.IsEnabled=Kinds.IsEnabled=Native.IsEnabled=Local.IsEnabled=Installed.IsEnabled=Site.IsEnabled=Downloaded.IsEnabled=true;
+            MoreVersions.IsEnabled=Sources.IsEnabled=Kinds.IsEnabled=Native.IsEnabled=Local.IsEnabled=Installed.IsEnabled=Site.IsEnabled=Downloaded.IsEnabled=true;
+            if(PackTargets.Length>0 && loaderId==null) Kinds.IsEnabled=false;
+            TargetHeading();
             Done.Content="Done";
         }
     }
@@ -303,7 +382,7 @@ public partial class ContentBrowser : UserControl
         var window=new Window { Title="Review installation",Owner=OwnerWindow,WindowStartupLocation=WindowStartupLocation.CenterOwner,
             Width=Math.Min(585,OwnerWindow.ActualWidth),Height=Math.Min(435,OwnerWindow.ActualHeight),
             Background=Background,Foreground=Foreground,Content=panel,Icon=OwnerWindow.Icon,MinWidth=430,MinHeight=290 };
-        var title=new TextBlock { Text="Install in "+profile.Name+"?",Style=(Style)FindResource("Title"),TextTrimming=TextTrimming.CharacterEllipsis };
+        var title=new TextBlock { Text=Multiple?$"Install in {ActiveTargets.Length} instances?":"Install in "+profile.Name+"?",Style=(Style)FindResource("Title"),TextTrimming=TextTrimming.CharacterEllipsis };
         DockPanel.SetDock(title,Dock.Top);
         panel.Children.Add(title);
         var actions=new StackPanel {Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};
@@ -332,7 +411,11 @@ public partial class MainWindow
     private async void ContentClick(object sender,RoutedEventArgs e)
     {
         if (sender is not Button { DataContext: Row row } || !row.CanAddContent || scanning!=null || installing || launching) return;
-        var browser=new ContentBrowser(row.Plan.Profile,Roots);
+        var browser=new ContentBrowser(row.Plan.Profile,Roots) {
+            OtherInstances=IdleProfiles.Where(plan=>!plan.SharedFolder && plan.Profile.SetupIssue==null &&
+                plan.State!=State.Blocked && !Installer.InUse(plan.Profile)).Select(plan=>plan.Profile)
+                .OrderByDescending(IntegratedPrism.Default.Owns).ThenBy(p=>p.Name).ToArray()
+        };
         var window=Dialog("MCo-op  •  Add content",browser,975,720);
         window.Width=Math.Min(window.Width,SystemParameters.WorkArea.Width-16);
         window.MinWidth=760;

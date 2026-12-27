@@ -53,10 +53,10 @@
       <TextBlock Text="APPEARANCE" Style="{DynamicResource Section}"/>
       <Button Name="Shaders" Content="Shaders" Tag="shader" Click="Tab" Margin="0,0,0,6"/>
       <Button Name="Textures" Content="Texture packs" Tag="texture" Click="Tab" Margin="0,0,0,16"/>
-      <TextBlock Text="APPLY TO" Style="{DynamicResource Section}"/>
-      <ComboBox Name="Scope" Height="34" VerticalContentAlignment="Center" AutomationProperties.Name="Tweaks scope" SelectionChanged="ChangeScope">
-       <ComboBoxItem Content="All versions"/><ComboBoxItem Name="VersionScope" Content="This version"/>
-      </ComboBox>
+      <TextBlock Text="MINECRAFT VERSIONS" Style="{DynamicResource Section}"/>
+      <CheckBox Name="Shared" Content="Shared defaults" Foreground="#FFE09A" Padding="4,0" Margin="2,2,0,6"
+                IsChecked="True" Style="{StaticResource VersionBox}" Checked="SharedClick" Unchecked="SharedClick" VerticalContentAlignment="Center"/>
+      <WrapPanel Name="Games"/>
       <TextBlock Name="ScopeNote" TextWrapping="Wrap" Margin="1,10,1,0" Foreground="#C4D3DB" FontSize="13"/>
      </StackPanel>
     </ScrollViewer>

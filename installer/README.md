@@ -11,6 +11,14 @@ Run [MCo-op Launcher 0.1.12](https://github.com/jyoung2000/mCo-op/releases/downl
 
 **Launch** rechecks the profile and uses your own launcher and account. Standard Prism and MultiMC instances launch by folder ID. Modern Modrinth uses its instance ID and ATLauncher uses the instance name. If prompted, locate your trusted launcher executable. For Minecraft Launcher, CurseForge, older Modrinth profiles or folders without a usable instance ID, choose the displayed profile inside the launcher and press **Play**.
 
+## Minecraft version checkboxes in 0.1.14
+
+- **Library** shows checked Minecraft versions. Search and bulk install/update actions use the same version filter. **Clear** resets both.
+- **New instance → Start fresh → Custom** creates one instance per checked Minecraft and loader combination. Multiple names get the game and loader suffix. Check all names before retrying a partially completed batch.
+- **Tweaks** lets you edit shared defaults or check versions for subsequent changes. Pick a reference instance first. With multiple instances of the same game version, downloads target the reference instance or the first eligible profile shown for that version. Version presets apply to other compatible instances of that version on launch when automatic application is on.
+- **Shaders** and **Texture packs** show the primary release alongside its Minecraft version. For multiple versions, Modrinth downloads prefer the same release ID, then the same version label, then the first compatible release. Review the file and release for every target before confirming. A missing match stops the batch before downloading. Completed installations are kept if a later download fails.
+- From **+ Content**, use **Also install for** to add other Minecraft versions to the current instance's Modrinth shader or resource pack download. Local imports, other providers and executable mods use a single instance.
+
 ## Pack previews in 0.1.13
 
 Open **Tweaks**, choose **Shaders** or **Texture packs**, then open downloads. Pick a Modrinth project and browse its screenshots with the arrows or **Enlarge** before installing. These are creator images for the project. The selected version and your own hardware may look different.
@@ -19,7 +27,7 @@ The launcher can save a screenshot alongside its local Tweaks cache after instal
 
 ## Shared Tweaks
 
-Open **Tweaks** and choose a closed instance. Pick **All versions** for common settings, keybinds and shaders, or **Only** the selected Minecraft version to override them. Click a keycap and press a key, or use its arrow for mouse buttons. Unchecked settings keep their current values unless inherited from a shared preset.
+Open **Tweaks** and choose a closed instance. Pick **Shared defaults** for common settings, keybinds and shaders, or check one or more Minecraft versions to override them. Click a keycap and press a key, or use its arrow for mouse buttons. Unchecked settings keep their current values unless inherited from a shared preset.
 
 In **Shaders** or **Texture packs**, download a compatible ZIP or select one already installed. Texture choices apply to the selected Minecraft version and replace external packs in the active list. Review Iris or Oculus and any required dependencies before installing. Without a supported loader the launcher leaves shader settings alone.
 

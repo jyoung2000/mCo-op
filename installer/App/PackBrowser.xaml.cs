@@ -279,6 +279,7 @@ public partial class MainWindow
         }
         filter="All";
         added.Add(created);
+        excludedGames.Clear();
         ProfileSearch.Text=Path.GetFileName(created);
         await Refresh();
         Message($"Installed {ProfileSearch.Text} with MCo-op. Choose Launch to play.");

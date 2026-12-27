@@ -119,6 +119,9 @@
          </TextBlock>
         </Grid>
        </DockPanel>
+       <ScrollViewer MaxHeight="74" VerticalScrollBarVisibility="Auto">
+        <WrapPanel Name="VersionFilters" Margin="0,6,0,0"/>
+       </ScrollViewer>
       </StackPanel>
       <ScrollViewer x:Name="Results" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="False" Padding="4,2">
        <ItemsControl x:Name="Cards" VerticalAlignment="Top">

@@ -39,6 +39,17 @@ public static class PrismInstances
         catch (Exception e) when (Scanner.Recoverable(e)) { return false; }
     }
 
+    public static (string Name,InstanceType Type)[] CreationPlan(string root,string name,InstanceType[] types)
+    {
+        if(types.Length==0) throw new IOException("Check at least one Minecraft version and loader.");
+        if(types.Distinct().Count()!=types.Length) throw new IOException("Choose each version and loader once.");
+        if(string.IsNullOrWhiteSpace(name)) throw new IOException("Choose an instance name.");
+        return types.Select(type=>{
+            var label=types.Length==1?name:$"{name.Trim()} {type.Game} {type.Loader}";
+            return (Destination(root,label).name,type);
+        }).ToArray();
+    }
+
     public static string Create(string root, string name, InstanceType type) =>
         CreateAsync(root, name, type, null, CancellationToken.None).GetAwaiter().GetResult();
 

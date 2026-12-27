@@ -132,6 +132,15 @@ public sealed partial class PackCatalog
         return result.OrderByDescending(x=>Text(x.Data,"type")=="release").ThenByDescending(x=>Number(x.Data,"updated")).ToList();
     }
 
+    public async Task<AddonRelease> MatchingPack(Profile target,AddonRelease selected,CancellationToken ct)
+    {
+        if(selected.Kind==ContentKind.Mod || selected.Project.Source!=MR)
+            throw new IOException("Select a Modrinth shader or texture pack.");
+        var options=await ContentVersions(target,selected.Kind,selected.Project,ct);
+        return options.FirstOrDefault(f=>f.Id==selected.Id) ?? options.FirstOrDefault(f=>f.Label==selected.Label)
+            ?? options.FirstOrDefault() ?? throw new IOException($"No compatible release for Minecraft {target.Game}. Uncheck this version or choose another pack.");
+    }
+
     // Only follow dependencies explicitly marked required. A version pin never falls back to another build.
     public async Task<List<AddonRelease>> WithDependencies(Profile p,AddonRelease selected,CancellationToken ct)
     {

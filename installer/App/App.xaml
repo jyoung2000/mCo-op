@@ -49,6 +49,31 @@
     </Setter.Value>
    </Setter>
   </Style>
+  <Style x:Key="VersionBox" TargetType="CheckBox">
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="CheckBox">
+      <Border Name="Tile" Margin="1" BorderThickness="1" BorderBrush="#435969" Background="#1D2B34" Padding="7,4">
+       <DockPanel>
+        <Border Width="14" Height="14" Background="#0F1B24" BorderThickness="1" BorderBrush="#7592A2" Margin="0,0,7,0">
+         <Path Name="Mark" Fill="#C3F98F" Visibility="Hidden" Data="M1,5 H3 V7 H5 V5 H7 V3 H9 V1 H11 V5 H9 V7 H7 V9 H5 V11 H3 V9 H1 Z"/>
+        </Border>
+        <ContentPresenter VerticalAlignment="Center"/>
+       </DockPanel>
+      </Border>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsChecked" Value="True">
+        <Setter TargetName="Mark" Property="Visibility" Value="Visible"/>
+        <Setter TargetName="Tile" Property="Background" Value="#29503F"/>
+        <Setter TargetName="Tile" Property="BorderBrush" Value="#6EA778"/>
+       </Trigger>
+       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Tile" Property="BorderBrush" Value="#D1E9ED"/></Trigger>
+       <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Tile" Property="BorderBrush" Value="#FFDA80"/></Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+  </Style>
   <Style TargetType="ComboBox">
    <Setter Property="Foreground" Value="#F8FAEB"/>
    <Setter Property="Background" Value="#263C48"/>

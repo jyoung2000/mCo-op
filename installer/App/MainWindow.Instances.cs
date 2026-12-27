@@ -10,7 +10,46 @@ namespace MCoop;
 
 public partial class MainWindow
 {
-    private IEnumerable<Plan> BatchProfiles => IdleProfiles.Where(p => PrismInstances.Matches(p, ProfileSearch.Text));
+    private readonly HashSet<string> excludedGames=new();
+    private bool VersionVisible(Plan plan)=>!excludedGames.Contains(plan.Profile.Game);
+    internal static CheckBox VersionCheck(string label,string accessible,bool check)
+    {
+        var box=new CheckBox { Style=(Style)Application.Current.FindResource("VersionBox"), Content=label,IsChecked=check,Foreground=Brushes.White,Background=Brushes.Transparent,
+            VerticalContentAlignment=VerticalAlignment.Center,Padding=new Thickness(6,2,6,2),
+            FontFamily=new FontFamily("Consolas"),FontSize=14,MinHeight=30,Margin=new Thickness(2,0,6,0) };
+        AutomationProperties.SetName(box,accessible);
+        return box;
+    }
+    private void RenderVersions()
+    {
+        var versions=result.Plans.Select(p=>p.Profile.Game).Distinct().OrderDescending().ToArray();
+        excludedGames.IntersectWith(versions);
+        if(versions.Length==0) { VersionFilters.Children.Clear(); return; }
+        if(VersionFilters.Children.OfType<CheckBox>().Select(c=>(string)c.Tag).SequenceEqual(versions))
+        {
+            foreach(var box in VersionFilters.Children.OfType<CheckBox>())
+                box.IsChecked=!excludedGames.Contains((string)box.Tag);
+            return;
+        }
+        VersionFilters.Children.Clear();
+        VersionFilters.Children.Add(new TextBlock { Text="Minecraft",Foreground=Brushes.Wheat,
+            VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(2,0,10,0),FontWeight=FontWeights.SemiBold });
+        foreach(string game in versions)
+        {
+            var box=VersionCheck(game,"Show Minecraft "+game,!excludedGames.Contains(game));
+            box.Tag=game;
+            void FilterVersion(object sender,RoutedEventArgs e)
+            {
+                if(!(box.IsChecked==true?excludedGames.Remove(game):excludedGames.Add(game))) return;
+                Render();
+                Results.ScrollToHome();
+            }
+            box.Checked+=FilterVersion;
+            box.Unchecked+=FilterVersion;
+            VersionFilters.Children.Add(box);
+        }
+    }
+    private IEnumerable<Plan> BatchProfiles => IdleProfiles.Where(VersionVisible).Where(p => PrismInstances.Matches(p, ProfileSearch.Text));
     private void SearchProfiles(object sender, TextChangedEventArgs e)
     {
         if (!IsLoaded || scanning != null || installing || launching) return;
@@ -20,7 +59,9 @@ public partial class MainWindow
 
     private void ClearProfileSearch(object sender, RoutedEventArgs e)
     {
+        excludedGames.Clear();
         ProfileSearch.Clear();
+        Render();
         ProfileSearch.Focus();
     }
 
@@ -48,7 +89,7 @@ public partial class MainWindow
         var panel = new Border { Background = new SolidColorBrush(Color.FromRgb(42, 41, 47)), Child = surface,
             BorderThickness = new Thickness(3), BorderBrush = Brushes.Black, Margin = new Thickness(14) };
         var view = new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
-        var dialog = Dialog("New instance", view, 690, 618);
+        var dialog = Dialog("New instance", view, 734, 738);
         dialog.Width = Math.Min(dialog.Width, SystemParameters.WorkArea.Width - 20);
         var heading = new StackPanel { Orientation = Orientation.Horizontal };
         heading.Children.Add(new Image { Source = PixelArt.Block("26.3"), Width = 42, Height = 42, Margin = new Thickness(0,0,12,0) });
@@ -78,8 +119,24 @@ public partial class MainWindow
         Label("Choose a starting point");
         var choices = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, Columns = 4 };
         surface.Children.Add(choices);
-        var version = new Button { Background=new SolidColorBrush(Color.FromRgb(52,83,104)), HorizontalContentAlignment = HorizontalAlignment.Center, Margin = new Thickness(0,8,0,0), Height = 36 };
-        surface.Children.Add(version);
+        var version = Label("");
+        var selections=new System.Windows.Controls.Primitives.UniformGrid { Columns=2 };
+        surface.Children.Add(selections);
+        var chosen=new HashSet<InstanceType>();
+        foreach(var type in PrismInstances.Modded)
+        {
+            var box=VersionCheck(type.Label,"Create Minecraft "+type.Game+" "+type.Loader,false);
+            box.Tag=type;
+            box.ToolTip="Minecraft "+type.Game+" with "+type.Loader+" "+type.LoaderVersion;
+            void ChooseType(object sender,RoutedEventArgs e)
+            {
+                if(box.IsChecked==true) chosen.Add(type); else chosen.Remove(type);
+                version.Text=$"Minecraft versions and loaders  •  {chosen.Count} selected";
+            }
+            box.Checked+=ChooseType;
+            box.Unchecked+=ChooseType;
+            selections.Children.Add(box);
+        }
         var info = Label("");
         info.MinHeight = 52;
         info.Foreground = Brushes.PaleGreen;
@@ -92,13 +149,13 @@ public partial class MainWindow
             selected = index switch { 1 => PrismInstances.Bridge, 3 => PrismInstances.Vanilla, _ => PrismInstances.Clean };
             for (int i = 0; i < presets.Count; i++) presets[i].Background = new SolidColorBrush(i == mode
                 ? Color.FromRgb(65,115,46) : Color.FromRgb(81,82,92));
-            version.Content = selected.Label + (index == 2 ? "   ▼" : "");
-            version.IsEnabled = index == 2;
+            version.Text=index==2?$"Minecraft versions and loaders  •  {chosen.Count} selected":"Minecraft "+selected.Label;
+            selections.Visibility=index==2?Visibility.Visible:Visibility.Collapsed;
             info.Text = index switch
             {
                 0 => "Latest supported co-op version. Just MCo-op on NeoForge with vanilla gameplay. Choose Bedrock LAN to host Bedrock guests.",
                 1 => "Vanilla gameplay with MCo-op, Geyser, Floodgate and the Windows LAN helper. Use a trusted network. Any world opened to LAN can accept Bedrock guests.",
-                2 => "Select a supported game and loader above. MCo-op and any required Fabric API are included. Add your own mods to this instance later.",
+                2 => "Check one or more versions. Each gets a separate instance with MCo-op. Multiple names include the Minecraft version and loader.",
                 _ => "Latest vanilla release at build time. No mods or co-op features. For cross-play choose Bedrock LAN."
             };
         }
@@ -111,19 +168,6 @@ public partial class MainWindow
             presets.Add(button);
         }
         Select(0);
-        version.Click += (_, _) =>
-        {
-            var menu = new ContextMenu { PlacementTarget = version, Placement=System.Windows.Controls.Primitives.PlacementMode.Bottom,
-                MinWidth=version.ActualWidth, Background = new SolidColorBrush(Color.FromRgb(22,35,45)),BorderBrush=Brushes.SlateGray };
-            foreach (var type in PrismInstances.Modded)
-            {
-                var option = new MenuItem { Header = (type==selected?"✓  ":"   ")+type.Label, Foreground=type==selected?Brushes.LightGreen:Brushes.White, Style = (Style)FindResource("ProfileAction") };
-                System.Windows.Automation.AutomationProperties.SetName(option,type.Label);
-                option.Click += (_,_) => { selected = type; version.Content = type.Label + "   ▼"; };
-                menu.Items.Add(option);
-            }
-            menu.IsOpen = true;
-        };
         Label("Library folder");
         var path = Field(root, "Prism data folder");
         var location = new DockPanel();
@@ -158,7 +202,8 @@ public partial class MainWindow
         actions.Children.Add(cancel);
         actions.Children.Add(create);
         surface.Children.Add(actions);
-        string? created = null;
+        var created = new List<string>();
+        string? failed=null;
         bool writing = false;
         dialog.Closing += (_, args) => { if (writing) args.Cancel = true; };
         create.Click += async (_,_) =>
@@ -170,20 +215,30 @@ public partial class MainWindow
             note.Text = "Creating a separate profile and checking its files…";
             var data = path.Text.Trim();
             var title = name.Text.Trim();
-            try { created = await Task.Run(() => PrismInstances.Create(data, title, selected)); }
-            catch (Exception ex) { note.Text = ex.Message; note.Foreground = Brushes.LightSalmon; }
+            var types=mode==2?PrismInstances.Modded.Where(chosen.Contains).ToArray():new[]{selected};
+            try
+            {
+                await Task.Run(()=>{
+                    foreach(var item in PrismInstances.CreationPlan(data,title,types))
+                        created.Add(PrismInstances.Create(data,item.Name,item.Type));
+                });
+            }
+            catch (Exception ex) { failed=created.Count>0?ex.Message:null; note.Text = ex.Message; note.Foreground = Brushes.LightSalmon; }
             finally { writing = false; surface.IsEnabled = true; }
-            if (created != null) { prismRoot = data; dialog.DialogResult = true; }
+            if (created.Count>0) { prismRoot = data; dialog.DialogResult = true; }
         };
         dialog.Loaded += (_, _) => { name.Focus(); name.SelectAll(); };
-        if (dialog.ShowDialog() != true || created == null) return;
+        if (dialog.ShowDialog() != true || created.Count==0) return;
         filter = "All";
-        added.Add(created);
-        added.Add(Directory.GetParent(created)!.FullName);
+        excludedGames.Clear();
+        foreach(var locationCreated in created) added.Add(locationCreated);
+        added.Add(Directory.GetParent(created[0])!.FullName);
         ProfileSearch.Text = name.Text.Trim();
         await Refresh();
-        if (result.Plans.Any(p => p.Profile.Folder.StartsWith(created + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)))
-            Message(Directory.GetParent(created)!.FullName.Equals(IntegratedPrism.Default.Instances, StringComparison.OrdinalIgnoreCase)
+        if(failed!=null) Message($"Created {created.Count} instance(s) before stopping. {failed}");
+        else if(created.Count>1) Message($"Created {created.Count} separate instances. Choose Launch to play.");
+        else if (result.Plans.Any(p => p.Profile.Folder.StartsWith(created[0] + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)))
+            Message(Directory.GetParent(created[0])!.FullName.Equals(IntegratedPrism.Default.Instances, StringComparison.OrdinalIgnoreCase)
                 ? $"Created {name.Text.Trim()}  •  Choose Launch to play or ••• to edit."
                 : $"Created {name.Text.Trim()}  •  Restart your external launcher if its list was open.");
     }

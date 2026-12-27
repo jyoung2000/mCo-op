@@ -109,7 +109,7 @@ public partial class MainWindow
     private void UpdateButtons()
     {
         bool idle = !installing && !launching && scanning == null;
-        int other = IdleProfiles.Count(p => p.SameVersionBuild && !p.NeedsRepair);
+        int other = BatchProfiles.Count(p => p.SameVersionBuild && !p.NeedsRepair);
         IncludeOther.Visibility = other > 0 ? Visibility.Visible : Visibility.Collapsed;
         IncludeOther.IsEnabled = idle;
         IncludeOther.Content = $"Include same-version builds ({other})";

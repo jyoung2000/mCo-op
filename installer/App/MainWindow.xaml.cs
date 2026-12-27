@@ -122,7 +122,7 @@ public partial class MainWindow : Window
         Progress.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
         All.IsEnabled = Ready.IsEnabled = Installed.IsEnabled = Incompatible.IsEnabled = !busy;
         CheckUpdates.IsEnabled = SelfUpdate.IsEnabled = Cards.IsEnabled = Add.IsEnabled = Report.IsEnabled = !busy;
-        TweakButton.IsEnabled = FriendsSetup.IsEnabled = OpenLibrary.IsEnabled = NewInstance.IsEnabled = ProfileSearch.IsEnabled = !busy;
+        VersionFilters.IsEnabled = TweakButton.IsEnabled = FriendsSetup.IsEnabled = OpenLibrary.IsEnabled = NewInstance.IsEnabled = ProfileSearch.IsEnabled = !busy;
         InstallAll.IsEnabled = UpdateAll.IsEnabled = IncludeOther.IsEnabled = false;
         Rescan.IsEnabled = !installing && !launching;
         Rescan.Content = scanning != null ? "Cancel" : "Rescan";
@@ -226,7 +226,8 @@ public partial class MainWindow : Window
 
     private void Render()
     {
-        var plans = result.Plans;
+        RenderVersions();
+        var plans = result.Plans.Where(VersionVisible).ToList();
         int ready = plans.Count(p => p.IsNewInstall);
         int installed = plans.Count(p => p.CanLaunch);
         Summary.Text = $"{installed} playable   •   {ready} ready to install   •   {plans.Count - ready - installed} need setup";
@@ -248,10 +249,10 @@ public partial class MainWindow : Window
         if (query.Length > 0) Summary.Text = $"{rows.Length} matching profiles  •  {plans.Count} total";
         Cards.ItemsSource = rows;
         Empty.Visibility = rows.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-        EmptyTitle.Text = query.Length != 0 ? "No matching profiles" : plans.Count == 0 ? "No Minecraft profiles found" :
+        EmptyTitle.Text = excludedGames.Count>0 && plans.Count==0 ? "No versions selected" : query.Length != 0 ? "No matching profiles" : plans.Count == 0 ? "No Minecraft profiles found" :
             filter == "Ready" ? "No new installs ready" :
             filter == "Incompatible" ? "All game and loader versions are supported" : "No playable MCo-op installations";
-        EmptyText.Text = query.Length != 0 ? "Try a name, Minecraft version or loader, or clear the search." : plans.Count == 0 ? "Choose + New instance to start your library. Use Add folder to find an existing installation." :
+        EmptyText.Text = excludedGames.Count>0 && plans.Count==0 ? "Check a Minecraft version or clear the filters." : query.Length != 0 ? "Try a name, Minecraft version or loader, or clear the search." : plans.Count == 0 ? "Choose + New instance to start your library. Use Add folder to find an existing installation." :
             "Choose All to see your other profiles and setup requirements.";
         Report.Content = result.Notices.Count == 0 ? "Scan details" : $"Scan details ({result.Notices.Count})";
         SelfUpdate.Visibility = catalog.Installer != null ? Visibility.Visible : Visibility.Collapsed;

@@ -25,13 +25,14 @@ public partial class MainWindow
         if (profiles.Length==0) { Message("Close Minecraft or create an instance to edit Tweaks."); return; }
         try
         {
-            var page=new TweakPage(profiles,CloseTweaks,(profile,kind,loader)=>{
-                var browser=new ContentBrowser(profile,Roots,kind,loader);
+            var page=new TweakPage(profiles,CloseTweaks,(targets,kind,loader)=>{
+                var profile=targets[0];
+                var browser=new ContentBrowser(profile,Roots,kind,loader) { PackTargets=targets };
                 var window=Dialog("MCo-op  •  "+profile.Name,browser,975,720);
                 window.Width=Math.Min(window.Width,SystemParameters.WorkArea.Width-16);
                 window.MinWidth=760;
                 window.ShowDialog();
-                return browser.SelectedFile;
+                return browser.InstalledPacks;
             });
             TweakMenu.Content=page;
             LibrarySidebar.Visibility=LibraryBody.Visibility=Visibility.Collapsed;
@@ -45,14 +46,23 @@ public partial class TweakPage : UserControl
 {
     private readonly Profile[] profiles;
     private readonly Action close;
-    private readonly Func<Profile,ContentKind,bool,string?> browse;
+    private readonly Func<Profile[],ContentKind,bool,Dictionary<Profile,string>> browse;
     private readonly TweakPreset preset=Tweaks.Default.Load();
     private string tab="settings";
-    private bool ready;
+    private bool ready,updating;
     private Profile Current=>profiles[Targets.SelectedIndex];
-    private TweakSet Group=>Scope.SelectedIndex==0?preset.Shared:preset.For(Current.Game);
+    private readonly HashSet<string> games=new();
+    private bool IsShared=>Shared.IsChecked==true && tab!="texture";
+    private Profile[] TargetsForEdit()=>profiles.Prepend(Current).Where(p=>games.Contains(p.Game)).DistinctBy(p=>p.Game).ToArray();
+    private TweakSet[] Groups=>IsShared?[preset.Shared]:TargetsForEdit().Select(p=>preset.For(p.Game)).ToArray();
+    private TweakSet Group=>Groups.First();
+    private void SetValue(string key,string? value)
+    {
+        foreach(var group in Groups)
+            if(value==null) group.Values.Remove(key); else group.Values[key]=value;
+    }
     private static Brush ColorOf(string hex)=>new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
-    public TweakPage(Profile[] profiles,Action close,Func<Profile,ContentKind,bool,string?> browse)
+    public TweakPage(Profile[] profiles,Action close,Func<Profile[],ContentKind,bool,Dictionary<Profile,string>> browse)
     {
         this.profiles=profiles;
         this.close=close;
@@ -70,24 +80,49 @@ public partial class TweakPage : UserControl
             b.Content=line;
         }
         foreach(var p in profiles) Targets.Items.Add(new ComboBoxItem {
-            Content=$"{p.Name}  •  {p.Game}  •  {p.Loader}", ToolTip=p.Folder });
+            Content=$"{p.Name}  •  Minecraft {p.Game}  •  {p.Loader}", ToolTip=p.Folder });
         Auto.IsChecked=preset.Enabled;
-        Targets.SelectedIndex=Scope.SelectedIndex=0;
+        Targets.SelectedIndex=0;
+        games.Add(Current.Game);
+        foreach(var game in profiles.Select(p=>p.Game).Distinct())
+        {
+            var box=MainWindow.VersionCheck(game,"Minecraft "+game,false);
+            box.Tag=game;
+            void ToggleGame(object sender,RoutedEventArgs args)
+            {
+                if(updating) return;
+                updating=true;
+                if(IsShared) games.Clear();
+                Shared.IsChecked=false;
+                updating=false;
+                if(box.IsChecked==true) games.Add(game); else games.Remove(game);
+                RenderPage();
+            }
+            box.Checked+=ToggleGame;
+            box.Unchecked+=ToggleGame;
+            Games.Children.Add(box);
+        }
         ready=true;
         RenderPage();
     }
 
     private void Back(object sender,RoutedEventArgs e)=>close();
-    private void ChangeTarget(object sender,SelectionChangedEventArgs e) { if(ready) RenderPage(); }
-    private void ChangeScope(object sender,SelectionChangedEventArgs e) { if(ready) RenderPage(); }
-    private int priorScope;
+    private void ChangeTarget(object sender,SelectionChangedEventArgs e)
+    {
+        if(!ready) return;
+        games.Clear();
+        games.Add(Current.Game);
+        RenderPage();
+    }
+    private void SharedClick(object sender,RoutedEventArgs e)
+    {
+        if(!ready || updating) return;
+        if(games.Count==0) games.Add(Current.Game);
+        RenderPage();
+    }
     private void Tab(object sender,RoutedEventArgs e)
     {
-        bool wasTexture=tab=="texture";
-        if(!wasTexture) priorScope=Scope.SelectedIndex;
         tab=(string)((Button)sender).Tag;
-        if(wasTexture && tab!="texture") Scope.SelectedIndex=priorScope;
-        if(tab=="texture") Scope.SelectedIndex=1;
         RenderPage();
     }
 
@@ -97,18 +132,28 @@ public partial class TweakPage : UserControl
         Fields.Children.Clear();
         Scroll.ScrollToHome();
         var p=Current;
-        VersionScope.Content="Only "+p.Game;
-        Scope.IsEnabled=tab!="texture";
-        ScopeNote.Text=tab=="texture" ? "Texture packs are saved by Minecraft version."
-            : Scope.SelectedIndex==0 ? "Shared across instances. Version overrides take priority."
-            : "Only "+p.Game+". Clear an override to inherit the shared choice.";
+        Shared.Visibility=tab=="texture"?Visibility.Collapsed:Visibility.Visible;
+        updating=true;
+        foreach(CheckBox box in Games.Children)
+        {
+            box.IsChecked=!IsShared && games.Contains((string)box.Tag);
+            box.Foreground=box.IsChecked==true?Brushes.LightGreen:Brushes.White;
+        }
+        updating=false;
+        ScopeNote.Text=IsShared?"Shared unless a version overrides it. Check versions to edit them separately."
+            : games.Count==0?"Check a Minecraft version to edit.":games.Count==1?"Editing Minecraft "+games.First():$"Editing {games.Count} versions together.";
         foreach(var item in new[]{Settings,Binds,Shaders,Textures})
             item.Background=ColorOf((string)item.Tag==tab?"#37744B":"#35464E");
         Heading.Text=tab switch { "keys"=>"Keybinds", "shader"=>"Shaders", "texture"=>"Texture packs", _=>"Game settings" };
+        if(!IsShared && games.Count==0)
+        {
+            Hint.Text="Check one or more Minecraft versions in the sidebar.";
+            return;
+        }
         Hint.Text=tab switch {
             "keys"=>"Pick a key or mouse button. Unchecked actions keep their current binding.",
             "shader"=>"Share a shader ZIP across supported loaders or override it for this version.",
-            "texture"=>"Select the active texture pack for "+p.Game+". Built-in packs stay enabled.",
+            "texture"=>"Select a release for each checked Minecraft version. Built-in packs stay enabled.",
             _=>"Select the settings you want the launcher to manage."
         };
         Art.Source=PixelArt.Panorama(Heading.Text);
@@ -143,14 +188,14 @@ public partial class TweakPage : UserControl
 
     private (DockPanel,CheckBox) Choice(string key,string title,Func<string> value)
     {
-        var group=Group;
+        var groups=Groups;
         var row=Row();
         if(tab=="settings") row.Children.Add(PixelArt.MenuIcon(key,22));
-        var use=new CheckBox { Content=title,Foreground=Brushes.White,IsChecked=group.Values.ContainsKey(key),
+        var use=new CheckBox { Content=title,Foreground=Brushes.White,IsChecked=groups.All(g=>g.Values.ContainsKey(key))?true:groups.Any(g=>g.Values.ContainsKey(key))?null:false,
             VerticalAlignment=VerticalAlignment.Center, VerticalContentAlignment=VerticalAlignment.Center,
             Width=184,FontWeight=FontWeights.SemiBold, ToolTip="Manage "+title };
-        use.Checked+=(_,_)=>group.Values[key]=value();
-        use.Unchecked+=(_,_)=>group.Values.Remove(key);
+        use.Checked+=(_,_)=>SetValue(key,value());
+        use.Unchecked+=(_,_)=>SetValue(key,null);
         row.Children.Add(use);
         return (row,use);
     }
@@ -168,7 +213,7 @@ public partial class TweakPage : UserControl
         DockPanel.SetDock(text,Dock.Right);
         row.Children.Add(text);
         row.Children.Add(control);
-        control.ValueChanged+=(_,_)=>{ use.IsChecked=true; Group.Values[key]=Value(); text.Text=Value()+suffix; };
+        control.ValueChanged+=(_,_)=>{ use.IsChecked=true; SetValue(key,Value()); text.Text=Value()+suffix; };
     }
 
     private void Switch(string key,string title,bool fallback)
@@ -179,13 +224,13 @@ public partial class TweakPage : UserControl
         AutomationProperties.SetName(button,title+" toggle");
         void Show() { button.Content=value?"ON":"OFF"; button.Background=ColorOf(value?"#397431":"#475561"); }
         Show();
-        button.Click+=(_,_)=>{ value=!value; Show(); use.IsChecked=true; Group.Values[key]=value?"true":"false"; };
+        button.Click+=(_,_)=>{ value=!value; Show(); use.IsChecked=true; SetValue(key,value?"true":"false"); };
         row.Children.Add(button);
     }
 
     private void KeyFields()
     {
-        var defaults=Tweaks.ProfileKeys(Current);
+        var defaults=Tweaks.ProfileKeys(IsShared?Current:TargetsForEdit()[0]);
 
         foreach(var (action,title) in Tweaks.Bindings)
         {
@@ -218,7 +263,7 @@ public partial class TweakPage : UserControl
             {
                 selected=key;
                 use.IsChecked=true;
-                Group.Values[action]=key;
+                SetValue(action,key);
                 var conflict=Tweaks.Bindings.FirstOrDefault(o=>o.Key!=action && (Initial(o.Key)??defaults[o.Key])==key);
                 Feedback.Text=conflict.Key!=null && key!="unknown"?"Also assigned to "+conflict.Value+".":"Save to keep your changes.";
                 Reset();
@@ -272,22 +317,46 @@ public partial class TweakPage : UserControl
 
     private void Packs(ContentKind kind)
     {
-        var p=Current;
         bool shader=kind==ContentKind.Shader;
-        var current=shader?Group.Shader:Group.Texture;
+        var targets=IsShared?new[]{Current}:TargetsForEdit();
+        if(shader) targets=targets.Where(t=>t.Game!="1.12.2" && t.Loader is "Fabric" or "NeoForge" or "Forge").ToArray();
+        if(targets.Length==0)
+        {
+            Fields.Children.Add(Text("No supported shader loader for the checked versions."));
+            return;
+        }
+        var p=targets[0];
+        var primary=IsShared?preset.Shared:preset.For(p.Game);
+        var current=shader?primary.Shader:primary.Texture;
+        bool same=IsShared || targets.All(t=>(shader?preset.For(t.Game).Shader:preset.For(t.Game).Texture)==current);
+        if(!IsShared && targets.Length<games.Count)
+            Fields.Children.Add(Text("Unsupported shader versions are excluded."));
+        if(targets.Length>1) Fields.Children.Add(Text("Minecraft "+string.Join("  •  ",targets.Select(t=>t.Game))+"   /   Review each compatible release before installation."));
         var installed=PackCatalog.InstalledContent(p,kind).Where(f=>f.EndsWith(".zip",StringComparison.OrdinalIgnoreCase)).ToList();
         void Browse(ContentKind type,bool loader)
         {
             try {
-                var file=browse(p,type,loader);
-                if(!loader && file!=null && PackCatalog.InstalledContent(p,kind).Contains(file))
-                    Select(Tweaks.Default.Remember(p,kind,file));
+                var files=browse(loader?[p]:targets,type,loader);
+                if(!loader && files.Count>0)
+                {
+                    foreach(var (target,name) in files)
+                    {
+                        var file=Tweaks.Default.Remember(target,kind,name);
+                        var group=IsShared?preset.Shared:preset.For(target.Game);
+                        if(shader) group.Shader=file; else group.Texture=file;
+                    }
+                    Feedback.Text="Downloaded for "+files.Count+" version(s). Save tweaks to keep the selection.";
+                }
                 RenderPage();
             } catch(Exception ex) { Feedback.Text=ex.Message; }
         }
         void Select(VisualPack? file)
         {
-            if(shader) Group.Shader=file; else Group.Texture=file;
+            foreach(var target in targets)
+            {
+                var group=IsShared?preset.Shared:preset.For(target.Game);
+                if(shader) group.Shader=file; else group.Texture=file;
+            }
             Feedback.Text="Save to keep your changes.";
         }
         void ActionRow(string caption,string buttonText,Action click,string color)
@@ -315,9 +384,20 @@ public partial class TweakPage : UserControl
             }
             else Fields.Children.Add(Text(loader=="iris"?"Iris installed":"Oculus installed"));
         }
-        ActionRow(shader?"Find shaders for "+p.Game:"Find texture packs for "+p.Game,shader?"Download shaders":"Download textures",
+        ActionRow((shader?"Shaders":"Texture packs")+" for Minecraft "+string.Join(", ",targets.Select(t=>t.Game)),shader?"Download shaders":"Download textures",
             ()=>Browse(kind,false),"#345F80");
-        Fields.Children.Add(Text("Preview a pack before choosing Use. Save tweaks to apply your selection."));
+        if(targets.Length>1)
+        {
+            foreach(var target in targets)
+            {
+                var group=preset.For(target.Game);
+                var pack=shader?group.Shader:group.Texture;
+                Fields.Children.Add(Text($"Minecraft {target.Game}  •  {target.Name}  /  "+(pack==null?"Inherited or in-game choice":pack.Name==""?"Default":pack.Name)));
+            }
+            Fields.Children.Add(Text("Check a single version to preview and use its local ZIP files."));
+            installed.Clear();
+        }
+        else if(installed.Count>0) Fields.Children.Add(Text((shader?"Shader file":"Texture pack file")+"   •   Minecraft "+p.Game+"   /   "+p.Name));
         var viewer=new StackPanel();
         Fields.Children.Add(viewer);
         if(installed.Count>0)
@@ -390,23 +470,32 @@ public partial class TweakPage : UserControl
             row.Children.Add(button);
             row.Children.Add(Text(name));
         }
-        PackRow(shader && Scope.SelectedIndex==1?"Use shared shader":"Keep in-game choice",current==null,()=>null);
-        PackRow(shader?"Shaders off":"Default textures",current?.Name=="",()=>new VisualPack("",""));
-        if(current is {Name.Length:>0} && !installed.Contains(current.Name))
+        PackRow(shader && !IsShared?"Use shared shader":"Keep in-game choice",same && current==null,()=>null);
+        PackRow(shader?"Shaders off":"Default textures",same && current?.Name=="",()=>new VisualPack("",""));
+        if(targets.Length==1 && current is {Name.Length:>0} && !installed.Contains(current.Name))
             PackRow(current.Name+" (cached)",true,()=>current);
 
     }
 
     private async void SaveClick(object sender,RoutedEventArgs e)
     {
-        var p=Current;
+        var apply=IsShared?new[]{Current}:TargetsForEdit();
         preset.Enabled=Auto.IsChecked==true;
         IsEnabled=false;
         try
         {
             var result=await Task.Run(()=>{
                 Tweaks.Default.Save(preset);
-                return preset.Enabled?Tweaks.Default.Apply(p):"Preset saved. Automatic application is off.";
+                if(!preset.Enabled) return "Preset saved. Automatic application is off.";
+                if(apply.Length==0) return "Preset saved.";
+                if(apply.Length==1) return Tweaks.Default.Apply(apply[0]);
+                var issues=new List<string>();
+                foreach(var target in apply)
+                {
+                    try { Tweaks.Default.Apply(target); }
+                    catch(Exception ex) { issues.Add(target.Game+"  "+ex.Message); }
+                }
+                return issues.Count==0?$"Preset saved for {apply.Length} Minecraft versions.":"Preset saved. Check "+string.Join(" • ",issues);
             });
             Feedback.Text=result;
         }

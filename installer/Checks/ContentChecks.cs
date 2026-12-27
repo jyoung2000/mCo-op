@@ -27,7 +27,7 @@ internal static class ContentChecks
         private static object Version(string id,string key,byte[] body,string loader="fabric",string game="1.21.1")=>new
         {
             id,project_id=key,game_versions=new[]{game},loaders=new[]{loader},version_type="release",version_number="1.0",
-            files=new[]{new {primary=true,filename=key+".jar",url="https://cdn.modrinth.com/"+key,size=body.Length,
+            files=new[]{new {primary=true,filename=key+(key=="sky"?".zip":".jar"),url="https://cdn.modrinth.com/"+key,size=body.Length,
                 hashes=new { sha512=Convert.ToHexString(SHA512.HashData(body)) }}},
             dependencies=key=="a" ? new[]{new {project_id="b",version_id="pinned",dependency_type="required"},
                 new {project_id="ignored",version_id="",dependency_type="optional"}} : []
@@ -43,6 +43,7 @@ internal static class ContentChecks
                     new {featured=true,url="https://cdn.modrinth.com/data/a/images/1.jpg"},
                     new {featured=false,url="https://example.org/data/a/images/fake.jpg"},
                     new {featured=false,url="https://cdn.modrinth.com/data/b/images/fake.jpg"}}},
+                "/v2/project/sky/version"=>new[]{Version("sky1","sky",Library,"iris","1.21.1"),Version("sky2","sky",Library,"iris","26.3")},
                 "/v2/project/a/version"=>new[]{Version("bad","a",Mod,"forge"),Version("old","a",Mod,"fabric","1.20.1"),Version("good","a",Mod)},
                 "/v2/project/b/version"=>new[]{Version("wrong","b",Library),Version("pinned","b",Library)},
                 "/a"=>Mod,
@@ -82,6 +83,20 @@ internal static class ContentChecks
         check(gallery.Count==2 && gallery[0].Small.EndsWith("/1.jpg"),"Featured screenshot first, external and unrelated images excluded");
         await Denied(()=>catalog.Gallery(mr,new CancellationToken(true)));
         var selected=(await catalog.ContentVersions(main,ContentKind.Mod,mr,ct)).Single();
+        var sky=mr with { Id="sky" };
+        var shaderRelease=(await catalog.ContentVersions(main,ContentKind.Shader,sky,ct)).Single();
+        var match=await catalog.MatchingPack(main with { Game="26.3" },shaderRelease,ct);
+        check(match.Id=="sky2" && match.Game=="26.3" && shaderRelease.Id=="sky1","Each game resolves its own compatible shader file");
+        await Denied(()=>catalog.MatchingPack(main with { Game="1.20.1" },shaderRelease,ct));
+        await Denied(()=>catalog.MatchingPack(main,selected,ct));
+        var multi=PrismInstances.CreationPlan(parent,"Demo",[type,PrismInstances.Clean]);
+        check(multi[0].Name=="Demo 1.21.1 Fabric" && multi[1].Name=="Demo 26.3 NeoForge","Batch names distinguish versions and loaders");
+        check(PrismInstances.CreationPlan(parent,"Demo",[type]).Single().Name=="Demo","Single creation retains the requested name");
+        await Denied(()=>Task.FromResult(PrismInstances.CreationPlan(parent,"Demo",[])));
+        await Denied(()=>Task.FromResult(PrismInstances.CreationPlan(parent,"Demo",[type,type])));
+        Directory.CreateDirectory(Path.Combine(parent,"instances",multi[1].Name));
+        await Denied(()=>Task.FromResult(PrismInstances.CreationPlan(parent,"Demo",[type,PrismInstances.Clean])));
+        check(!Directory.Exists(Path.Combine(parent,"instances",multi[0].Name)),"Batch collision rejected before creation");
         var batch=await catalog.WithDependencies(main,selected,ct);
         check(selected.Id=="good" && batch.Count==2 && batch.Last().Id=="pinned","wrong dependency, loader or Minecraft filter");
         provider.Corrupt=true;

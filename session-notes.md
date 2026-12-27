@@ -834,3 +834,6 @@ Published installer-v0.1.12 from 6298440 after Windows CI 52071133717. Prior lau
 
 ## Pack previews and dropdowns - launcher 0.1.13
 Local launcher 0.1.13. Added PackGallery, extended ContentBrowser, ContentCatalog and Tweaks, styled version and installed pack choices across App.xaml, instance creation, PackBrowser and TweakPage. Creator galleries use the existing Modrinth project endpoint. Cached PNGs use the installed ZIP hash. Verification in docs/VERIFICATION.md. No Java changes or publication.
+
+## Minecraft version checkboxes - launcher 0.1.14
+Launcher 0.1.14 local. User selected all three checkbox scopes. Updated library and bulk filtering, Custom creation, Tweaks and ContentBrowser, release labels, compatibility lookup, tests and Windows build metadata. Uses the existing per-version preset and Modrinth APIs. One reference profile per game for downloads, separate loader instances for creation. No game code or publishing. Next test rendering in game.
