@@ -373,6 +373,10 @@ Decided by the owner on 2026-11-17.
 - **Make single-player world.** Writes the save point as a new folder under `saves/` with no `dropin/` folder: an ordinary world, not linked to the co-op world.
 - **Folder buttons** are in the owner's wrench menu (§4.4): backups, mods and datapacks.
 
+### Java Friends by default (26.3)
+
+Without a configured directory the game uses PlayerSocialManager for requests, presence and mutual friends. Temporary hosting checks the current unblocked friend UUIDs. The launcher can place a one-use hint at `config/dropin/open-friends.json` containing a Unix timestamp in seconds (`issued`), `name` and `id` (UUID). Empty name and null ID open the inbox. Consume once, reject future or ten-minute-old hints and recheck identity in Minecraft. The user confirms each invitation in game. See [guest address exchange and join request design](FRIEND-EXCHANGE.md).
+
 ### Optional Java friends service (26.3 preview)
 
 The owner approved a self-hosted directory with verified Java identities, exact-name lookup, mutual friendship, friends-only presence and session-only guest access. The client opts in by setting a trusted service origin. Minecraft session verification establishes each UUID. Names are display and lookup values. The directory receives no Minecraft token or world key. Its operator is trusted for friend authorization and can see presence and guest addresses.

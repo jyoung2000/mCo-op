@@ -800,3 +800,12 @@ core: `ledger/Deltas.java`, `ledger/Ledger.java` (`entries`, `hasMerged`, `trunc
 - The user requested GitHub publication of both builds. Used numeric tags for existing updater compatibility. Kept the Windows binary name, product metadata and 256 MiB maximum. Launcher code is at 041cf9a, mod code at 81e481e. No Minecraft API changes since the Friends preview.
 - The library uses a two-ninths sidebar and seven-ninths content area with minimum widths, a golden-ratio header split, and a 61.8% contrast stop on the landscape cards. The main navigation separates filters and tools from each instance's actions. Friends opens a per-instance URL editor. Keep the manual-install switch, opt-in consent, file backups and locked-profile checks.
 - Changes cover gradle.properties, launcher UI, FriendSettings, release catalog and checks, Windows workflow and user guides. See docs/VERIFICATION.md. Two signed-in friends using a shared server remain the next live check.
+
+## Java Friends on 26.3
+
+Inspected the 26.3 NeoForm merged sources and authlib 10.0.77 before using the social API.
+
+- PlayerSocialManager exposes `public List<PlayerSocialManager.PlayerData> getFriends()`, `getIncomingRequests()`, `getOutgoingRequests()`, `public boolean isFriendListEnabled()`, `public boolean isAllowFriendRequests()`, `public RemoteFriendListUpdateHandler.State getFriendListState()` and `public PresenceHandler getPresenceHandler()`. Presence uses `getLatestPresence().presence()` and each entry's `profileId()` and `status()`.
+- Social actions return `public CompletableFuture<ResultCode> sendFriendRequest(String name)`, with the same return type for `acceptIncomingFriendRequest(UUID id)`, `declineIncomingFriendRequest(UUID id)`, `revokeOutgoingFriendRequest(UUID id)` and `removeFriend(UUID id)`. Authlib's `Optional<NameAndId> findProfileByName(String)` exposes `id()` and `name()`.
+- Checked `PlayerFaceExtractor.public static void extractRenderState(GuiGraphicsExtractor graphics, ResolvableProfile skinProfile, int x, int y, int size)`, `ResolvableProfile.createUnresolved(UUID id)` and `Gui.overlay()` returning a nullable Overlay.
+- Native Java Friends is the default. Explicit private directories keep their separate social graph. The approved 10-minute selection opens a screen only. Guest address sharing and the proposed join flow are documented in docs/FRIEND-EXCHANGE.md.

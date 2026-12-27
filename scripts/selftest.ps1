@@ -44,6 +44,8 @@ $suites = [ordered]@{
         @{ Id = 'prod-guard'; Unit = @(':core:test', '--tests', 'dropin.core.dev.DevSwitchesTest') }
     )
     m1 = @(
+        @{ Id = 'friends-open'; Scenario = 'friends-open'; Roles = @((New-Role 'solo' 'fabric' 'a')) },
+        @{ Id = 'friends-open.neoforge'; Scenario = 'friends-open'; Roles = @((New-Role 'solo' 'neoforge' 'a')) },
         @{ Id = 'friends-host'; Scenario = 'friends-host'; Roles = @((New-Role 'solo' 'fabric' 'a')) },
         @{ Id = 'menu'; Scenario = 'menu'; Roles = @((New-Role 'solo' 'fabric' 'a')) },
         @{ Id = 'menu.neoforge'; Scenario = 'menu'; Roles = @((New-Role 'solo' 'neoforge' 'a')) },
@@ -448,6 +450,11 @@ function Invoke-GradleLogged([string[]]$gradleArgs, [string]$logFile) {
 }
 
 function Start-Client($scenario, $role, [int]$port) {
+    if ($scenario.Scenario -eq 'friends-open') {
+        $folder = New-Item -ItemType Directory -Force (Join-Path (Get-GameDir $role.Slot) 'config/dropin')
+        $hint = @{issued=[DateTimeOffset]::UtcNow.ToUnixTimeSeconds();name='';id=$null} | ConvertTo-Json -Compress
+        [IO.File]::WriteAllText((Join-Path $folder.FullName 'open-friends.json'), $hint)
+    }
     $task = ':{0}:runClient{1}' -f $role.Loader, $role.Slot.ToUpper()
     $log = Join-Path $logDir ('{0}-{1}.log' -f $scenario.Id, $role.Role)
     $gradleArgs = @(

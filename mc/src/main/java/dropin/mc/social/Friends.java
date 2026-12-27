@@ -29,7 +29,9 @@ public final class Friends {
     private static long next, last;
     private static Set<String> alerts = Set.of();
     static List<Row> rows = List.of();
-    static String status = "Set config/dropin/friends-url.txt and restart.";
+    static String status = "Java friends";
+    private static boolean checkedLaunch;
+    static boolean nativeMode() { return service == null; }
     static Row result;
 
     private Friends() {}
@@ -47,7 +49,7 @@ public final class Friends {
     }
 
     private static boolean allowed(Minecraft mc) {
-        return mc.allowsMultiplayer() && mc.friendsEnabled();
+        return mc.allowsMultiplayer() && mc.getPlayerSocialManager().isFriendListEnabled();
     }
 
     public static void tick(Minecraft mc) {
@@ -59,17 +61,28 @@ public final class Friends {
         if (!configured) {
             configured = true;
             var file = mc.gameDirectory.toPath().resolve("config/dropin/friends-url.txt");
-            if (!Files.isRegularFile(file)) return;
-            try {
+            if (Files.isRegularFile(file)) try {
                 service = new FriendService(Files.readString(file).strip());
                 status = "Connecting…";
             } catch (Exception e) {
-                status = "Invalid friends URL. Use HTTPS.";
+                status = "Invalid directory. Using Java friends.";
             }
         }
-        if (service == null) return;
+        if (!checkedLaunch && mc.gui.screen() instanceof net.minecraft.client.gui.screens.TitleScreen title
+                && mc.gui.overlay() == null) {
+            checkedLaunch = true;
+            var launch = FriendLaunch.consume(mc.gameDirectory.toPath(), java.time.Instant.now().getEpochSecond());
+            if (launch != null) mc.gui.setScreen(new FriendsScreen(title, launch));
+        }
         HOST.update(mc);
         long now = System.nanoTime();
+        if (nativeMode()) {
+            if (now >= next && (mc.gui.screen() instanceof FriendsScreen || HOST.temporary())) {
+                next = now + 1_000_000_000L;
+                JavaFriends.refresh(mc);
+            }
+            return;
+        }
         if (last != 0 && (now - last > 30_000_000_000L || !allowed(mc))) {
             rows = List.of();
             HOST.permit(Set.of());
@@ -143,11 +156,11 @@ public final class Friends {
 
     static void act(String op, String name, UUID id) {
         Minecraft mc = Minecraft.getInstance();
-        if (service == null) { notice(status); return; }
-        if (!allowed(mc)) { notice("Check multiplayer permissions."); return; }
-        if (acting) { notice("Please wait…"); return; }
         if (!name.matches("[A-Za-z0-9_]{1,16}")) { notice("Enter a Java player name."); return; }
         if (id != null && mc.isBlocked(id)) { notice("Player blocked."); return; }
+        if (nativeMode()) { JavaFriends.act(mc, op, name, id, WORKER); return; }
+        if (!allowed(mc)) { notice("Check multiplayer permissions."); return; }
+        if (acting) { notice("Please wait…"); return; }
         var body = FriendService.action(op, name, id);
         String world = HOST.world();
         body.addProperty("world", world);
@@ -197,7 +210,7 @@ public final class Friends {
     static void share(boolean enable) {
         var mc = Minecraft.getInstance();
         HOST.update(mc);
-        if (enable && (last == 0 || !allowed(mc))) { notice(status); return; }
+        if (enable && (nativeMode() ? !JavaFriends.refresh(mc) : last == 0 || !allowed(mc))) { notice(status); return; }
         notice(enable ? HOST.enable() : HOST.disable());
         next = 0;
     }
@@ -217,6 +230,7 @@ public final class Friends {
                     openRequested = true;
                 } else if (words.length == start + 1) {
                     String name = words[start];
+                    if (nativeMode()) JavaFriends.refresh(Minecraft.getInstance());
                     Row row = rows.stream().filter(r -> r.name.equalsIgnoreCase(name)).findFirst().orElse(null);
                     if (op.equals("remove") && row == null) notice("No such friend or request.");
                     else act(op, name, row == null ? null : row.id);

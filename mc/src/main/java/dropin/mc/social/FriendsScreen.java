@@ -3,6 +3,8 @@ package dropin.mc.social;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.PlayerFaceExtractor;
+import net.minecraft.world.item.component.ResolvableProfile;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
@@ -17,10 +19,17 @@ public final class FriendsScreen extends Screen {
     private Friends.Row found;
     private EditBox search;
     private int left, span, page, pages;
+    private FriendLaunch launch;
+    private Button copy;
 
     public FriendsScreen(Screen parent) {
-        super(Component.literal("MCo-op Friends"));
+        this(parent, null);
+    }
+
+    FriendsScreen(Screen parent, FriendLaunch launch) {
+        super(Component.literal(Friends.nativeMode() ? "Minecraft Java Friends" : "MCo-op Friends • Private directory"));
         this.parent = parent;
+        this.launch = launch;
     }
 
     private Button button(String label, int x, int y, int width, Runnable click) {
@@ -37,15 +46,34 @@ public final class FriendsScreen extends Screen {
         search.setHint(Component.literal("Exact Java player name"));
         search.setMaxLength(16);
         search.setValue(text);
-        search.setResponder(value -> { Friends.result = null; page = 0; });
+        search.setResponder(value -> { JavaFriends.clearSearch(); page = 0; });
         button("Search", left + span - 66, 26, 66, () -> {
             page = 0;
             Friends.act("search", search.getValue().strip(), null);
         });
-        button("Done", width / 2 - 35, height - 25, 70, this::onClose);
+        int done = width / 2 - 35;
         if (minecraft.getSingleplayerServer() != null) {
+            done = left + span - 70;
             button("Enable", left, height - 25, 64, () -> Friends.share(true));
-            button("Disable", left + span - 64, height - 25, 64, () -> Friends.share(false));
+            button("Disable", left + 68, height - 25, 64, () -> Friends.share(false));
+            copy = button("Copy IP", left + 136, height - 25, 64, () -> {
+                String address = Friends.HOST.address();
+                if (!address.isEmpty()) {
+                    minecraft.keyboardHandler.setClipboard(address);
+                    Friends.status = "Guest address copied. Share privately.";
+                }
+            });
+            copy.visible = !Friends.HOST.address().isEmpty();
+        }
+        button("Done", done, height - 25, 70, this::onClose);
+        if (Friends.nativeMode()) JavaFriends.refresh(minecraft);
+        if (launch != null) {
+            var hint = launch;
+            launch = null;
+            if (!hint.name().isEmpty()) {
+                search.setValue(hint.name());
+                Friends.act("search", hint.name(), hint.id());
+            }
         }
         refresh();
     }
@@ -83,7 +111,7 @@ public final class FriendsScreen extends Screen {
                     action(row, "Decline", "remove", y, 0);
                 }
                 case "sent" -> action(row, "Cancel", "remove", y, 0);
-                case "found" -> action(row, "Add", "add", y, 0);
+                case "found" -> action(row, "Invite", "add", y, 0);
                 case "friend" -> {
                     if (row.request()) {
                         action(row, "Accept", "approve", y, 68);
@@ -101,15 +129,16 @@ public final class FriendsScreen extends Screen {
 
     @Override public void tick() {
         super.tick();
+        if (copy != null) copy.visible = !Friends.HOST.address().isEmpty();
         if (previous != Friends.rows || found != Friends.result) refresh();
     }
 
-    @Override public void onClose() { minecraft.gui.setScreen(parent); }
+    @Override public void onClose() { JavaFriends.clearSearch(); minecraft.gui.setScreen(parent); }
 
     @Override public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partial) {
         super.extractRenderState(g, mouseX, mouseY, partial);
         g.centeredText(font, title, width / 2, 9, -1);
-        if (displayed.isEmpty()) g.centeredText(font, Component.literal("Search for a player on your friends service."), width / 2, 65, 0xFFBED1DE);
+        if (displayed.isEmpty()) g.centeredText(font, Component.literal("Search by exact Java username."), width / 2, 65, 0xFFBED1DE);
         int y = 55;
         for (var row : displayed) {
             String label = switch (row.relation()) {
@@ -125,8 +154,9 @@ public final class FriendsScreen extends Screen {
             };
             int color = row.request() || "incoming".equals(row.relation()) ? 0xFFFFCF75 :
                     "offline".equals(row.state()) ? 0xFFABB4BC : 0xFF95E48C;
-            g.text(font, row.name(), left + 4, y, -1);
-            g.text(font, label, left + 4, y + 11, color);
+            PlayerFaceExtractor.extractRenderState(g, ResolvableProfile.createUnresolved(row.id()), left + 2, y, 20);
+            g.text(font, row.name(), left + 28, y, -1);
+            g.text(font, label, left + 28, y + 11, color);
             y += 28;
         }
         String info = (pages > 1 ? (page + 1) + "/" + pages + "  " : "") + Friends.status;

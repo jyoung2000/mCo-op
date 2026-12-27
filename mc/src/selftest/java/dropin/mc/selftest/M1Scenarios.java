@@ -88,6 +88,17 @@ final class M1Scenarios {
     static StepRunner build(String key, Context ctx) {
         return switch (key) {
             case "menu:solo" -> menu(ctx);
+            case "friends-open:solo" -> new StepRunner()
+                    .step("launcher opens Java friends", STARTUP_TICKS, () ->
+                            ctx.mc().gui.screen() instanceof dropin.mc.social.FriendsScreen screen
+                            && screen.getTitle().getString().equals("Minecraft Java Friends")
+                            && buttonContaining(screen, "Search") != null)
+                    .action("one-shot handoff consumed", () -> {
+                        require(!java.nio.file.Files.exists(ctx.mc().gameDirectory.toPath().resolve("config/dropin/open-friends.json")),
+                                "launch hint was retained");
+                        ctx.mc().gui.screen().onClose();
+                    })
+                    .step("return to title", SHORT_TICKS, () -> atMainMenu(ctx.mc()));
             case "import-saves:solo" -> importSaves(ctx);
             case "import-zip:solo" -> importZip(ctx);
             case "import-rejects:solo" -> importRejects(ctx);
