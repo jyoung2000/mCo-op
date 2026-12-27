@@ -9,6 +9,7 @@ public partial class MainWindow
     private sealed class Run(Profile profile, bool direct)
     {
         public Profile Profile { get; } = profile;
+        public bool Borderless { get; init; }
         public GameInstance? Game { get; set; }
         public CancellationTokenSource Cancel { get; } = new();
         public Phase Phase { get; set; }
@@ -56,9 +57,20 @@ public partial class MainWindow
             run.Phase = Phase.Running;
             if (!editorOpen && IntegratedPrism.Default.Owns(run.Profile)) RuntimeLayer.Visibility = Visibility.Hidden;
             ShowRun(run, ready ? "Co-op Worlds loaded" : "Minecraft running");
+            int windowAttempts=0;
+            bool needsFrame=run.Borderless;
             while (!run.Game.Exited)
             {
                 await Task.Delay(750, token);
+                if (needsFrame && run.Phase==Phase.Running)
+                {
+                    if (await Task.Run(run.Game.TryBorderless,token)) needsFrame=false;
+                    else if (++windowAttempts>=80)
+                    {
+                        needsFrame=false;
+                        ShowRun(run,"Could not change the game window. Check the display mode.");
+                    }
+                }
                 if (run.Phase == Phase.Closing && Environment.TickCount64 - run.CloseRequested >= 10000 && !run.Game.Exited)
                 {
                     run.Phase = Phase.Stalled;

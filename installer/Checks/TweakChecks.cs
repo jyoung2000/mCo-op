@@ -10,6 +10,26 @@ internal static class TweakChecks
         var fabric=new Profile("Prism","First",Dir("tweaks-first"),"26.3","Fabric","0.20.1");
         var forge=fabric with {Folder=Dir("tweaks-forge"),Game="1.20.1",Loader="Forge"};
         var legacy=forge with {Folder=Dir("tweaks-legacy"),Game="1.12.2"};
+        var modes=new Tweaks(Dir("display preferences"));
+        var display=new TweakPreset { Enabled=true };
+        foreach(string game in new[]{"1.12.2","1.20.1","1.21.1","26.3","26.4.1"})
+        {
+            var target=fabric with { Game=game,Folder=Dir("mode-"+game) };
+            bool modern=game.StartsWith("26.");
+            foreach(string mode in new[]{"exclusive","borderless","windowed","true","false"})
+            {
+                display.Shared.Values["fullscreenModeEnabled"]=mode;
+                modes.Save(display);
+                modes.Apply(target,out _,out bool frame,out bool managed);
+                check(managed==(mode is "exclusive" or "borderless" or "windowed"),"Explicit display choice");
+                string[] lines=File.ReadAllLines(Path.Combine(target.Folder,"options.txt"));
+                bool full=mode is "exclusive" or "true" || (modern && mode=="borderless");
+                check(frame==(!modern && mode=="borderless") &&
+                    lines.Contains("fullscreen:"+(full?"true":"false")) &&
+                    (modern ? lines.Contains("exclusiveFullscreen:"+(mode=="exclusive"?"true":"false")) :
+                        !lines.Any(l=>l.StartsWith("exclusiveFullscreen:"))),game+" display "+mode);
+            }
+        }
         string options=Path.Combine(fabric.Folder,"options.txt");
         string original="version:5023\r\nresourcePacks:[\"fabric\",\"file/Old.zip\"]\r\nkey_key.jump:key.keyboard.space\r\nunknown:leave:alone\r\n";
         File.WriteAllText(options,original);
@@ -44,6 +64,9 @@ internal static class TweakChecks
         ClientLauncher.ConfigureGraphics(fabric,request with {Direct=false});
         ClientLauncher.ConfigureGraphics(fabric with {Folder=Dir("no-iris")},request);
         check(start.Environment[java]=="-Xms128m","Skip older versions, indirect launches and instances without Iris");
+        ClientLauncher.ConfigureGraphics(fabric with {Folder=Dir("no-iris")},request,true);
+        check(start.Environment[java]=="-Xms128m -Dmax.bg.threads=1","Managed 26.3 display startup");
+        start.Environment[java]="-Xms128m";
         ClientLauncher.ConfigureGraphics(fabric,request);
         ClientLauncher.ConfigureGraphics(fabric,request);
         check(start.Environment[java]=="-Xms128m -Dmax.bg.threads=1","Serialize 26.3 Iris background compilation once per process");

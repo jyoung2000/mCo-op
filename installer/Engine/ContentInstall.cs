@@ -6,20 +6,20 @@ namespace MCoop;
 
 public sealed partial class PackCatalog
 {
-    public static string ContentDirectory(Profile p,ContentKind kind)
+    public static string ContentDirectory(Profile p,ContentKind kind,string? world=null)
     {
         if (!Path.IsPathFullyQualified(p.Folder) || !Directory.Exists(p.Folder) || p.SetupIssue!=null)
             throw new IOException("The game directory has moved or needs setup. Rescan your library.");
         if (kind==ContentKind.Mod && p.Loader is not ("Fabric" or "NeoForge" or "Forge" or "Cleanroom"))
             throw new IOException("Choose a modded instance first. Vanilla stays mod-free.");
-        var dir=Path.Combine(p.Folder,DirectoryName(kind));
+        var dir=Path.Combine(kind==ContentKind.DataPack?WorldFolder(p,world):p.Folder,DirectoryName(kind));
         Installer.CheckDirectory(dir);
         return dir;
     }
 
-    public static string[] InstalledContent(Profile p,ContentKind kind)
+    public static string[] InstalledContent(Profile p,ContentKind kind,string? world=null)
     {
-        var directory=ContentDirectory(p,kind);
+        var directory=ContentDirectory(p,kind,world);
         if (!Directory.Exists(directory)) return [];
         return Directory.EnumerateFileSystemEntries(directory)
             .Where(f=>kind==ContentKind.Mod ? f.EndsWith(".jar",StringComparison.OrdinalIgnoreCase) :
@@ -39,10 +39,15 @@ public sealed partial class PackCatalog
     {
         using var zip=ZipFile.OpenRead(file);
         if (zip.Entries.Count is 0 or >100000 || zip.GetEntry("manifest.json")!=null && zip.GetEntry("modlist.html")!=null ||
-            zip.GetEntry("modrinth.index.json")!=null) throw new IOException("Choose one mod, shader or resource pack. For modpacks use Modpacks.");
+            zip.GetEntry("modrinth.index.json")!=null) throw new IOException("Choose one mod, shader, data pack or resource pack. For modpacks use Modpacks.");
         if (zip.Entries.Any(e=>e.FullName.StartsWith('/') || e.FullName.Contains('\\') ||
             e.FullName.Contains(':') || e.FullName.Split('/').Contains("..") || ((e.ExternalAttributes>>16)&0xf000)==0xa000))
             throw new IOException("Unsafe archive path.");
+        if (kind==ContentKind.DataPack)
+        {
+            InspectDataPack(zip,p);
+            return [];
+        }
         if (kind==ContentKind.ResourcePack)
         {
             var meta=zip.GetEntry("pack.mcmeta") ?? throw new IOException("This ZIP has no pack.mcmeta at its root.");
@@ -99,7 +104,7 @@ public sealed partial class PackCatalog
     }
 
     public async Task<string[]> InstallContent(Profile p,string[] roots,IReadOnlyList<AddonRelease> releases,
-        IProgress<string>? progress,CancellationToken ct)
+        IProgress<string>? progress,CancellationToken ct,string? world=null)
     {
         if (releases.Count is 0 or >32 || releases.Sum(r=>r.Size)>2L<<30) throw new IOException("Invalid add-on selection.");
         var kind=releases[0].Kind;
@@ -118,10 +123,10 @@ public sealed partial class PackCatalog
                 list.Add((name,list.Count>0 && !pinned));
             }
             return list;
-        },ct);
+        },ct,world);
     }
 
-    public async Task<string[]> ImportContent(Profile p,string[] roots,ContentKind kind,string file,CancellationToken ct)
+    public async Task<string[]> ImportContent(Profile p,string[] roots,ContentKind kind,string file,CancellationToken ct,string? world=null)
     {
         var name=ContentName(Path.GetFileName(file),kind);
         return await StageContent(p,roots,kind,async stage=>
@@ -131,14 +136,14 @@ public sealed partial class PackCatalog
             await using var output=new FileStream(Path.Combine(stage,name),FileMode.CreateNew,FileAccess.Write);
             await Transfer(input,output,MaxFile,ct);
             return [(name,false)];
-        },ct);
+        },ct,world);
     }
 
     private static async Task<string[]> StageContent(Profile p,string[] roots,ContentKind kind,
-        Func<string,Task<List<(string name,bool dependency)>>> prepare,CancellationToken ct)
+        Func<string,Task<List<(string name,bool dependency)>>> prepare,CancellationToken ct,string? world)
     {
         ct.ThrowIfCancellationRequested();
-        var dest=ContentDirectory(p,kind);
+        var dest=ContentDirectory(p,kind,world);
         Installer.RequireClosed(p);
         var stage=Path.Combine(p.Folder,".mcoop-content-"+Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(stage);
@@ -153,6 +158,7 @@ public sealed partial class PackCatalog
                 if (current==null || current.Profile!=p || current.SharedFolder)
                     throw new IOException("The instance changed or shares its game directory. Rescan first.");
                 Installer.RequireClosed(p);
+                using var guard=kind==ContentKind.DataPack?GuardWorld(p,world):null;
                 Installer.CheckDirectory(dest);
                 var installed=kind==ContentKind.Mod?ExistingIds(p,dest):new HashSet<string>();
                 var pending=new List<string>();

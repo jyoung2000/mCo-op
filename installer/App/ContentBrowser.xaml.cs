@@ -26,6 +26,7 @@ public partial class ContentBrowser : UserControl
         OtherInstances.Prepend(profile).DistinctBy(p=>(p.Game,p.Loader)).ToArray();
     private Profile[] ModTargets=>loaderId!=null?[profile]:Eligible.Where(filters.Accepts)
         .Where(p=>kind switch {
+            ContentKind.DataPack=>PackCatalog.SupportsDataPacks(p),
             ContentKind.Mod=>p.Loader is "Fabric" or "NeoForge" or "Forge" or "Cleanroom",
             ContentKind.Shader=>p.Game!="1.12.2" && p.Loader is "Fabric" or "NeoForge" or "Forge",
             _=>true
@@ -46,7 +47,7 @@ public partial class ContentBrowser : UserControl
     internal Profile[] OtherInstances { get; init; }=[];
     private readonly HashSet<Profile> extras=new();
     private Profile[] ActiveTargets=>PackTargets.Length>0?PackTargets:
-        kind!=ContentKind.Mod && NativeSource && !OtherTarget ? [profile,..extras] : [profile];
+        kind is not (ContentKind.Mod or ContentKind.DataPack) && NativeSource && !OtherTarget ? [profile,..extras] : [profile];
     private bool Multiple=>ActiveTargets.Length>1;
 
     private void TargetHeading()
@@ -54,7 +55,8 @@ public partial class ContentBrowser : UserControl
         Heading.Text=Multiple?$"{ActiveTargets.Length} Minecraft versions":profile.Name;
         Location.Text=Multiple?"Minecraft "+string.Join("  •  ",ActiveTargets.Select(t=>t.Game))+"   /   Review each release before installing"
             :$"Minecraft {profile.Game}  •  {profile.Loader}  /  {PackCatalog.DirectoryName(kind)}";
-        Local.IsEnabled=Installed.IsEnabled=!Multiple;
+        if(kind==ContentKind.DataPack) Location.Text=$"Minecraft {profile.Game}  •  Choose a world before installing";
+        Local.IsEnabled=Installed.IsEnabled=!Multiple && (kind!=ContentKind.DataPack || PackCatalog.SupportsDataPacks(profile));
         if(PackTargets.Length>0) Cf.IsEnabled=Pm.IsEnabled=!Multiple;
     }
 
@@ -62,7 +64,7 @@ public partial class ContentBrowser : UserControl
     {
         MoreVersions.Children.Clear();
         MoreVersions.Visibility=Visibility.Collapsed;
-        if(kind==ContentKind.Mod || !NativeSource || OtherInstances.Length==0 || OtherTarget) { extras.Clear(); return; }
+        if(kind is ContentKind.Mod or ContentKind.DataPack || !NativeSource || OtherInstances.Length==0 || OtherTarget) { extras.Clear(); return; }
         var others=OtherInstances.Where(p=>p.Game!=profile.Game && (kind!=ContentKind.Shader ||
             p.Game!="1.12.2" && p.Loader is "Fabric" or "NeoForge" or "Forge")).DistinctBy(p=>p.Game).ToArray();
         extras.IntersectWith(others);
@@ -87,6 +89,9 @@ public partial class ContentBrowser : UserControl
         Heading.Text=p.Name;
         bool modded=p.Loader is "Fabric" or "Forge" or "NeoForge" or "Cleanroom";
         Mods.IsEnabled=Shaders.IsEnabled=modded;
+        DataPacks.IsEnabled=PackCatalog.SupportsDataPacks(p);
+        DataPacks.ToolTip=DataPacks.IsEnabled?"Add data packs to a saved Java world":"Datapacks require Minecraft Java 1.13 or newer.";
+        ToolTipService.SetShowOnDisabled(DataPacks,true);
         kind=modded?ContentKind.Mod:ContentKind.ResourcePack;
         if (initial != null) kind=initial.Value;
         if (loaderOnly)
@@ -140,12 +145,15 @@ public partial class ContentBrowser : UserControl
         TargetHeading();
         ReleaseLabel.Text=kind switch
         {
+            ContentKind.DataPack=>"Datapack version",
             ContentKind.Shader=>"Shader version",
             ContentKind.ResourcePack=>"Texture pack version",
             _=>"Mod version"
         };
         GameLabel.Text="Minecraft "+string.Join(" / ",ModTargets.Select(t=>t.Game).Distinct());
         Location.ToolTip=Path.Combine(profile.Folder,PackCatalog.DirectoryName(kind));
+        if(kind==ContentKind.DataPack) Location.ToolTip=Path.Combine(profile.Folder,"saves","<world>","datapacks");
+        DataPacks.Background=kind==ContentKind.DataPack?selected:Brushes.DimGray;
         Mods.Background=kind==ContentKind.Mod?selected:Brushes.DimGray;
         Shaders.Background=kind==ContentKind.Shader?selected:Brushes.DimGray;
         Packs.Background=kind==ContentKind.ResourcePack?selected:Brushes.DimGray;
@@ -167,13 +175,14 @@ public partial class ContentBrowser : UserControl
         Installed.Background=Files.IsVisible?active:Brushes.DimGray;
         Hint.Text=kind switch
         {
+            ContentKind.DataPack=>"Datapacks run commands and can change your world. Back up your save first. Choose a closed world to install.",
             ContentKind.Mod=>"Only install mods you trust. Mods run code when Minecraft starts. Required downloads are listed before installation.",
             ContentKind.Shader=>"Use a compatible shader loader. Select the installed shader in Minecraft’s video settings.",
             _=>"Enable the installed pack in Minecraft under Options → Resource Packs."
         };
         FindLoader.Visibility=PackTargets.Length==0 && kind==ContentKind.Shader && profile.Game!="1.12.2" ? Visibility.Visible : Visibility.Collapsed;
         FindLoader.Content=profile.Loader=="Forge"?"Find Oculus":"Find Iris";
-        Install.Content=kind switch { ContentKind.Mod=>"Install mod",ContentKind.Shader=>"Install shader",_=>"Install resource pack" };
+        Install.Content=kind switch { ContentKind.Mod=>"Install mod",ContentKind.DataPack=>"Add to world…",ContentKind.Shader=>"Install shader",_=>"Install resource pack" };
     }
 
     private async void LoaderClick(object sender,RoutedEventArgs e)
@@ -187,7 +196,8 @@ public partial class ContentBrowser : UserControl
     private async void KindClick(object sender,RoutedEventArgs e)
     {
         loaderId=null;
-        kind=sender==Mods?ContentKind.Mod:sender==Shaders?ContentKind.Shader:ContentKind.ResourcePack;
+        kind=sender==Mods?ContentKind.Mod:sender==Shaders?ContentKind.Shader:sender==DataPacks?ContentKind.DataPack:ContentKind.ResourcePack;
+        fileWorld=null;
         if (Files.IsVisible) ShowFiles();
         else await Fetch();
     }
@@ -388,6 +398,42 @@ public partial class ContentBrowser : UserControl
         menu.IsOpen=true;
     }
 
+    private string? fileWorld;
+    private string? ChooseWorld(Profile destination)
+    {
+        var worlds=PackCatalog.Worlds(destination);
+        if(worlds.Length==0) throw new IOException($"Create a world in {destination.Name} first, then close Minecraft.");
+        var panel=new DockPanel {Margin=new Thickness(18)};
+        var dialog=new Window {Title="Choose a world",Content=panel,Owner=OwnerWindow,Icon=OwnerWindow.Icon,
+            WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=Background,Foreground=Foreground,
+            Width=510,Height=Math.Min(520,190+worlds.Length*68),MinWidth=350,MinHeight=250};
+        var header=new TextBlock {Text="Choose a world",Style=(Style)FindResource("Title")};
+        DockPanel.SetDock(header,Dock.Top);
+        panel.Children.Add(header);
+        var detail=new TextBlock {Text=$"{destination.Name}  •  Minecraft {destination.Game}  •  {destination.Loader}",
+            Foreground=Brushes.Wheat,Margin=new Thickness(0,4,0,14),TextWrapping=TextWrapping.Wrap};
+        DockPanel.SetDock(detail,Dock.Top);
+        panel.Children.Add(detail);
+        var cancel=new Button {Content="Cancel",IsCancel=true,HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,10,0,0)};
+        DockPanel.SetDock(cancel,Dock.Bottom);
+        panel.Children.Add(cancel);
+        var list=new StackPanel();
+        panel.Children.Add(new ScrollViewer {Content=list,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
+        string? picked=null;
+        foreach(var name in worlds)
+        {
+            var row=new DockPanel();
+            row.Children.Add(PixelArt.MenuIcon("texture",32));
+            row.Children.Add(new TextBlock {Text=name,VerticalAlignment=VerticalAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis});
+            var button=new Button {Content=row,ToolTip=name,HorizontalContentAlignment=HorizontalAlignment.Stretch,
+                Background=new SolidColorBrush(Color.FromRgb(47,69,78)),Margin=new Thickness(0,0,4,6),Padding=new Thickness(12,9,12,9)};
+            System.Windows.Automation.AutomationProperties.SetName(button,"Choose world "+name);
+            button.Click+=(_,_)=>{picked=name; dialog.DialogResult=true;};
+            list.Children.Add(button);
+        }
+        return dialog.ShowDialog()==true?picked:null;
+    }
+
     private void InstalledClick(object sender,RoutedEventArgs e)=>ShowFiles();
     private void ShowFiles()
     {
@@ -396,7 +442,15 @@ public partial class ContentBrowser : UserControl
         Highlight();
         try
         {
-            var files=PackCatalog.InstalledContent(profile,kind);
+            fileWorld=null;
+            if(kind==ContentKind.DataPack && (fileWorld=ChooseWorld(profile))==null)
+            {
+                FileList.ItemsSource=null;
+                State("Choose Installed to select a world.");
+                return;
+            }
+            var files=PackCatalog.InstalledContent(profile,kind,fileWorld);
+            if(fileWorld!=null) Location.Text=profile.Name+"  /  "+fileWorld+"  /  datapacks";
             FileList.ItemsSource=files;
             State($"{files.Length} installed  •  Choose a provider to find more.");
         }
@@ -406,7 +460,8 @@ public partial class ContentBrowser : UserControl
     {
         try
         {
-            var dir=PackCatalog.ContentDirectory(profile,kind);
+            if(kind==ContentKind.DataPack && fileWorld==null && (fileWorld=ChooseWorld(profile))==null) return;
+            var dir=PackCatalog.ContentDirectory(profile,kind,fileWorld);
             Directory.CreateDirectory(dir);
             Process.Start(new ProcessStartInfo(dir){UseShellExecute=true});
         }
@@ -437,6 +492,12 @@ public partial class ContentBrowser : UserControl
         {
             var destination=selectedFile!=null ?
                 ModTargets.First(t=>t.Loader==selectedFile.Loader && t.Game==selectedFile.Game) : profile;
+            string? world=null;
+            if(kind==ContentKind.DataPack && (world=ChooseWorld(destination))==null)
+            {
+                State("No world selected. No files changed.");
+                return;
+            }
             State("Checking the selection and required files…",true);
             List<AddonRelease> batch=selectedFile==null?[]:await catalog.WithDependencies(destination,selectedFile,cts.Token);
             cts.Token.ThrowIfCancellationRequested();
@@ -459,18 +520,23 @@ public partial class ContentBrowser : UserControl
                 warning="Each instance gets its own compatible release. Review all versions before installing.";
                 cts.Token.ThrowIfCancellationRequested();
             }
+            if(world!=null)
+            {
+                list=$"World  •  {world}\n{destination.Name}  /  Minecraft {destination.Game}  /  saves/{world}/datapacks\n\n"+list;
+                warning="Datapacks may run commands or permanently change world generation. Back up this world first. "+warning;
+            }
             if (!Confirm(list,warning,destination)) { State("Installation canceled."); return; }
             var progress=new Progress<string>(s=>{if(operation==cts) State(s,true);});
             var result=await Task.Run(()=>local==null?
-                catalog.InstallContent(destination,roots,batch,progress,cts.Token):
-                catalog.ImportContent(profile,roots,kind,local,cts.Token));
+                catalog.InstallContent(destination,roots,batch,progress,cts.Token,world):
+                catalog.ImportContent(profile,roots,kind,local,cts.Token,world));
             Changed|=result.Length!=0;
-            if(kind!=ContentKind.Mod)
+            if(kind is ContentKind.Shader or ContentKind.ResourcePack)
             {
                 InstalledPacks.Clear();
                 InstalledPacks[destination]=selectedFile?.Filename ?? Path.GetFileName(local)!;
             }
-            if (selectedFile!=null && kind!=ContentKind.Mod && Scene.Source is System.Windows.Media.Imaging.BitmapSource image)
+            if (selectedFile!=null && kind is ContentKind.Shader or ContentKind.ResourcePack && Scene.Source is System.Windows.Media.Imaging.BitmapSource image)
                 await KeepPreview(destination,kind,selectedFile.Filename,image);
             foreach(var (target,file) in extra)
             {
@@ -481,10 +547,15 @@ public partial class ContentBrowser : UserControl
                     await KeepPreview(target,kind,file.Filename,preview);
             }
             string next=kind switch { ContentKind.Mod=>"Start Minecraft to load the mod.",
+                ContentKind.DataPack=>$"Open {world} to load it.",
                 ContentKind.Shader=>"Enable it in your shader loader’s video settings.",_=>"Enable it in Options → Resource Packs." };
             State(Multiple?$"Installed compatible releases for {InstalledPacks.Count} Minecraft versions.":result.Length==0?"Already installed. No files changed.":$"Installed {result.Length} file(s) in {destination.Name}. {next}");
             Downloaded.Visibility=Visibility.Collapsed;
-            if (Files.IsVisible) FileList.ItemsSource=PackCatalog.InstalledContent(profile,kind);
+            if (Files.IsVisible)
+            {
+                fileWorld=world;
+                FileList.ItemsSource=PackCatalog.InstalledContent(destination,kind,world);
+            }
         }
         catch(OperationCanceledException) when (cts.IsCancellationRequested) { State("Installation canceled. Completed installs are kept."); }
         catch(Exception ex) { State($"Installation stopped. {ex.Message}"); }

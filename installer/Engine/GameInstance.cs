@@ -7,7 +7,7 @@ namespace MCoop;
 
 // The launcher may exit, open a second launcher, or reuse an existing process.
 // Only attach to the new game JVM that owns this profile's active log.
-public sealed class GameInstance : IDisposable
+public sealed partial class GameInstance : IDisposable
 {
     private readonly Process game;
     private GameInstance(Process game) => this.game = game;

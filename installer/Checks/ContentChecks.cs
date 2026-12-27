@@ -80,6 +80,31 @@ internal static class ContentChecks
                 { check(true,"denied"); return; }
             throw new Exception("Unsafe content operation was accepted.");
         }
+        const ContentKind dataKind=ContentKind.DataPack;
+        string world=Directory.CreateDirectory(Path.Combine(main.Folder,"saves","Example")).FullName;
+        File.WriteAllText(Path.Combine(world,"level.dat"),"original");
+        string dataFile=Path.Combine(root,"Functions.zip");
+        void WritePack(string meta)=>File.WriteAllBytes(dataFile,Zip(("pack.mcmeta","{\"pack\":"+meta+"}"),
+            ("data/test/function/demo.mcfunction","say test")));
+        check(PackCatalog.Worlds(main).SequenceEqual(["Example"]) && !PackCatalog.SupportsDataPacks(main with {Game="1.12.2"}),"World targets");
+        WritePack("{\"pack_format\":15}");
+        await Denied(()=>catalog.ImportContent(main,roots,dataKind,dataFile,ct,"Example"));
+        WritePack("{\"pack_format\":48}");
+        await Denied(()=>catalog.ImportContent(main,roots,dataKind,dataFile,ct));
+        await Denied(()=>catalog.ImportContent(main,roots,dataKind,dataFile,ct,"../Example"));
+        using(var busy=File.Open(Path.Combine(world,"session.lock"),FileMode.Create,FileAccess.ReadWrite,FileShare.None))
+            await Denied(()=>catalog.ImportContent(main,roots,dataKind,dataFile,ct,"Example"));
+        await catalog.ImportContent(main,roots,dataKind,dataFile,ct,"Example");
+        check(PackCatalog.InstalledContent(main,dataKind,"Example").Contains("Functions.zip") &&
+            File.Exists(Path.Combine(world,"datapacks","Functions.zip")) && !Directory.Exists(Path.Combine(main.Folder,"datapacks")) &&
+            File.ReadAllText(Path.Combine(world,"level.dat"))=="original","World scoped datapacks");
+        WritePack("{\"min_format\":[121,0],\"max_format\":121}");
+        PackCatalog.InspectArchive(dataFile,main with {Game="26.3"},dataKind);
+        await Denied(()=>Task.FromResult(PackCatalog.InspectArchive(dataFile,main with {Game="26.4.1"},dataKind)));
+        WritePack("{\"min_format\":121,\"max_format\":129}");
+        PackCatalog.InspectArchive(dataFile,main with {Game="26.4.1"},dataKind);
+        check(PackCatalog.SearchPage(PackCatalog.Curse,dataKind,"test").Query.Contains("class=data-packs") &&
+            PackCatalog.SearchPage(PackCatalog.Planet,dataKind,"test").AbsolutePath=="/data-packs/tag/test/","Web data pack searches");
         var mr=(await catalog.SearchContent(main,ContentKind.Mod,PackCatalog.MR,"Demo",ct)).Single();
         CatalogPage? combined=null;
         await catalog.SearchAcross("Demo",page=>combined=page,ct,main);

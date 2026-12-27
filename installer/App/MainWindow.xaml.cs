@@ -340,14 +340,15 @@ public partial class MainWindow : Window
                 if (!IsLoaded) return;
             }
             Installer.RequireClosed(profile);
+            bool borderlessWindow=false, managedDisplay=false;
             if (!current.SharedFolder && current.State != State.Blocked)
             {
                 Message("Checking shared Tweaks…");
-                await Task.Run(() => Tweaks.Default.Apply(profile));
+                await Task.Run(() => Tweaks.Default.Apply(profile,out _,out borderlessWindow,out managedDisplay));
                 if (!IsLoaded) return;
                 Installer.RequireClosed(profile);
             }
-            await Task.Run(()=>ClientLauncher.ConfigureGraphics(profile,request));
+            await Task.Run(()=>ClientLauncher.ConfigureGraphics(profile,request,managedDisplay));
             if(!IsLoaded) return;
             Installer.RequireClosed(profile);
             var monitor = new LaunchWatch(profile);
@@ -368,7 +369,7 @@ public partial class MainWindow : Window
             if (IntegratedPrism.Default.Owns(profile)) HostRuntime(process, "Play  •  " + row.Name);
             lastLaunch = row.Folder;
             lastLaunchTime = Environment.TickCount64;
-            var run = new Run(profile, request.Direct);
+            var run = new Run(profile, request.Direct) { Borderless=borderlessWindow };
             games.Add(row.Folder, run);
             Message(run.Detail);
             _ = ObserveGame(run, monitor, requested);

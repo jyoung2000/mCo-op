@@ -69,11 +69,11 @@ public static class ClientLauncher
         return new(start, direct, launcher);
     }
 
-    // Shaderc can crash in concurrent pipeline compilation on 26.3 with Iris.
+    // Limit parallel compilation on 26.3 for Iris and managed display launches.
     // Prism passes JDK_JAVA_OPTIONS to its Java child. Never edit global Java or instance settings.
-    public static void ConfigureGraphics(Profile profile,LaunchRequest request)
+    public static void ConfigureGraphics(Profile profile,LaunchRequest request,bool managedDisplay=false)
     {
-        if(!request.Direct || profile.Game!="26.3" || Tweaks.ShaderLoader(profile)!="iris") return;
+        if(!request.Direct || profile.Game!="26.3" || (!managedDisplay && Tweaks.ShaderLoader(profile)!="iris")) return;
         var env=request.Command.Environment;
         const string name="JDK_JAVA_OPTIONS";
         if(env.TryGetValue(name,out var existing) && existing?.Contains("-Dmax.bg.threads=")==true) return;

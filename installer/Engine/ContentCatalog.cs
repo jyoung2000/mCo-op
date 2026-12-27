@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace MCoop;
 
-public enum ContentKind { Mod, Shader, ResourcePack }
+public enum ContentKind { Mod, Shader, ResourcePack, DataPack }
 
 public sealed record AddonRelease(Pack Project, ContentKind Kind, string Id, string Label, string Game,
     string Loader, string Filename, long Size, string Url, string Hash, JsonElement Data)
@@ -18,7 +18,7 @@ public sealed partial class PackCatalog
 
     public static string DirectoryName(ContentKind kind) => kind switch
     {
-        ContentKind.Mod=>"mods", ContentKind.Shader=>"shaderpacks", ContentKind.ResourcePack=>"resourcepacks",
+        ContentKind.Mod=>"mods", ContentKind.Shader=>"shaderpacks", ContentKind.ResourcePack=>"resourcepacks",ContentKind.DataPack=>"datapacks",
         _=>throw new ArgumentOutOfRangeException(nameof(kind))
     };
 
@@ -56,14 +56,14 @@ public sealed partial class PackCatalog
         term=term.Trim();
         if (source==Planet)
         {
-            var category=kind==ContentKind.Mod ? "mods" : "texture-packs";
+            var category=kind switch {ContentKind.Mod=>"mods",ContentKind.DataPack=>"data-packs",_=>"texture-packs"};
             var tag=Regex.Replace(term.ToLowerInvariant(),@"[^\p{L}\p{N}]+","-").Trim('-');
             if (kind==ContentKind.Shader && tag.Length==0) tag="shaders";
             return new($"https://www.planetminecraft.com/{category}/"+(tag==""?"":$"tag/{Escape(tag)}/"));
         }
         if (source==Curse)
         {
-            var group=kind switch { ContentKind.Mod=>"mc-mods",ContentKind.Shader=>"shaders",_=>"texture-packs" };
+            var group=kind switch { ContentKind.Mod=>"mc-mods",ContentKind.Shader=>"shaders",ContentKind.DataPack=>"data-packs",_=>"texture-packs" };
             return new($"https://www.curseforge.com/minecraft/search?class={group}&page=1&pageSize=20&sortBy=relevancy&search={Escape(term)}");
         }
         if (source!=MR) throw new IOException("Unknown content provider.");
@@ -73,14 +73,18 @@ public sealed partial class PackCatalog
     public async Task<List<Pack>> SearchContent(Profile profile,ContentKind kind,string source,string term,CancellationToken ct,Profile[]? loaders=null)
     {
         if (kind==ContentKind.Mod && profile.Loader=="Vanilla") return [];
+        if(kind==ContentKind.DataPack && !SupportsDataPacks(profile)) return [];
         string q=Escape(term.Trim());
         if (source==MR)
         {
             var facets=new List<string[]> { new[] { "project_type:"+ProjectType(kind) }, (loaders??[profile]).Select(p=>"versions:"+p.Game).Distinct().ToArray() };
+            if (kind==ContentKind.DataPack) facets.Add(["categories:datapack"]);
             if (kind==ContentKind.Mod) facets.Add((loaders??[profile]).Select(p=>"categories:"+Loader(p)).Distinct().ToArray());
             var data=await Json($"{ModrinthUrl}/search?query={q}&limit=40&facets={Escape(JsonSerializer.Serialize(facets))}",ct);
-            return ArrayOf(data,"hits").Where(x=>Text(x,"project_type")==ProjectType(kind) &&
-                    Text(x,"client_side")!="unsupported" && TechKey(Text(x,"project_id")))
+            // Modrinth v2 also returns multi-loader data pack projects as server-side mods.
+            return ArrayOf(data,"hits").Where(x=>TechKey(Text(x,"project_id")) &&
+                    (kind==ContentKind.DataPack ? Text(x,"project_type") is "datapack" or "mod" :
+                    Text(x,"project_type")==ProjectType(kind) && Text(x,"client_side")!="unsupported"))
                 .Select(x=>new Pack(MR,Text(x,"project_id"),Text(x,"title"),Text(x,"description"),Text(x,"icon_url"),
                     Number(x,"downloads"),default)).ToList();
         }
@@ -94,18 +98,19 @@ public sealed partial class PackCatalog
     public async Task<List<AddonRelease>> ContentVersions(Profile p,ContentKind kind,Pack project,CancellationToken ct)
     {
         if (kind==ContentKind.Mod && p.Loader=="Vanilla") return [];
-        string loader=Loader(p);
+        if(kind==ContentKind.DataPack && !SupportsDataPacks(p)) return [];
+        string loader=kind==ContentKind.DataPack?"datapack":Loader(p);
         var result=new List<AddonRelease>();
         if (project.Source==MR)
         {
             var query="game_versions="+Escape(JsonSerializer.Serialize(new[]{p.Game}))+"&include_changelog=false";
-            if (kind==ContentKind.Mod) query+="&loaders="+Escape(JsonSerializer.Serialize(new[]{loader}));
+            if (kind is ContentKind.Mod or ContentKind.DataPack) query+="&loaders="+Escape(JsonSerializer.Serialize(new[]{loader}));
             var data=await Json($"{ModrinthUrl}/project/{Escape(project.Id)}/version?{query}",ct);
             foreach (var v in data.EnumerateArray())
             {
                 if (Text(v,"project_id")!=project.Id || !Contains(v,"game_versions",p.Game) || Text(v,"version_type")=="alpha" ||
-                    Text(v,"environment")=="server_only" || Text(v,"status") is "draft" or "archived") continue;
-                if (kind==ContentKind.Mod && !Contains(v,"loaders",loader)) continue;
+                    (kind!=ContentKind.DataPack && Text(v,"environment")=="server_only") || Text(v,"status") is "draft" or "archived") continue;
+                if (kind is ContentKind.Mod or ContentKind.DataPack && !Contains(v,"loaders",loader)) continue;
                 if (kind==ContentKind.ResourcePack && !Contains(v,"loaders","minecraft")) continue;
                 var ext=kind==ContentKind.Mod ? ".jar" : ".zip";
                 var f=ArrayOf(v,"files").Where(x=>Text(x,"filename").EndsWith(ext,StringComparison.OrdinalIgnoreCase) &&
@@ -134,7 +139,7 @@ public sealed partial class PackCatalog
 
     public async Task<AddonRelease> MatchingPack(Profile target,AddonRelease selected,CancellationToken ct)
     {
-        if(selected.Kind==ContentKind.Mod || selected.Project.Source!=MR)
+        if(selected.Kind is ContentKind.Mod or ContentKind.DataPack || selected.Project.Source!=MR)
             throw new IOException("Select a Modrinth shader or texture pack.");
         var options=await ContentVersions(target,selected.Kind,selected.Project,ct);
         return options.FirstOrDefault(f=>f.Id==selected.Id) ?? options.FirstOrDefault(f=>f.Label==selected.Label)
@@ -151,7 +156,7 @@ public sealed partial class PackCatalog
             if (release.Game!=p.Game || release.Loader!=p.Loader) throw new IOException("The instance has changed.");
             if (!files.TryAdd(release.Project.Id,release)) return;
             if (files.Count>32) throw new IOException("Too many dependencies. Review this project on the provider's site.");
-            if (release.Kind!=ContentKind.Mod) return;
+            if (release.Kind is not (ContentKind.Mod or ContentKind.DataPack)) return;
             bool mr=release.Project.Source==MR;
             foreach (var dep in ArrayOf(release.Data,"dependencies"))
             {
@@ -164,7 +169,7 @@ public sealed partial class PackCatalog
                     if (pin!="" && pin!=previous.Id) throw new IOException("Conflicting dependency versions. No files changed.");
                     continue;
                 }
-                var options=await ContentVersions(p,ContentKind.Mod,new(release.Project.Source,id,id,"","",0,default),ct);
+                var options=await ContentVersions(p,release.Kind,new(release.Project.Source,id,id,"","",0,default),ct);
                 var choice=options.FirstOrDefault(x=>pin=="" || pin==x.Id);
                 if (choice==null) throw new IOException($"No matching release for required project {id}. Check the provider's page.");
                 await Visit(choice);

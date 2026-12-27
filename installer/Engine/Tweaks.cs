@@ -83,7 +83,7 @@ public sealed class Tweaks
             if(profile.Game=="1.12.2" && key=="invertMouse") key="invertYMouse";
             GameSetting.Extra.TryGetValue(key,out var extra);
             if(extra!=null && !extra.Supports(profile.Game)) continue;
-            if(extra?.Max==0 || key is "autoJump" or "bobView" or "enableVsync" or "fullscreen")
+            if(extra?.Max==0 || key is "exclusiveFullscreen" or "autoJump" or "bobView" or "enableVsync" or "fullscreen")
             {
                 if(bool.TryParse(raw,out var flag))
                     values[key=="fullscreen"?"fullscreenModeEnabled":key]=flag?"true":"false";
@@ -269,11 +269,28 @@ public sealed class Tweaks
     private static string Property(string text) => string.Concat(text.Select(c =>
         c > 126 || c=='\\' || c==' ' ? "\\u"+((int)c).ToString("x4") : c.ToString()));
 
+    public static bool NativeBorderless(string game) =>
+        Version.TryParse(game,out var v) && v.Major>=26;
+
+    public static string DisplayChoice(string? value, string game, bool exclusive) => value switch
+    {
+        "windowed" or "borderless" or "exclusive" => value,
+        "true" => NativeBorderless(game) && !exclusive ? "borderless" : "exclusive",
+        _ => "windowed"
+    };
+
     public string Apply(Profile p) => Apply(p,out _);
 
-    public string Apply(Profile p,out string? warning)
+    public string Apply(Profile p,out string? warning) => Apply(p,out warning,out _);
+
+    public string Apply(Profile p,out string? warning,out bool borderlessWindow) =>
+        Apply(p,out warning,out borderlessWindow,out _);
+
+    public string Apply(Profile p,out string? warning,out bool borderlessWindow,out bool managedDisplay)
     {
+        managedDisplay=false;
         warning=null;
+        borderlessWindow=false;
         var data=Load();
         if (!data.Enabled) return "Automatic Tweaks are off.";
         if (p.SetupIssue!=null || !Directory.Exists(p.Folder)) throw new IOException("Check the selected game folder.");
@@ -281,11 +298,21 @@ public sealed class Tweaks
         Installer.CheckDirectory(p.Folder);
         string options=Path.Combine(p.Folder,"options.txt");
         CheckFile(options);
-        int version=p.Game switch {"1.12.2"=>1343,"1.20.1"=>3465,"1.21.1"=>3955,"26.3"=>5023,_=>0};
+        int version=p.Game switch {"1.12.2"=>1343,"1.20.1"=>3465,"1.21.1"=>3955,"26.3"=>5023,"26.4.1"=>5141,_=>0};
         if (version==0 && !File.Exists(options)) return warning="Start this version once to create options.txt.";
         var custom=data.For(p.Game);
         var patch=Encode(data.Shared,p.Game);
         foreach(var (k,v) in Encode(custom,p.Game)) patch[k]=v;
+        // Old boolean presets continue to manage fullscreen alone. Explicit modes also select the backend.
+        const string modeKey="fullscreenModeEnabled";
+        string? mode=custom.Values.GetValueOrDefault(modeKey) ?? data.Shared.Values.GetValueOrDefault(modeKey);
+        if(mode is "windowed" or "borderless" or "exclusive")
+        {
+            managedDisplay=true;
+            borderlessWindow=mode=="borderless" && !NativeBorderless(p.Game);
+            patch["fullscreen"]=mode=="windowed" || borderlessWindow ? "false" : "true";
+            if(NativeBorderless(p.Game)) patch["exclusiveFullscreen"]=mode=="exclusive"?"true":"false";
+        }
         // 26.3 reapplies the graphics preset after loading options, overriding the chosen distance.
         if(p.Game=="26.3" && (patch.ContainsKey("renderDistance") ||
             GameSetting.Extra.Values.Any(s=>s.Graphics && patch.ContainsKey(s.Key)))) patch["graphicsPreset"]="\"custom\"";

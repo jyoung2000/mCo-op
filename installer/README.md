@@ -17,6 +17,12 @@ In **Modpacks** and **+ Content**, typing or changing a checkbox refreshes resul
 
 Open **Minecraft**, **Loaders** or **Sources** below the search field. Check multiple choices in any group. For example, Minecraft 1.20.1 with Fabric and Forge shows releases for either loader on that game version. **Reset** restores all available choices. Source buttons are shortcuts for one catalog or all catalogs. Direct modpack links resolve against their original provider.
 
+### Display and datapacks in the local 0.1.20 build
+
+Open **Tweaks → Game settings → Basics → Display mode**. Choose Windowed, Borderless fullscreen or Exclusive fullscreen, save the preset and enable automatic Tweaks. Launch the instance through MCo-op. For Java 1.12.2, 1.20.1 and 1.21.1, leave the launcher open until it detects the game and fits its window to the monitor. Java 26.x uses Minecraft’s native modes. Direct 26.3 launches with a managed mode use the same background thread limit as Iris unless you already specified one.
+
+Open **+ Content → Datapacks** on a supported Java instance with a saved world. Search Modrinth or browse CurseForge and Planet Minecraft. You can also import a local ZIP. Back up the world and close Minecraft first. Choose **Add to world…**, select the world folder and check the destination and files before confirming. Datapacks can run commands and modify saves. Only install packs you trust. Check **Installed** to see the files for a world. Java 1.12.2 and Bedrock are excluded.
+
 **+ Content** starts on the current game version. Check other installed versions to find releases for eligible instances. When choosing a different target, review the version, loader, instance name and file before confirming. Tweaks downloads keep their chosen destinations. Website tabs use each site's own filters and compatibility information.
 
 ## Client HUD preview in 0.1.19

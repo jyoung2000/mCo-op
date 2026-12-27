@@ -238,6 +238,7 @@ public partial class TweakPage : UserControl
             Categories.Children.Add(button);
         }
         Hint.Text=$"{9+available.Length} settings  •  Search all categories. Only checked options apply to compatible versions.";
+        if(Matches("Basics","Display mode Windowed Borderless Fullscreen Exclusive")) DisplaySelector();
         if(Matches("Basics","Field of view")) SliderField("fov","Field of view",30,110,70,1,"°");
         if(Matches("Basics","Mouse sensitivity")) SliderField("mouseSensitivity","Mouse sensitivity",0,100,50,1,"%");
         if(Matches("Basics","Render distance")) SliderField("renderDistance","Render distance",2,32,12,1," chunks");
@@ -246,7 +247,6 @@ public partial class TweakPage : UserControl
         if(Matches("Basics","Auto-jump")) Switch("autoJump","Auto-jump",false);
         if(Matches("Basics","View bobbing")) Switch("bobView","View bobbing",true);
         if(Matches("Basics","Vertical sync")) Switch("enableVsync","Vertical sync",true);
-        if(Matches("Basics","Fullscreen")) Switch("fullscreenModeEnabled","Fullscreen",false);
         foreach(var item in available)
         {
             if(!Matches(item.Section,item.Title)) continue;
@@ -300,6 +300,32 @@ public partial class TweakPage : UserControl
         row.Children.Add(text);
         row.Children.Add(control);
         control.ValueChanged+=(_,_)=>{ use.IsChecked=true; SetValue(key,Value()); text.Text=Value()+suffix; };
+    }
+
+    private void DisplaySelector()
+    {
+        const string key="fullscreenModeEnabled";
+        var profile=IsShared?Current:TargetsForEdit()[0];
+        string selected=Tweaks.DisplayChoice(Initial(key),profile.Game,profileSettings.GetValueOrDefault("exclusiveFullscreen")=="true");
+        var (row,use)=Choice(key,"Display mode",()=>selected);
+        var picker=new ComboBox { MinHeight=36,VerticalContentAlignment=VerticalAlignment.Center };
+        AutomationProperties.SetName(picker,"Display mode selector");
+        foreach(var (id,title) in new[]{("windowed","Windowed"),("borderless","Borderless fullscreen"),("exclusive","Exclusive fullscreen")})
+        {
+            var item=new ComboBoxItem { Content=title,Tag=id };
+            picker.Items.Add(item);
+            if(id==selected) picker.SelectedItem=item;
+        }
+        const string note="On older versions, launch through MCo-op and keep it open until the game window appears.";
+        picker.ToolTip=note;
+        picker.SelectionChanged+=(_,_)=>{
+            if(picker.SelectedItem is not ComboBoxItem item) return;
+            selected=(string)item.Tag;
+            use.IsChecked=true;
+            SetValue(key,selected);
+            if(selected=="borderless") Feedback.Text=note;
+        };
+        row.Children.Add(picker);
     }
 
     private void Switch(string key,string title,bool fallback)
