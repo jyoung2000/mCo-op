@@ -19,7 +19,7 @@ public partial class MainWindow
             .ThenByDescending(p => IntegratedPrism.Default.Owns(p.Profile)).ToArray();
         LibrarySidebar.Visibility = LibraryBody.Visibility = Visibility.Collapsed;
         FriendsMenu.Content = new JavaFriends(plans, DirectorySettings, CloseFriends, LaunchFriends,
-            body => Dialog("MCo-op  •  Add friend", body, 548, 392));
+            body => Dialog("MCo-op  •  Add friend", body, 548, 392)) { RunGuest = LaunchGuest };
         FriendsMenu.Visibility = Visibility.Visible;
     }
 

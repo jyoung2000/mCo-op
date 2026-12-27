@@ -2,7 +2,7 @@
 
 MCo-op turns a Minecraft Java Edition singleplayer world into a co-op world shared between friends.
 
-**[Friends for Java 26.3](friends/README.md)** uses the Minecraft friend list by default. Choose **Friends** in the launcher to search exact usernames and preview skins. In Minecraft open **Co-op Worlds → Friends** or type `/coop friends`. No directory URL is needed.
+**[Friends for Java 26.3](friends/README.md)** uses the Minecraft friend list by default. With Minecraft running, use **Friends → Add friend** in the launcher to search, preview skins and send invites. Accept from either window. [Pair once](docs/FRIEND-EXCHANGE.md) for activity, join requests and automatic mod downloads. Only run mods from hosts you trust. In Minecraft open **Co-op Worlds → Friends** or type `/coop friends`. No directory URL is needed.
 
 **[Download the Windows x64 launcher](https://github.com/jyoung2000/mCo-op/releases/download/installer-v0.1.10/MCo-op-Installer.exe)** · [Installer release notes](https://github.com/jyoung2000/mCo-op/releases/tag/installer-v0.1.10) · [Manual installation](#manual-installation)
 

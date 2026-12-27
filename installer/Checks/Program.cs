@@ -274,6 +274,7 @@ try
     await ImportChecks.Run(root, Check, Reject);
     await ContentChecks.Run(root, Check);
     DiscoveryChecks.Run(root, Check);
+    await GuestChecks.Run(friend, Dir(root,"guest-library"), Check);
     foreach (var row in Scanner.Scan([matrix]).Plans)
     {
         var jar = row.Removable!;

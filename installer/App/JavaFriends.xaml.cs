@@ -9,6 +9,15 @@ namespace MCoop;
 public partial class JavaFriends : UserControl
 {
     private readonly JavaPlayers players = new();
+    internal Action<Profile,FriendEntry,Activity,Guid>? RunGuest;
+    private string notice = "";
+    private long expires;
+    private void ShowStatus(string message)
+    {
+        notice = message;
+        expires = Environment.TickCount64 + 14000;
+        Status.Text = message;
+    }
     private readonly Action advanced;
     private CancellationTokenSource? lookup;
     internal JavaPlayer? Player { get; private set; }
@@ -40,6 +49,7 @@ public partial class JavaFriends : UserControl
         Instances.SelectedIndex = 0;
         Reset();
         Instances.SelectionChanged += async (_,_) => {
+            expires = 0;
             session = null;
             list = null;
             Reset();
@@ -77,8 +87,14 @@ public partial class JavaFriends : UserControl
         catch (Exception ex) when (ex is not OutOfMemoryException) { local = null; }
         if (version != generation || lifetime.IsCancellationRequested) return;
         bool changed = list?.Account != snapshot?.Account || list?.Ready != snapshot?.Ready;
+        bool redraw = changed || list == null || snapshot == null || list.Message != snapshot.Message
+            || !list.Rows.SequenceEqual(snapshot.Rows)
+            || !(list.Activity ?? []).SequenceEqual(snapshot.Activity ?? [])
+            || (expires != 0 && Environment.TickCount64 >= expires);
         session = local;
         list = snapshot;
+        if (!redraw) return;
+        if (changed || Environment.TickCount64 >= expires) expires = 0;
         if (changed && lookup == null)
             Feedback.Text = Player == null ? Prompt() : Connected ? "Check the name and skin." : "Start Minecraft to invite.";
         Draw();
@@ -105,6 +121,7 @@ public partial class JavaFriends : UserControl
         int total = list!.Rows.Count(r => r.Relation == "friend");
         int online = list.Rows.Count(r => r.Relation == "friend" && r.State == "online");
         Status.Text = $"{online} online   •   {total} {(total == 1 ? "friend" : "friends")}";
+        if (Environment.TickCount64 < expires) Status.Text = notice;
         var requests = list.Rows.Where(r => r.Relation == "incoming").ToArray();
         Note.Text = requests.Length == 0 ? "No pending invites" : $"Invites ({requests.Length})";
         foreach (var row in requests.Concat(list.Rows.Where(r => r.Relation == "friend")
@@ -122,10 +139,8 @@ public partial class JavaFriends : UserControl
             }
             else
             {
-                var state = new TextBlock { Text = row.State == "online" ? "Online" : "Offline",
-                    Foreground = row.State == "online" ? System.Windows.Media.Brushes.LightGreen : System.Windows.Media.Brushes.LightGray };
-                DockPanel.SetDock(state, Dock.Right);
-                line.Children.Add(state);
+                DrawFriend(row, list.Activity?.FirstOrDefault(a => a.Id == row.Id));
+                continue;
             }
             line.Children.Add(new TextBlock { Text = row.Name, VerticalAlignment = VerticalAlignment.Center,
                 Foreground = System.Windows.Media.Brushes.White });
@@ -162,7 +177,7 @@ public partial class JavaFriends : UserControl
             Query.IsEnabled = Instances.IsEnabled = true;
             Lookup.IsEnabled = Query.Text.Trim().Length > 0;
             Draw();
-            if (incoming != null || popup == null) Status.Text = Feedback.Text;
+            if (incoming != null || popup == null) ShowStatus(Feedback.Text);
         }
     }
 

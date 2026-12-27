@@ -7,7 +7,10 @@ using System.Text.Json;
 namespace MCoop;
 
 public sealed record FriendEntry(Guid Id, string Name, string Relation, string State);
-public sealed record FriendList(string User, Guid Account, string Message, bool Ready, FriendEntry[] Rows);
+public sealed record Activity(Guid Id, string State, string Pack, string Loader, string Session, bool Asks,
+    string Progress, string Ready, string Hash);
+public sealed record FriendList(string User, Guid Account, string Message, bool Ready, FriendEntry[] Rows,
+    Activity[]? Activity = null);
 
 public sealed class LocalFriends
 {
@@ -47,7 +50,11 @@ public sealed class LocalFriends
         => entry.Relation == "incoming" ? Send("accept", account, new(entry.Id, entry.Name), token)
             : throw new InvalidOperationException("Invitation no longer available.");
 
-    private async Task<FriendList> Send(string op, Guid? account, JavaPlayer? target, CancellationToken token)
+    public Task<FriendList> Action(Guid account, FriendEntry entry, string op, string value, CancellationToken token)
+        => entry.Relation == "friend" ? Send(op, account, new(entry.Id, entry.Name), token, value)
+            : throw new InvalidOperationException("Friend unavailable.");
+
+    private async Task<FriendList> Send(string op, Guid? account, JavaPlayer? target, CancellationToken token, string? value = null)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
         timeout.CancelAfter(TimeSpan.FromSeconds(op == "list" ? 4 : 24));
@@ -56,7 +63,7 @@ public sealed class LocalFriends
         await client.ConnectAsync(IPAddress.Loopback, endpoint.Port, ct);
         using var stream = client.GetStream();
         byte[] data = JsonSerializer.SerializeToUtf8Bytes(new {
-            key = endpoint.Key, op, account, name = target?.Name, id = target?.Id
+            key = endpoint.Key, op, account, name = target?.Name, id = target?.Id, value
         });
         var length = new byte[4];
         BinaryPrimitives.WriteInt32BigEndian(length, data.Length);
