@@ -701,3 +701,5 @@ These checks used local development clients. Public relays, a full milestone swe
 
 ## Launcher 0.1.12 - shared settings and appearance
 Windows x64 installer/build.ps1 passed 512 disposable checks including modern and legacy key translation, overrides, lock handling, backups and shader fixtures. The packaged EXE traversed all four sections, retained 90 degree FOV across scope changes, switched texture state, opened live Iris and texture catalogs and returned to instances. Checked 800 x 585 layout and simulated Friends pack cards. No live shader rendering or two-account test.
+
+[Windows CI](https://github.com/jyoung2000/mCo-op/actions/runs/52071133717) passed, including first-run navigation and two Java windows. Verified the 800 x 585 Friends view with simulated players. Published installer SHA-256 D740E4C23D0826D1293A3873B186C73D137BD23F7BAF9FCF9F9BEE566E46EB28 matched GitHub. Both direct links returned 200. The 0.1.11 updater offered 0.1.12 and MCo-op 0.1.7 with matching hashes. The new updater checked all five live mod files and offered no further installer update.

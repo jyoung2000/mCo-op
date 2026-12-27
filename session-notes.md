@@ -829,3 +829,5 @@ Published v0.1.7 and installer-v0.1.11. GitHub Actions and updater compatibility
 ## Launcher 0.1.12 - Tweaks
 Approved opt-in local preset, version overrides, per-instance backups and confirmed shader loader installation. Changes are in installer/App (TweakPage, MenuArt, MainWindow, Friends and ContentBrowser), Engine (Tweaks and content validation), Checks and release metadata. Mod stays at 0.1.7.
 26.3 source inspected before implementing option mappings. KeyMapping has `public String getName()` and `public String saveString()` returning the key name for persistence. Options uses `access.process("key_" + keyMapping.getName(), currentValue)`, `access.process("mouseSensitivity", this.sensitivity)`, FOV encoded as (degrees - 70) / 40.0 and JSON resource pack names. 1.12.2 GameSettings uses numeric key codes and swapHands. Verified Iris and Oculus shaderPack and enableShaders configuration names.
+
+Published installer-v0.1.12 from 6298440 after Windows CI 52071133717. Prior launcher 0.1.11 offers 0.1.12 and mod 0.1.7. Next live checks are in-game rendering and paired accounts.
