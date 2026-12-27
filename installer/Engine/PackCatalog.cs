@@ -51,7 +51,7 @@ public sealed partial class PackCatalog
         for (int i=0;i<6;i++)
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, uri);
-            request.Headers.UserAgent.ParseAdd("MCo-op-Launcher/0.1.14 (+https://github.com/jyoung2000/mCo-op)");
+            request.Headers.UserAgent.ParseAdd("MCo-op-Launcher/0.1.15 (+https://github.com/jyoung2000/mCo-op)");
             using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, deadline.Token);
             if ((int)response.StatusCode is >= 300 and < 400 && response.Headers.Location is {} next)
             {
@@ -112,6 +112,11 @@ public sealed partial class PackCatalog
         }
         if (source != Ftb) throw new ArgumentException("Unknown provider");
         var hits = await Json(FtbUrl + (q=="" ? "/popular/installs/15" : "/search/20?term="+q),token);
+        return await FtbResults(hits,token);
+    }
+
+    private async Task<List<Pack>> FtbResults(JsonElement hits,CancellationToken token)
+    {
         if (!hits.TryGetProperty("packs",out var ids)) return [];
         using var gate = new SemaphoreSlim(4);
         var results = await Task.WhenAll(ids.EnumerateArray().Take(20).Select(async id =>

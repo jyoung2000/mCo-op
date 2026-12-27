@@ -839,3 +839,6 @@ Local launcher 0.1.13. Added PackGallery, extended ContentBrowser, ContentCatalo
 Launcher 0.1.14 local. User selected all three checkbox scopes. Updated library and bulk filtering, Custom creation, Tweaks and ContentBrowser, release labels, compatibility lookup, tests and Windows build metadata. Uses the existing per-version preset and Modrinth APIs. One reference profile per game for downloads, separate loader instances for creation. No game code or publishing. Next test rendering in game.
 
 Published installer-v0.1.14 from 77d53b5 to jyoung2000/mCo-op. Updated release links and user guides. Windows CI and live updater passed. No change to the bundled Java 26.3 mod 0.1.7.
+
+## Unified launcher search - 0.1.15
+Local Windows launcher 0.1.15, unified search. Updated PackCatalog, ContentCatalog, PackProviders, UnifiedSearch, both WPF browsers, SearchResults, library Enter handling, installer docs, release metadata and catalog checks. Reuses existing catalog endpoints, web views and loader validation. No Java changes. Next step on release request is Windows CI and publishing.

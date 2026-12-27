@@ -79,6 +79,10 @@ internal static class ContentChecks
             throw new Exception("Unsafe content operation was accepted.");
         }
         var mr=(await catalog.SearchContent(main,ContentKind.Mod,PackCatalog.MR,"Demo",ct)).Single();
+        CatalogPage? combined=null;
+        await catalog.SearchAcross("Demo",page=>combined=page,ct,main);
+        check(combined is {Items.Length:2} && combined.Items.Any(x=>x.Source==PackCatalog.Curse)
+            && combined.Items.Any(x=>x.Source==PackCatalog.MR),"Combined native mod search");
         var gallery=await catalog.Gallery(mr,ct);
         check(gallery.Count==2 && gallery[0].Small.EndsWith("/1.jpg"),"Featured screenshot first, external and unrelated images excluded");
         await Denied(()=>catalog.Gallery(mr,new CancellationToken(true)));

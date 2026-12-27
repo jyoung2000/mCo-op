@@ -9,7 +9,8 @@ internal static class PackChecks
 {
     private sealed class Provider : HttpMessageHandler
     {
-        internal bool Corrupt;
+        internal bool Corrupt,TechnicDown;
+        internal int IndexCalls;
         private static readonly byte[] FileBytes = [1,2,3];
         private readonly byte[] archive;
         internal Provider()
@@ -45,6 +46,8 @@ internal static class PackChecks
             var targets = new[] { new { name = "minecraft", version = "1.21.1", type = "game" },
                                   new { name = "neoforge", version = "21.1.222", type = "modloader" } };
             const string ftb = "/v1/modpacks/public/modpack";
+            if(request.RequestUri!.AbsolutePath==ftb+"/search/20") Interlocked.Increment(ref IndexCalls);
+            if(TechnicDown && request.RequestUri.AbsolutePath=="/search") throw new HttpRequestException("Offline");
             object data = request.RequestUri!.AbsolutePath switch
             {
                 "/v2/search" => new { hits = new[] { new { project_id = "abc", title = "Demo" } } },
@@ -55,7 +58,9 @@ internal static class PackChecks
                         size = archive.Length, hashes = new { sha512 = Convert.ToHexString(SHA512.HashData(archive)) } } } } },
                 "/pack" => archive,
                 "/blob" => Corrupt ? new byte[] { 1, 2, 4 } : FileBytes,
-                ftb+"/search/20" => new { packs = new[] { 7 } },
+                ftb+"/search/20" => new { packs = new[] { 7 }, curseforge=new[]{7} },
+                "/v1/modpacks/public/curseforge/7"=>new { status="success",type="modpack",id=7,name="Demo pack" },
+                "/search"=>new { modpacks=new[]{new {slug="abc",name="Demo"},new {slug="abc",name="Demo"}} },
                 ftb+"/7" => new { id = 7, status = "success", name = "Test pack", art = Array.Empty<object>(),
                                    versions = new[] { new { id = 42, name = "r2", targets } } },
                 ftb+"/7/42" => new { id = 42, targets, files = new object[] {
@@ -76,6 +81,19 @@ internal static class PackChecks
         using var http = new HttpClient(handler);
         var catalog = new PackCatalog(http);
         var ct = CancellationToken.None;
+        CatalogPage? page=null;
+        await catalog.SearchAcross("Demo",p=>page=p,ct);
+        check(page is {Items.Length:4,Pending.Length:0,Failed.Length:0} && page.Items.Select(p=>p.Source).Distinct().Count()==4 &&
+            page.Items.Take(2).All(p=>p.Name=="Demo") && handler.IndexCalls==1,"All pack sources, exact matches, scoped IDs and one shared index");
+        handler.TechnicDown=true;
+        await catalog.SearchAcross("Demo",p=>page=p,ct);
+        check(page is {Items.Length:3} && page.Failed.SequenceEqual([PackCatalog.Technic]),"One provider outage retains the other catalogs");
+        handler.TechnicDown=false;
+        int calls=handler.IndexCalls;
+        await catalog.SearchAcross("https://modrinth.com/modpack/abc",p=>page=p,ct);
+        check(page is {Items.Length:1} && page.Items[0].Source==PackCatalog.MR && handler.IndexCalls==calls,"Links bypass unrelated providers");
+        try { await catalog.SearchAcross("Demo",_=>throw new Exception("Stale results"),new CancellationToken(true)); throw new Exception("Search ignored cancellation"); }
+        catch(OperationCanceledException) { check(true,"Cancelled search cannot publish"); }
         foreach (var source in new[] { PackCatalog.MR, PackCatalog.Ftb })
         {
             var result = (await catalog.Search(source,"Demo",ct)).Single();

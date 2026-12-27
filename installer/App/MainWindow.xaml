@@ -110,9 +110,9 @@
        <DockPanel Margin="0,10,0,0">
         <Button Content="Clear" DockPanel.Dock="Right" Background="#39474E" Margin="6,0,0,0" Height="38" Click="ClearProfileSearch" Padding="10,2" AutomationProperties.Name="Clear profile search"/>
         <Grid>
-         <TextBox Name="ProfileSearch" KeyDown="ProfileSearchKey" ToolTip="Find an instance, or paste a modpack link and press Enter" Background="#0C1116" Foreground="#FFFBEF" CaretBrush="White" VerticalContentAlignment="Center" BorderBrush="#50616B" BorderThickness="2" Padding="34,3,9,3" TextChanged="SearchProfiles" AutomationProperties.Name="Search profiles"/>
+         <TextBox Name="ProfileSearch" KeyDown="ProfileSearchKey" ToolTip="Filter local instances as you type. Press Enter to search online modpack catalogs or open a modpack link." Background="#0C1116" Foreground="#FFFBEF" CaretBrush="White" VerticalContentAlignment="Center" BorderBrush="#50616B" BorderThickness="2" Padding="34,3,9,3" TextChanged="SearchProfiles" AutomationProperties.Name="Search profiles"/>
          <Path IsHitTestVisible="False" Stroke="#A5BFC5" StrokeThickness="2" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="12,0" Data="M0,0 H10 V10 H0 Z M10,10 L16,16"/>
-         <TextBlock Text="Search instances or paste a modpack link…" IsHitTestVisible="False" VerticalAlignment="Center" Margin="39,0,4,0" Foreground="#98ADB9">
+         <TextBlock Text="Find instances • Enter searches modpacks…" IsHitTestVisible="False" VerticalAlignment="Center" Margin="39,0,4,0" Foreground="#98ADB9">
           <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers>
            <DataTrigger Binding="{Binding Text, ElementName=ProfileSearch}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger>
           </Style.Triggers></Style></TextBlock.Style>

@@ -50,7 +50,7 @@ public partial class PackBrowser : UserControl
 {
     private readonly PackCatalog catalog = new();
     private readonly SemaphoreSlim artwork = new(4);
-    private string provider = PackCatalog.MR;
+    private string provider = PackCatalog.AllSources;
     private CancellationTokenSource search = new(), details = new();
     private CancellationTokenSource? operation;
     private List<PackBuild> builds = [];
@@ -90,7 +90,7 @@ public partial class PackBrowser : UserControl
     }
     private async void ProviderClick(object sender,RoutedEventArgs e)
     {
-        provider = sender == Feed ? PackCatalog.Ftb : sender == Curse ? PackCatalog.Curse :
+        provider = sender == Every ? PackCatalog.AllSources : sender == Feed ? PackCatalog.Ftb : sender == Curse ? PackCatalog.Curse :
             sender == Tech ? PackCatalog.Technic : PackCatalog.MR;
         if (PackCatalog.LooksLikeLink(Term.Text)) Term.Clear();
         await Fetch();
@@ -102,6 +102,7 @@ public partial class PackBrowser : UserControl
     }
     private void Highlight()
     {
+        Every.Background=provider==PackCatalog.AllSources?Brushes.SeaGreen:Brushes.DimGray;
         Modrinth.Background=provider==PackCatalog.MR?Brushes.DarkOliveGreen:Brushes.DimGray;
         Feed.Background=provider==PackCatalog.Ftb?Brushes.DarkOliveGreen:Brushes.DimGray;
         Curse.Background=provider==PackCatalog.Curse?Brushes.DarkOliveGreen:Brushes.DimGray;
@@ -119,6 +120,7 @@ public partial class PackBrowser : UserControl
         selection=null;
         PackWarning.Text="";
         UseRuntime.Visibility=Visibility.Collapsed;
+        Counts.Text="";
         Listing.ItemsSource=null;
         Install.IsEnabled=Versions.IsEnabled=false;
         Chosen.Text="Choose a modpack";
@@ -129,14 +131,16 @@ public partial class PackBrowser : UserControl
         State(link?"Checking the modpack link…":$"Searching {provider}…",true);
         try
         {
-            var packs=await catalog.Search(provider,Term.Text,token);
-            if (token.IsCancellationRequested) return;
-            if (link && packs.Count!=0) { provider=packs[0].Source; Highlight(); }
-            var rows=packs.Select(p=>new CatalogResult(p)).ToArray();
-            Listing.ItemsSource=rows;
-            State(rows.Length==0?"No compatible results. Try another search or provider.":$"{rows.Length} results  •  {provider}");
-            foreach (var row in rows) _=row.LoadArt(catalog,artwork,token);
-            if (rows.Length>0) Listing.SelectedIndex=0;
+            var results=new SearchResults(Listing,Counts,catalog,artwork,token);
+            if(provider==PackCatalog.AllSources)
+                await catalog.SearchAcross(Term.Text,results.Show,token);
+            else
+            {
+                var packs=await catalog.Search(provider,Term.Text,token);
+                results.Show(new(packs.ToArray(),[],[]));
+            }
+            if(!token.IsCancellationRequested && Listing.Items.Count==0)
+                State("No results. Try another search or provider.");
         }
         catch (Exception ex) { if (!token.IsCancellationRequested) State(link?$"Could not open the pack link. {ex.Message}":$"Could not search {provider}. {ex.Message}"); }
     }
@@ -252,16 +256,16 @@ public partial class MainWindow
 {
     private async void ProfileSearchKey(object sender,KeyEventArgs e)
     {
-        if (e.Key!=Key.Enter || !PackCatalog.LooksLikeLink(ProfileSearch.Text)) return;
+        if (e.Key!=Key.Enter || string.IsNullOrWhiteSpace(ProfileSearch.Text)) return;
         e.Handled=true;
-        await ShowPacks(true);
+        await ShowPacks(PackCatalog.LooksLikeLink(ProfileSearch.Text),true);
     }
-    private async Task ShowPacks(bool linkMode)
+    private async Task ShowPacks(bool linkMode,bool useQuery=false)
     {
         if (installing || launching || scanning!=null) return;
         bool link=PackCatalog.LooksLikeLink(ProfileSearch.Text);
-        var browser=new PackBrowser(link?ProfileSearch.Text.Trim():"",linkMode);
-        var window=Dialog("MCo-op  •  Modpacks",browser,930,675);
+        var browser=new PackBrowser(link || useQuery?ProfileSearch.Text.Trim():"",linkMode);
+        var window=Dialog("MCo-op  •  Modpacks",browser,965,725);
         window.MinWidth=770;
         window.Width=Math.Max(770,Math.Min(window.Width,SystemParameters.WorkArea.Width-16));
         window.ShowDialog();

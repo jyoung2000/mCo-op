@@ -70,14 +70,14 @@ public sealed partial class PackCatalog
         return new($"https://modrinth.com/{ProjectType(kind)}s?q={Escape(term)}");
     }
 
-    public async Task<List<Pack>> SearchContent(Profile profile,ContentKind kind,string source,string term,CancellationToken ct)
+    public async Task<List<Pack>> SearchContent(Profile profile,ContentKind kind,string source,string term,CancellationToken ct,Profile[]? loaders=null)
     {
         if (kind==ContentKind.Mod && profile.Loader=="Vanilla") return [];
         string q=Escape(term.Trim());
         if (source==MR)
         {
             var facets=new List<string[]> { new[] { "project_type:"+ProjectType(kind) }, new[] { "versions:"+profile.Game } };
-            if (kind==ContentKind.Mod) facets.Add(["categories:"+Loader(profile)]);
+            if (kind==ContentKind.Mod) facets.Add((loaders??[profile]).Select(p=>"categories:"+Loader(p)).Distinct().ToArray());
             var data=await Json($"{ModrinthUrl}/search?query={q}&limit=40&facets={Escape(JsonSerializer.Serialize(facets))}",ct);
             return ArrayOf(data,"hits").Where(x=>Text(x,"project_type")==ProjectType(kind) &&
                     Text(x,"client_side")!="unsupported" && TechKey(Text(x,"project_id")))

@@ -19,21 +19,27 @@
    <Button Name="Shaders" Content="Shaders" Click="KindClick" Margin="2,0,2,0"/>
    <Button Name="Packs" Content="Resource packs" Click="KindClick" Margin="4,0,0,0"/>
   </UniformGrid>
-  <DockPanel Grid.Row="2" Margin="0,10,0,12" Name="Sources">
-   <Button Name="Mr" Content="Modrinth" Click="SourceClick" Padding="8,3" Margin="0,0,4,0"/>
-   <Button Name="Cf" Content="CurseForge" Click="SourceClick" Padding="8,3" Margin="0,0,4,0"/>
-   <Button Name="Pm" Content="Planet Minecraft" Click="SourceClick" Padding="8,3" Margin="0,0,10,0"/>
+  <StackPanel Grid.Row="2" Margin="0,9,0,8" Name="Sources">
+   <DockPanel>
    <Button DockPanel.Dock="Right" Content="Search" Click="SearchClick" AutomationProperties.Name="Search content" Background="#416998" Margin="6,0,0,0"/>
    <Grid>
     <TextBox Name="Query" AutomationProperties.Name="Content search" MaxLength="120" KeyDown="QueryKey" Padding="9,4" FontSize="15"
        Background="#16151A" Foreground="#FFF8EC" BorderBrush="#66646F" BorderThickness="2" CaretBrush="White" VerticalContentAlignment="Center"/>
-    <TextBlock IsHitTestVisible="False" VerticalAlignment="Center" Margin="12,0" Text="Search by name…" Foreground="#BABBC8">
+    <TextBlock IsHitTestVisible="False" VerticalAlignment="Center" Margin="12,0" Text="Search by name across sources…" Foreground="#BABBC8">
      <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers>
       <DataTrigger Binding="{Binding Text, ElementName=Query}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger>
      </Style.Triggers></Style></TextBlock.Style>
     </TextBlock>
    </Grid>
-  </DockPanel>
+   </DockPanel>
+   <UniformGrid Columns="4" Margin="0,6,0,0">
+    <Button Name="Every" Content="All sources" Click="SourceClick" Padding="6,3" Margin="0,0,4,0"/>
+   <Button Name="Mr" Content="Modrinth" Click="SourceClick" Padding="8,3" Margin="0,0,4,0"/>
+   <Button Name="Cf" Content="CurseForge" Click="SourceClick" Padding="8,3" Margin="0,0,4,0"/>
+   <Button Name="Pm" Content="Planet Minecraft" Click="SourceClick" Padding="8,3" Margin="0"/>
+   </UniformGrid>
+   <TextBlock Name="Counts" Foreground="#ABD7BD" FontSize="13" TextTrimming="CharacterEllipsis" Margin="2,4,0,0"/>
+  </StackPanel>
   <Grid Grid.Row="3" Name="Native">
    <Grid.ColumnDefinitions><ColumnDefinition Width="5*"/><ColumnDefinition Width="4*" MinWidth="310"/></Grid.ColumnDefinitions>
    <ListBox Name="Listing" AutomationProperties.Name="Content results" Style="{StaticResource CatalogRows}" SelectionChanged="Pick"/>

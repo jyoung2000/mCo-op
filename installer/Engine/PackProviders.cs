@@ -16,14 +16,14 @@ public sealed partial class PackCatalog
         return CurseSummary(x);
     }
 
-    private async Task<List<Pack>> SearchCurse(string query,CancellationToken token)
+    private async Task<List<Pack>> SearchCurse(string query,CancellationToken token,JsonElement? index=null)
     {
         if (query.Length==0)
         {
             var page=await Json("https://api.modpacks.ch/public/curseforge/browse/popular",token);
             return page.GetProperty("packs").EnumerateArray().Where(x=>Number(x,"id")>0).Take(32).Select(CurseSummary).ToList();
         }
-        var found=await Json($"{FtbUrl}/search/20?term={query}",token);
+        var found=index??await Json($"{FtbUrl}/search/20?term={query}",token);
         if (!found.TryGetProperty("curseforge",out var ids)) return [];
         using var gate=new SemaphoreSlim(5);
         var results=await Task.WhenAll(ids.EnumerateArray().Take(20).Select(async id=>
