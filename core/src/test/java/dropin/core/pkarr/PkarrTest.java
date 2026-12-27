@@ -42,6 +42,12 @@ class PkarrTest {
         assertTrue(sender.read(110).isEmpty() && receiver.read(191).isEmpty());
         assertTrue(new FriendLink(FriendLink.issue(a,b), b,a,relay).read(110).isEmpty());
         assertArrayEquals(sender.transfer(true, world).enc(), receiver.transfer(false, world).enc());
+        var pack = new FriendLink.Pack("Modrinth","project1","Summer 2.4","0.20.1");
+        var withPack = new FriendLink.Activity(101,world,"coop","private.e4mc.link","Alpine",
+                "fabric","b".repeat(64),"",0,pack);
+        sender.publish(withPack);
+        assertEquals(withPack, receiver.read(110).orElseThrow());
+        assertTrue(!new FriendLink.Pack("Modrinth","../no","1","0.20.1").valid());
         assertThrows(IOException.class, () -> sender.publish(new FriendLink.Activity(100, world, "coop",
                 "127.0.0.1", "Pack", "Fabric", "", "", 0)));
     }

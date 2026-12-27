@@ -14,12 +14,25 @@ public final class FriendLink {
     private final UUID self, peer;
     private final PkarrRendezvous out, in;
 
+    public record Pack(String provider, String project, String version, String loader) {
+        public boolean valid() {
+            return Set.of("Modrinth","CurseForge","Feed The Beast","Technic").contains(provider)
+                    && project.matches("[A-Za-z0-9_-]{1,32}") && version.matches("[^\\p{Cntrl}]{1,64}")
+                    && loader.matches("[A-Za-z0-9._+-]{1,32}");
+        }
+    }
+
     public record Activity(long time, String session, String state, String address, String pack,
-                           String loader, String mods, String request, long until) {
+                           String loader, String mods, String request, long until, Pack release) {
+        public Activity(long time, String session, String state, String address, String pack,
+                        String loader, String mods, String request, long until) {
+            this(time,session,state,address,pack,loader,mods,request,until,null);
+        }
         public boolean live(long now) {
             return time >= now - 90 && time <= now + 10 && session != null && session.matches("[a-f0-9-]{36}")
                     && Set.of("menu","playing","solo","coop").contains(state) && pack.length() <= 64
                     && pack.chars().noneMatch(Character::isISOControl)
+                    && (release == null || release.valid())
                     && loader.matches("(?i)fabric|neoforge") && mods.matches("[0-9a-f]{64}|")
                     && ("coop".equals(state) ? address.length() <= 180 &&
                        address.matches("(?:[a-z0-9-]{1,63}\\.){1,3}e4mc\\.link") : address.isEmpty())
@@ -59,7 +72,12 @@ public final class FriendLink {
 
     public void publish(Activity activity) throws IOException {
         if (!activity.live(activity.time())) throw new IOException("Invalid friend activity");
-        out.publishText(JSON.toJson(activity));
+        String json = JSON.toJson(activity);
+        if (json.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 630) {
+            json = JSON.toJson(new Activity(activity.time,activity.session,activity.state,activity.address,
+                    "Custom mods",activity.loader,activity.mods,activity.request,activity.until));
+        }
+        out.publishText(json);
     }
 
     public Optional<Activity> read(long now) throws IOException {

@@ -17,7 +17,7 @@ import java.util.concurrent.*;
 
 final class PairedFriends {
     record View(UUID id, String state, String pack, String loader, String session, boolean asks,
-                String progress, String ready, String hash) {}
+                String progress, String ready, String hash, FriendLink.Pack release, String game) {}
     private static final Map<UUID, Pair> pairs = new HashMap<>();
     private static final ExecutorService pool = Executors.newFixedThreadPool(6, Thread.ofPlatform().daemon().factory());
     private static final class Relay {
@@ -41,6 +41,7 @@ final class PairedFriends {
     private static Path folder;
     private static UUID account;
     private static String pack = "Minecraft 26.3";
+    private static FriendLink.Pack release;
     private static ModManifest local;
     private static boolean scanning;
     private static long now() { return System.currentTimeMillis()/1000; }
@@ -83,16 +84,24 @@ final class PairedFriends {
                 try {
                     var manifest = new ModManifest(WorldPolicy.localMods());
                     manifest.validate(WorldPolicy.limits());
-                    String name = "Minecraft 26.3 • " + manifest.files().size() + " mods";
+                    String name = "Custom • " + manifest.files().size() + " mods";
+                    FriendLink.Pack found = null;
                     try {
                         if (Files.size(info) < 16384) {
                             var data = JsonParser.parseString(Files.readString(info)).getAsJsonObject();
-                            String title = data.get("pack").getAsString() + " " + data.get("version").getAsString();
-                            if (title.matches("[\\p{L}\\p{N} ._+()'-]{1,48}")) name = title;
+                            String title = data.get("pack").getAsString().strip();
+                            var candidate = new FriendLink.Pack(data.get("provider").getAsString(),
+                                    data.get("project").getAsString(),data.get("version").getAsString(),
+                                    data.get("loader").getAsString());
+                            if (candidate.valid() && !title.isEmpty() && title.chars().noneMatch(Character::isISOControl)) {
+                                name = title.length() <= 64 ? title : title.substring(0,61) + "…";
+                                found = candidate;
+                            }
                         }
                     } catch (Exception ignored) { }
                     String display = name;
-                    mc.execute(() -> { local = manifest; pack = display; });
+                    var source = found;
+                    mc.execute(() -> { local = manifest; pack = display; release = source; });
                 } catch (Exception failed) { mc.execute(() -> Friends.notice("Cannot verify the mods folder.")); }
             });
         }
@@ -113,7 +122,7 @@ final class PairedFriends {
             if (pair.busy || time < pair.next) continue;
             if (time >= pair.until) { pair.request = ""; pair.until = 0; }
             var send = new Activity(time,world(),state,address,pack,WorldPolicy.loader(),
-                    local == null ? "" : local.hash(),pair.request,pair.until);
+                    local == null ? "" : local.hash(),pair.request,pair.until,release);
             var old = pair.sent;
             boolean update = old == null || time - old.time() >= 40 || !old.session().equals(world())
                     || !old.state().equals(state) || !old.address().equals(address)
@@ -150,7 +159,7 @@ final class PairedFriends {
             result.add(new View(id, a == null ? "paired" : a.state(), a == null ? "" : a.pack(),
                     a == null ? "" : a.loader(), a == null ? "" : a.session(),
                     a != null && a.asks(world(), now()) && Friends.HOST.solo() && !p.accepted.equals(world()),
-                    p.progress,p.ready,a == null ? "" : a.mods()));
+                    p.progress,p.ready,a == null ? "" : a.mods(),a == null ? null : a.release(),"26.3"));
         });
         return result;
     }

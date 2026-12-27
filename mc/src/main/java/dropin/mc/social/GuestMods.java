@@ -124,7 +124,7 @@ public final class GuestMods {
             manifest.validate(WorldPolicy.limits());
             if (!manifest.hash().equals(activity.mods())) throw new IOException("Host mods changed. Refresh Friends.");
             var store = WorldPolicy.store();
-            var api = new ModrinthClient(ModrinthClient.PRODUCTION,"MCo-op/0.1.6",Duration.ofSeconds(10));
+            var api = new ModrinthClient(ModrinthClient.PRODUCTION,"MCo-op/0.1.7",Duration.ofSeconds(10));
             Map<String,ModrinthClient.Hit> hits;
             try {
                 hits = api.lookup(manifest.files().stream().map(ModManifest.Entry::sha512)
