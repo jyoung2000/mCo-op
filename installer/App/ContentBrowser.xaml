@@ -38,6 +38,7 @@
    <Button Name="Cf" Content="CurseForge" Click="SourceClick" Padding="8,3" Margin="0,0,4,0"/>
    <Button Name="Pm" Content="Planet Minecraft" Click="SourceClick" Padding="8,3" Margin="0"/>
    </UniformGrid>
+   <ContentControl Name="FilterHost"/>
    <TextBlock Name="Counts" Foreground="#ABD7BD" FontSize="13" TextTrimming="CharacterEllipsis" Margin="2,4,0,0"/>
   </StackPanel>
   <Grid Grid.Row="3" Name="Native">

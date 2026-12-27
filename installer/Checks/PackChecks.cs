@@ -85,6 +85,26 @@ internal static class PackChecks
         await catalog.SearchAcross("Demo",p=>page=p,ct);
         check(page is {Items.Length:4,Pending.Length:0,Failed.Length:0} && page.Items.Select(p=>p.Source).Distinct().Count()==4 &&
             page.Items.Take(2).All(p=>p.Name=="Demo") && handler.IndexCalls==1,"All pack sources, exact matches, scoped IDs and one shared index");
+        var before=handler.IndexCalls;
+        await catalog.SearchAcross("Demo",p=>page=p,ct,includedSources:[PackCatalog.Technic,PackCatalog.MR]);
+        check(page is {Items.Length:2} && handler.IndexCalls==before &&
+            page.Items.All(p=>p.Source is PackCatalog.MR or PackCatalog.Technic),"Only checked sources receive the query");
+        await catalog.SearchAcross("Demo",p=>page=p,ct,includedSources:[]);
+        check(page is {Items.Length:0,Pending.Length:0} && handler.IndexCalls==before,"Empty source filter skips provider requests");
+        await catalog.SearchAcross("Demo",p=>page=p,ct,includedSources:[PackCatalog.MR,PackCatalog.Ftb],
+            compatible:async (pack,token)=>(await catalog.Versions(pack,token)).Any(b=>b.Game=="1.21.1" && b.Loader=="NeoForge"));
+        check(page is {Items.Length:1} && page.Items[0].Source==PackCatalog.Ftb,"Filter by Minecraft and loader on the same release");
+        using(var superseded=new CancellationTokenSource())
+        {
+            var final=false;
+            try
+            {
+                await catalog.SearchAcross("Demo",p=>final|=p.Pending.Length==0,superseded.Token,
+                    includedSources:[PackCatalog.MR],compatible:(_,_)=>{superseded.Cancel();return Task.FromResult(true);});
+                throw new Exception("Superseded compatibility check completed");
+            }
+            catch(OperationCanceledException) { check(!final,"Cancelled compatibility checks cannot finalize stale results"); }
+        }
         handler.TechnicDown=true;
         await catalog.SearchAcross("Demo",p=>page=p,ct);
         check(page is {Items.Length:3} && page.Failed.SequenceEqual([PackCatalog.Technic]),"One provider outage retains the other catalogs");

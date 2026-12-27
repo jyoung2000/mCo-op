@@ -32,6 +32,8 @@ internal sealed class SearchResults(ListBox listing, TextBlock summary, PackCata
         if(page.Failed.Length>0) labels.Add("Unavailable  "+string.Join(", ",page.Failed));
         summary.Text=string.Join("   •   ",labels);
         summary.ToolTip=summary.Text;
-        if(rows.Count>0 && listing.SelectedIndex<0) listing.SelectedIndex=0;
+        if(rows.Count>0 && (listing.SelectedIndex<0 ||
+            System.Windows.Input.Keyboard.FocusedElement is TextBox { Name:"Term" or "Query" }))
+            listing.SelectedIndex=0;
     }
 }

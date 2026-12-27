@@ -76,7 +76,7 @@ public sealed partial class PackCatalog
         string q=Escape(term.Trim());
         if (source==MR)
         {
-            var facets=new List<string[]> { new[] { "project_type:"+ProjectType(kind) }, new[] { "versions:"+profile.Game } };
+            var facets=new List<string[]> { new[] { "project_type:"+ProjectType(kind) }, (loaders??[profile]).Select(p=>"versions:"+p.Game).Distinct().ToArray() };
             if (kind==ContentKind.Mod) facets.Add((loaders??[profile]).Select(p=>"categories:"+Loader(p)).Distinct().ToArray());
             var data=await Json($"{ModrinthUrl}/search?query={q}&limit=40&facets={Escape(JsonSerializer.Serialize(facets))}",ct);
             return ArrayOf(data,"hits").Where(x=>Text(x,"project_type")==ProjectType(kind) &&

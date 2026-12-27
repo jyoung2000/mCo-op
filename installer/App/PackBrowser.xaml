@@ -32,6 +32,7 @@
      </TextBlock>
     </Grid>
    </DockPanel>
+   <ContentControl Name="FilterHost"/>
    <TextBlock Name="Counts" Foreground="#ABD7BD" FontSize="13" TextTrimming="CharacterEllipsis" Margin="2,5,0,0"/>
   </StackPanel>
   <Grid Grid.Row="2">

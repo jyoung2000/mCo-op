@@ -57,9 +57,9 @@ public partial class ContentBrowser
         "www.curseforge.com" or "curseforge.com" or "mediafilez.forgecdn.net" or "edge.forgecdn.net" ||
         uri.Host.EndsWith(".planetminecraft.com",StringComparison.Ordinal);
 
-    private async Task Browse(CancellationToken ct,string? background=null)
+    private async Task Browse(CancellationToken ct,string? background=null,string? activeSite=null)
     {
-        var page=PackCatalog.SearchPage(background??source,kind,Query.Text);
+        var page=PackCatalog.SearchPage(background??activeSite??source,kind,Query.Text);
         if(background==null)
         {
             Site.Visibility=Visibility.Visible;
@@ -67,7 +67,7 @@ public partial class ContentBrowser
             searchPage=page;
             SiteName.Text=page.Host;
             WebBack.IsEnabled=false;
-            State("Loading "+source+"…",true);
+            State("Loading "+(activeSite??source)+"…",true);
         }
         try
         {

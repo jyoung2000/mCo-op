@@ -28,7 +28,7 @@ public partial class MainWindow
             var page=new TweakPage(profiles,CloseTweaks,(targets,kind,loader)=>{
                 var profile=targets[0];
                 var browser=new ContentBrowser(profile,Roots,kind,loader) { PackTargets=targets };
-                var window=Dialog("MCo-op  •  "+profile.Name,browser,975,720);
+                var window=Dialog("MCo-op  •  "+profile.Name,browser,985,795);
                 window.Width=Math.Min(window.Width,SystemParameters.WorkArea.Width-16);
                 window.MinWidth=760;
                 window.ShowDialog();

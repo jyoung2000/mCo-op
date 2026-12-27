@@ -24,6 +24,7 @@ internal static class ContentChecks
     {
         internal readonly byte[] Mod=Fabric("sample"), Library=Fabric("samplelib");
         internal bool Corrupt;
+        internal string Facets="";
         private static object Version(string id,string key,byte[] body,string loader="fabric",string game="1.21.1")=>new
         {
             id,project_id=key,game_versions=new[]{game},loaders=new[]{loader},version_type="release",version_number="1.0",
@@ -35,6 +36,7 @@ internal static class ContentChecks
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
+            if(request.RequestUri!.AbsolutePath=="/v2/search") Facets=Uri.UnescapeDataString(request.RequestUri.Query);
             object item=request.RequestUri!.AbsolutePath switch
             {
                 "/v2/search"=>new {hits=new[]{new{project_id="a",project_type="mod",title="Example"}}},
@@ -83,6 +85,11 @@ internal static class ContentChecks
         await catalog.SearchAcross("Demo",page=>combined=page,ct,main);
         check(combined is {Items.Length:2} && combined.Items.Any(x=>x.Source==PackCatalog.Curse)
             && combined.Items.Any(x=>x.Source==PackCatalog.MR),"Combined native mod search");
+        await catalog.SearchAcross("Demo",p=>combined=p,ct,main,ContentKind.Mod,
+            [main,main with {Game="26.3",Loader="NeoForge"}],[PackCatalog.MR]);
+        check(combined is {Items.Length:1} && provider.Facets.Contains("versions:1.21.1") &&
+            provider.Facets.Contains("versions:26.3") && provider.Facets.Contains("categories:fabric") &&
+            provider.Facets.Contains("categories:neoforge"),"Multiple Minecraft and loader facets reach the chosen mod provider");
         var gallery=await catalog.Gallery(mr,ct);
         check(gallery.Count==2 && gallery[0].Small.EndsWith("/1.jpg"),"Featured screenshot first, external and unrelated images excluded");
         await Denied(()=>catalog.Gallery(mr,new CancellationToken(true)));

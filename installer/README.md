@@ -11,13 +11,21 @@ Run [MCo-op Launcher 0.1.15](https://github.com/jyoung2000/mCo-op/releases/downl
 
 **Launch** rechecks the profile and uses your own launcher and account. Standard Prism and MultiMC instances launch by folder ID. Modern Modrinth uses its instance ID and ATLauncher uses the instance name. If prompted, locate your trusted launcher executable. For Minecraft Launcher, CurseForge, older Modrinth profiles or folders without a usable instance ID, choose the displayed profile inside the launcher and press **Play**.
 
+## Live search and filters in 0.1.16
+
+In **Modpacks** and **+ Content**, typing or changing a checkbox refreshes results after a 375 ms pause. Search or Enter runs immediately. Online providers receive your query as you type. Keep private information out of online searches.
+
+Open **Minecraft**, **Loaders** or **Sources** below the search field. Check multiple choices in any group. For example, Minecraft 1.20.1 with Fabric and Forge shows releases for either loader on that game version. **Reset** restores all available choices. Source buttons are shortcuts for one catalog or all catalogs. Direct modpack links resolve against their original provider.
+
+**+ Content** starts on the current game version. Check other installed versions to find releases for eligible instances. When choosing a different target, review the version, loader, instance name and file before confirming. Tweaks downloads keep their chosen destinations. Website tabs use each site's own filters and compatibility information.
+
 ## Search across sources in 0.1.15
 
 Typing in the library filters installed instances locally. Press **Enter** to send the term to online modpack catalogs or open a supported modpack link. Pasted project and version links go to their provider directly. Search terms can be visible to the providers, so keep private codes out of the search field.
 
 - **Modpacks** starts on **All sources**. Modrinth, CurseForge, Feed The Beast and Technic results arrive together. Use the provider buttons to narrow the search. Exact names rank first and different catalogs retain separate release lists. Counts and unavailable sources appear above the results.
 - **+ Content** combines Modrinth and CurseForge mod results. For a submitted search, Planet Minecraft runs in a web tab. Shaders and texture packs use Modrinth galleries with CurseForge and Planet Minecraft web tabs. Web tabs require Edge WebView2 and may ask for site verification. Multi-version installs from Tweaks use the compatible Modrinth files.
-- Mod results include loaders available in eligible instances for the same Minecraft version. The current loader takes priority. Choosing another loader in the release menu targets an existing matching instance. Check the instance name, loader and files in the confirmation before installing. Local imports stay with the original instance.
+- Mod results include loaders available in eligible instances for selected Minecraft versions. The current loader takes priority. Choosing another loader in the release menu targets an existing matching instance. Check the instance name, loader and files in the confirmation before installing. Local imports stay with the original instance.
 
 ## Minecraft version checkboxes in 0.1.14
 
