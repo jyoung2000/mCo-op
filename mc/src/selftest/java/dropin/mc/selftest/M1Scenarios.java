@@ -223,7 +223,14 @@ final class M1Scenarios {
                         require(buttonContaining(screen, label) != null, "no '" + label + "' button");
                     }
                     long plain = screen.children().stream().filter(child -> child instanceof Button).count();
-                    require(plain == 3 + 2 + 1, "the screen has " + plain + " buttons, expected Join, Create, Import, one row, info, Back");
+                    require(plain == 3 + 2 + 1 + 1, "the screen has " + plain + " buttons, expected Join, Create, Import, one row, info, Back, Friends");
+                    Button friends = buttonContaining(screen, "Friends");
+                    require(friends != null, "missing Friends button");
+                    for (GuiEventListener child : screen.children()) {
+                        if (child instanceof AbstractWidget other && other != friends && other.visible) {
+                            require(!overlaps(friends, other), "Friends overlaps " + other.getMessage().getString());
+                        }
+                    }
                     require(screen.roleOf(state.world.worldId()) == CoopWorldsScreen.Role.PLAYER, "a world joined by invite is shown as owned");
                     require(screen.heads(state.world.worldId()).stream().noneMatch(CoopWorldsScreen.Head::online),
                             "a head is shown online while nobody hosts");
@@ -235,7 +242,13 @@ final class M1Scenarios {
                 .action("save a picture", () -> net.minecraft.client.Screenshot.grab(mc.gameDirectory, "dropin-coop-menu.png",
                         mc.gameRenderer.mainRenderTarget(), 1, message -> { }))
                 .step("picture saved", SHORT_TICKS, () -> java.nio.file.Files.isRegularFile(
-                        mc.gameDirectory.toPath().resolve("screenshots").resolve("dropin-coop-menu.png")));
+                        mc.gameDirectory.toPath().resolve("screenshots").resolve("dropin-coop-menu.png")))
+                .action("open Friends", () -> buttonContaining(mc.gui.screen(), "Friends").onPress(new KeyEvent(257, 0, 0)))
+                .step("friend search visible", SHORT_TICKS, () -> mc.gui.screen() instanceof dropin.mc.social.FriendsScreen screen
+                        && buttonContaining(screen, "Search") != null && buttonContaining(screen, "Done") != null)
+                .action("return from Friends", () -> buttonContaining(mc.gui.screen(), "Done").onPress(new KeyEvent(257, 0, 0)))
+                .step("library restored", SHORT_TICKS, () -> mc.gui.screen() instanceof CoopWorldsScreen screen
+                        && buttonContaining(screen, state.world.name()) != null);
     }
 
     private static Button titleButton(Minecraft mc) {

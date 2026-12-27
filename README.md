@@ -2,6 +2,8 @@
 
 MCo-op turns a Minecraft Java Edition singleplayer world into a co-op world shared between friends.
 
+**[Friends preview for Java 26.3](friends/README.md)** adds exact-name search, friend requests, online status and temporary guest hosting. It requires the preview mod and an opt-in self-hosted directory. In game, use **Co-op Worlds → Friends** or type `/coop friends`.
+
 **[Download the Windows x64 installer](https://github.com/jyoung2000/mCo-op/releases/download/installer-v0.1.8/MCo-op-Installer.exe)** · [Installer release notes](https://github.com/jyoung2000/mCo-op/releases/tag/installer-v0.1.8) · [Manual installation](#manual-installation)
 
 Installer **0.1.8** includes **MCo-op 0.1.4 for Minecraft Java 26.3**, the existing 0.1.1 builds for older versions and matching Fabric API builds. Back up important worlds before playing.

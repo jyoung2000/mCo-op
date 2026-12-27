@@ -24,6 +24,9 @@ public class PlayerListBanMixin {
     @Inject(method = "canPlayerLogin", at = @At("HEAD"), cancellable = true)
     private void dropin$policyBan(SocketAddress address, NameAndId nameAndId, CallbackInfoReturnable<Component> cir) {
         Component refusal = HostSync.banMessage(this.server, nameAndId.id());
+        if (refusal == null && dropin.mc.social.Friends.denied(this.server, nameAndId.id())) {
+            refusal = Component.literal("This session is open to verified friends only.");
+        }
         if (refusal != null) {
             cir.setReturnValue(refusal);
         }

@@ -44,6 +44,7 @@ $suites = [ordered]@{
         @{ Id = 'prod-guard'; Unit = @(':core:test', '--tests', 'dropin.core.dev.DevSwitchesTest') }
     )
     m1 = @(
+        @{ Id = 'friends-host'; Scenario = 'friends-host'; Roles = @((New-Role 'solo' 'fabric' 'a')) },
         @{ Id = 'menu'; Scenario = 'menu'; Roles = @((New-Role 'solo' 'fabric' 'a')) },
         @{ Id = 'menu.neoforge'; Scenario = 'menu'; Roles = @((New-Role 'solo' 'neoforge' 'a')) },
         @{ Id = 'import-saves'; Scenario = 'import-saves'; Roles = @((New-Role 'solo' 'fabric' 'a')) },

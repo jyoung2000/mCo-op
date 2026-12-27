@@ -23,6 +23,8 @@
     "defaultRequire": 1
   },
   "client": [
+    "mc.FriendTickMixin",
+    "mc.FriendChatMixin",
     "mc.ClientCommonPacketListenerImplMixin",
     "mc.CommandsMixin",
     "mc.IntegratedServerFocusMixin",

@@ -188,7 +188,10 @@ public class CoopWorldsScreen extends Screen {
         top(K + "button.import", left + 2 * (third + gap), third, () -> this.minecraft.gui.setScreen(new ImportScreen(this)));
 
         results.clear();
-        addRenderableWidget(MenuSearch.field(font, (this.width - listWidth) / 2, 49, listWidth, K + "search.worlds", query, value -> {
+        addRenderableWidget(Button.builder(Component.literal("Friends"), button ->
+                this.minecraft.gui.setScreen(new dropin.mc.social.FriendsScreen(this)))
+                .bounds(left + listWidth - 68, 48, 68, 20).build());
+        addRenderableWidget(MenuSearch.field(font, left, 49, listWidth - 72, K + "search.worlds", query, value -> {
             query = value;
             page = 0;
             layoutResults();

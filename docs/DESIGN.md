@@ -373,6 +373,12 @@ Decided by the owner on 2026-11-17.
 - **Make single-player world.** Writes the save point as a new folder under `saves/` with no `dropin/` folder: an ordinary world, not linked to the co-op world.
 - **Folder buttons** are in the owner's wrench menu (§4.4): backups, mods and datapacks.
 
+### Optional Java friends service (26.3 preview)
+
+The owner approved a self-hosted directory with verified Java identities, exact-name lookup, mutual friendship, friends-only presence and session-only guest access. The client opts in by setting a trusted service origin. Minecraft session verification establishes each UUID. Names are display and lookup values. The directory receives no Minecraft token or world key. Its operator is trusted for friend authorization and can see presence and guest addresses.
+
+The service stores directed friendship requests in SQLite. Reciprocal entries mean acceptance. Presence lasts 35 seconds. A join request expires after 90 seconds and binds to the current session. An accepted request opens the running singleplayer world to mutual friends. It does not run the persistent import flow. Java login must match the current friend UUID list. Disabling unpublishes that temporary server and disconnects guests. The independent persistent world protocol, bans, membership proofs and invite rights remain unchanged. See [setup and commands](../friends/README.md).
+
 ## 5. Build retarget and fork hygiene (M0)
 
 **Today:** compiled against 1.20.2 with Architectury Loom 1.13; `Mirror` reflection covers version differences; the Fabric 26.x jar is made by remapping intermediary→named (`fabric/build.gradle:77-83`); there is a `forge/` module.

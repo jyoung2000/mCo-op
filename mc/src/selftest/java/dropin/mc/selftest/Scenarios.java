@@ -143,6 +143,8 @@ final class Scenarios {
             return perf;
         }
         return switch (key) {
+            case "friends-host:solo" -> soloBase(ctx)
+                    .action("exercise temporary friend hosting", () -> dropin.mc.social.FriendsProbe.run(ctx.mc()));
             case "lan-join:host", "tunnel-join:host" -> joinHost(ctx);
             case "lan-join:joiner", "tunnel-join:joiner" -> joiner(ctx);
             case "status-ping:host" -> pingHost(ctx);
@@ -153,8 +155,7 @@ final class Scenarios {
 
     // ---- host side ------------------------------------------------------------------------------
 
-    /** Creates a flat world from code and publishes it to LAN with cheats on. */
-    private static StepRunner hostBase(Context ctx) {
+    private static StepRunner soloBase(Context ctx) {
         Minecraft mc = ctx.mc();
         return new StepRunner()
                 .action("configure tunnel", () -> {
@@ -182,7 +183,13 @@ final class Scenarios {
                                     .getOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
                             mc.gui.screen());
                 })
-                .step("world loaded", WORLD_TICKS, () -> inWorld(mc) && mc.getSingleplayerServer() != null)
+                .step("world loaded", WORLD_TICKS, () -> inWorld(mc) && mc.getSingleplayerServer() != null);
+    }
+
+    /** Creates a flat world from code and publishes it to LAN with cheats on. */
+    private static StepRunner hostBase(Context ctx) {
+        Minecraft mc = ctx.mc();
+        return soloBase(ctx)
                 .action("force-load probe chunk", () -> {
                     IntegratedServer server = mc.getSingleplayerServer();
                     server.execute(() -> server.getCommands()

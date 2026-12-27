@@ -41,6 +41,10 @@ $mixinConfigs = @($names | Where-Object { $_ -like '*.mixins.json' })
 Report ($mixinConfigs.Count -eq 1) 'one-mixin-config' ($mixinConfigs -join ', ')
 
 $selftest = Count-Under 'dropin/mc/selftest/'
+Report (@($names | Where-Object { $_ -like 'dropin/mc/social/FriendsProbe*.class' }).Count -eq 0) 'no-friends-probe' 'development-only friend hosting test'
+foreach ($file in @('Friends', 'FriendHosting', 'FriendService', 'FriendsScreen')) {
+    Report ($names -ccontains "dropin/mc/social/$file.class") 'friends' $file
+}
 Report ($selftest -eq 0) 'no-selftest-classes' ("$selftest entries under dropin/mc/selftest/")
 
 # Bundled libraries that must be relocated: original package -> relocated package (DESIGN 5).
