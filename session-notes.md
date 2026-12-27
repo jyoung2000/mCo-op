@@ -842,3 +842,5 @@ Published installer-v0.1.14 from 77d53b5 to jyoung2000/mCo-op. Updated release l
 
 ## Unified launcher search - 0.1.15
 Local Windows launcher 0.1.15, unified search. Updated PackCatalog, ContentCatalog, PackProviders, UnifiedSearch, both WPF browsers, SearchResults, library Enter handling, installer docs, release metadata and catalog checks. Reuses existing catalog endpoints, web views and loader validation. No Java changes. Next step on release request is Windows CI and publishing.
+
+Published installer-v0.1.15 from 181fa36 to jyoung2000/mCo-op. Updated download links and unified search guides. Windows CI and live updater passed. Bundled mod stays at 0.1.7 for Java 26.3.
