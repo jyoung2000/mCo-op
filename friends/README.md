@@ -32,8 +32,8 @@ Allow outbound HTTPS to sessionserver.mojang.com and api.minecraftservices.com. 
 
 ## Connect each player
 
-1. Close Minecraft and install the friends preview JAR in the instance's mods folder, replacing the previous MCo-op jar. Keep the normal 26.3 loader dependencies. Use a separate test instance to avoid automatic installer repairs.
-2. Create `config/dropin/friends-url.txt` inside that instance. Put the service origin alone on one line, for example `https://friends.example.org`. Do not put any credentials there.
+1. Close Minecraft and install MCo-op 0.1.5 in the instance's mods folder, replacing the previous MCo-op jar. Keep the normal 26.3 loader dependencies. Use a separate test instance to avoid automatic installer repairs.
+2. In launcher 0.1.9 choose **Friends**, select the instance, enter your server origin and choose **Save server**. For manual setup, create `config/dropin/friends-url.txt` inside that instance. Put the service origin alone on one line, for example `https://friends.example.org`. Do not put any credentials there.
 3. Start the game with a signed-in Java account that allows multiplayer and friends. Choose **Co-op Worlds → Friends**. A successful connection shows **Connected**. Remove the file and restart to opt out.
 4. Search by exact Java name. **Add** sends a request to that UUID. Players who have not configured this service can receive their request when they first connect. Both users must use the service to exchange status or play through Friends.
 5. Accept or decline in Friends. **Ask** requests that someone in singleplayer start sharing. The host sees your name. Accepting starts guest access for **all mutual friends** for this session. Once hosting is ready, leave your own world and select **Join** from the title menu. This never abandons an open world automatically.

@@ -4,7 +4,7 @@ This unsigned build includes MCo-op 0.1.5 for Java 26.3, an instance editor and 
 
 **Friends** is optional. Install or update MCo-op on a 26.3 profile, close the game, then choose **Friends** in the top banner. Select the instance, enter your group's trusted HTTPS server origin and choose **Save server**. In game, open **Co-op Worlds → Friends** or type `/coop friends`. **Turn off** keeps a backup. [Server and privacy guide](https://github.com/jyoung2000/mCo-op/blob/v0.1.5/friends/README.md).
 
-**Before opening** close your games and back up any profiles you care about. This preview automatically installs MCo-op and missing Fabric API dependencies into compatible profiles it discovers, including profiles from other launchers. It skips Vanilla, unsupported or shared directories, disabled copies, profiles with an MCo-op backup folder and games detected as running. The installer checks again after the game closes. To review new installations manually, start `MCo-op-Installer.exe --manual-install`. New packs and new modded instances created here always include MCo-op.
+**Before opening** close your games and back up any profiles you care about. This launcher automatically installs MCo-op and missing Fabric API dependencies into compatible profiles it discovers, including profiles from other launchers. It skips Vanilla, unsupported or shared directories, disabled copies, profiles with an MCo-op backup folder and games detected as running. The installer checks again after the game closes. To review new installations manually, start `MCo-op-Installer.exe --manual-install`. New packs and new modded instances created here always include MCo-op.
 
 1. Extract the artifact ZIP and run **MCo-op-Installer.exe**. The executable contains both runtimes. The accompanying source and notice files are for reference.
 2. Choose **Microsoft sign-in** to open the account panel. On a new setup, select **Add Microsoft account**. Complete Microsoft's verification in your browser or on your phone with an account that owns Minecraft Java Edition. Return with **← Instances**. Never send a sign-in code to another person.
@@ -51,7 +51,7 @@ MCo-op stores its files in `%LOCALAPPDATA%\MCo-op`.
 | Editor | Separate settings and logs for the native instance editor |
 | Runtime | Verified binaries and dependencies, separate from worlds |
 
-Back up your instances before trying this preview. Never share account files. The launcher keeps changed runtime installations under an .old suffix when it repairs them. It leaves profiles from external launchers in their original locations. If you select an external launcher's folder in the creator, that launcher continues to handle sign-in and play.
+Back up your instances before using the launcher. Never share account files. The launcher keeps changed runtime installations under an .old suffix when it repairs them. It leaves profiles from external launchers in their original locations. If you select an external launcher's folder in the creator, that launcher continues to handle sign-in and play.
 
 ## Source and notices
 

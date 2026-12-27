@@ -1,19 +1,19 @@
 # MCo-op Installer for Windows
 
-**Test branch.** See [preview 4](Preview.md) for installer update checks and per-instance mods, shaders and resource packs. The launcher supports Modrinth, CurseForge and Planet Minecraft alongside the modpack browser. On startup the preview installs MCo-op in compatible existing profiles across launchers. Use `--manual-install` to review first-time installs yourself. The following instructions describe stable 0.1.8.
+See the [launcher guide](Preview.md) for installer update checks and per-instance mods, shaders and resource packs. The launcher supports Modrinth, CurseForge and Planet Minecraft alongside the modpack browser. On startup the launcher installs MCo-op in compatible existing profiles across launchers. Use `--manual-install` to review first-time installs yourself.
 
-Run [MCo-op Installer 0.1.8](https://github.com/jyoung2000/mCo-op/releases/download/installer-v0.1.8/MCo-op-Installer.exe) on Windows 10 or 11 x64. It includes the .NET runtime, [MCo-op 0.1.4 for 26.3 and 0.1.1 for older versions](https://github.com/jyoung2000/mCo-op/releases) and matching Fabric API builds. It works offline. The mod itself can download native libraries when first used.
+Run [MCo-op Launcher 0.1.9](https://github.com/jyoung2000/mCo-op/releases/download/installer-v0.1.9/MCo-op-Installer.exe) on Windows 10 or 11 x64. It includes the .NET runtime, [MCo-op 0.1.5 for 26.3 and 0.1.1 for older versions](https://github.com/jyoung2000/mCo-op/releases) and matching Fabric API builds. It works offline. The mod itself can download native libraries when first used.
 
 1. Close Minecraft and back up your worlds. An existing supported modded profile is enough. For vanilla, follow the listed loader requirements in your launcher, start the profile once and rescan after closing Minecraft.
 2. Check the profile, game version, loader, and game directory. Use **Add folder** to browse or paste a path if your profile is missing. A custom location is remembered until the window closes.
-3. Click **Install**. Fabric profiles also get Fabric API when missing. **Installed** counts profiles that pass the game, loader, client menu and dependency checks. **Verified** means the jar also matches the published release.
+3. If prompted, click **Install**. Fabric profiles also get Fabric API when missing. **Installed** counts profiles that pass the game, loader, client menu and dependency checks. **Verified** means the jar also matches the published release.
 4. Profiles with **Launch** appear first in **All** and **Installed**. Click **Launch** and choose **Co-op Worlds** on the title screen. Profiles that need setup appear below the playable ones.
 
 **Launch** rechecks the profile and uses your own launcher and account. Standard Prism and MultiMC instances launch by folder ID. Modern Modrinth uses its instance ID and ATLauncher uses the instance name. If prompted, locate your trusted launcher executable. For Minecraft Launcher, CurseForge, older Modrinth profiles or folders without a usable instance ID, choose the displayed profile inside the launcher and press **Play**.
 
 ## New instances and search
 
-In the integrated preview, select **+ New instance** and choose **Start fresh**, **Modpacks** or **Import link**. You can also paste a pack link into the library search box and press Enter.
+Select **+ New instance** and choose **Start fresh**, **Modpacks** or **Import link**. You can also paste a pack link into the library search box and press Enter.
 
 For a fresh instance, enter a unique name, choose the library folder and click **Create instance**. For a portable Prism installation, select its own data folder. Existing instances are left alone. Add a custom folder again if it is outside the default launcher search locations. [Prism Launcher](https://prismlauncher.org/) handles Microsoft sign-in, Java and game downloads. Restart Prism if its instance list was already open.
 
@@ -30,7 +30,7 @@ Profile search matches all typed words across name, loader, version, launcher an
 
 ## Automatic repair and launch status
 
-Scans and pre-launch checks look for missing loader code, an incorrect game build, missing Co-op Worlds screens or menu hooks, and missing Fabric API. With a single identifiable broken MCo-op jar, the installer backs it up in the profile’s `MCo-op backups` folder, restores a compatible build and checks the result. A truncated archive can be recovered under the exact release filename. If only Fabric API is missing, the installer adds it without replacing the mod. Empty profiles stay empty until you choose to install.
+Scans and pre-launch checks look for missing loader code, an incorrect game build, missing Co-op Worlds screens or menu hooks, and missing Fabric API. With a single identifiable broken MCo-op jar, the installer backs it up in the profile’s `MCo-op backups` folder, restores a compatible build and checks the result. A truncated archive can be recovered under the exact release filename. If only Fabric API is missing, the installer adds it without replacing the mod. Use `--manual-install` to review new installations first.
 
 Grey **Launch** means the installer is busy or the profile needs attention. Close Minecraft and leave the installer open to retry a locked repair automatically. If a profile stays grey, check **All** and **Scan details** for duplicates, shared folders, a newer incompatible build or conflicting dependencies. Resolve the conflict and click **Rescan**. Green means the files passed inspection. Other mods and your launcher's Java settings can still affect startup.
 
@@ -38,7 +38,7 @@ The installer watches the profile log for up to five minutes after launch, inclu
 
 Tracking continues across rescans in the same installer session. Closing the installer leaves games running. An ambiguous log owner, an older process or an inaccessible game stays outside these controls. Use Minecraft's own quit option in that case.
 
-For Minecraft 26.3, use **Check updates** and **Update** to get MCo-op **0.1.4**. Look for **Co-op Worlds** to the right of **Singleplayer**. Narrow windows may show **Co**.
+For Minecraft 26.3, use **Check updates** and **Update** to get MCo-op **0.1.5**. Look for **Co-op Worlds** to the right of **Singleplayer**. Narrow windows may show **Co**.
 
 ## Optional Bedrock LAN preview
 
