@@ -11,8 +11,8 @@ import java.security.GeneralSecurityException;
  * frame is AEAD-sealed with a counter nonce, one counter per direction, so a dropped, repeated or
  * reordered frame fails to open. Not thread-safe: seal and send under one lock.
  */
-final class SecureChannel {
-    static final int NONCE_LENGTH = 16;
+public final class SecureChannel {
+    public static final int NONCE_LENGTH = 16;
     private static final byte[] NO_AAD = new byte[0];
 
     private final byte[] key;
@@ -21,22 +21,22 @@ final class SecureChannel {
     private long sent;
     private long received;
 
-    SecureChannel(byte[] enc, byte[] nonceC, byte[] nonceS, boolean client) {
+    public SecureChannel(byte[] enc, byte[] nonceC, byte[] nonceS, boolean client) {
         this.key = Hkdf.derive(enc, concat(nonceC, nonceS), "dropin/session".getBytes(StandardCharsets.UTF_8), Aead.KEY_LEN);
         this.sendDirection = (byte) (client ? 1 : 2);
         this.receiveDirection = (byte) (client ? 2 : 1);
     }
 
     /** The proof each side sends in the handshake: HMAC(auth, nonceC ‖ nonceS ‖ "c" or "s"). */
-    static byte[] proof(byte[] auth, byte[] nonceC, byte[] nonceS, String side) {
+    public static byte[] proof(byte[] auth, byte[] nonceC, byte[] nonceS, String side) {
         return Hkdf.hmac(auth, nonceC, nonceS, side.getBytes(StandardCharsets.UTF_8));
     }
 
-    byte[] seal(byte[] message) {
+    public byte[] seal(byte[] message) {
         return Aead.seal(key, nonce(sendDirection, sent++), NO_AAD, message);
     }
 
-    byte[] open(byte[] sealed) throws GeneralSecurityException {
+    public byte[] open(byte[] sealed) throws GeneralSecurityException {
         return Aead.open(key, nonce(receiveDirection, received++), NO_AAD, sealed);
     }
 

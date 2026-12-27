@@ -15,8 +15,13 @@ final class FriendBridge {
     private static boolean started;
     private static final Gson JSON = new Gson();
     record Endpoint(String folder, int port, String key) {}
-    record Request(String key, String op, UUID account, String name, UUID id) {}
-    record Reply(String user, UUID account, String message, boolean ready, List<Friends.Row> rows) {}
+    record Request(String key, String op, UUID account, String name, UUID id, String value) {}
+    record Reply(String user, UUID account, String message, boolean ready, List<Friends.Row> rows,
+                 List<PairedFriends.View> activity) {
+        Reply(String user, UUID account, String message, boolean ready, List<Friends.Row> rows) {
+            this(user,account,message,ready,rows,List.of());
+        }
+    }
 
     static void start(Path game, Function<Request, CompletableFuture<Reply>> handler) {
         if (started) return;
@@ -61,7 +66,7 @@ final class FriendBridge {
         Request request = JSON.fromJson(new String(bytes, StandardCharsets.UTF_8), Request.class);
         if (request == null || request.key == null || !MessageDigest.isEqual(
                 key.getBytes(StandardCharsets.UTF_8), request.key.getBytes(StandardCharsets.UTF_8))) return;
-        if (!"list".equals(request.op) && (!(("add".equals(request.op) || "accept".equals(request.op)))
+        if (!"list".equals(request.op) && (!Set.of("add","accept","pair","paste","copy","unlink","ask","allow","join","download").contains(request.op)
                 || request.id == null || request.account == null || request.name == null
                 || !request.name.matches("[A-Za-z0-9_]{1,16}"))) return;
         var result = handler.apply(request).orTimeout(20, TimeUnit.SECONDS).get();

@@ -21,7 +21,7 @@ final class FriendHosting {
     private volatile boolean restricted;
     private volatile boolean temporary;
     private volatile boolean hidden;
-    private String world = "";
+    private String world = UUID.randomUUID().toString();
     private volatile String domain = "";
     private Consumer<String> listener;
     private long opened;

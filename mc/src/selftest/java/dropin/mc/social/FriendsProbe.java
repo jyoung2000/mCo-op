@@ -28,6 +28,7 @@ public final class FriendsProbe {
         }
         String result = host.publishLocal();
         if (!server.isPublished()) throw new IllegalStateException(result);
+        GuestModsProbe.run(server.getPort());
         if (server.getPlayerList().canPlayerLogin(remote, friend) != null
                 || server.getPlayerList().canPlayerLogin(remote, other) == null) {
             throw new IllegalStateException("Friend admission check failed");

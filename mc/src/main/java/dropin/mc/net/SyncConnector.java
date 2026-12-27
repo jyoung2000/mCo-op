@@ -35,6 +35,10 @@ public final class SyncConnector {
 
     /** Blocking. The pipe's endpoint must be set. */
     public static Channel connect(String address, SyncPipe pipe) throws IOException, InterruptedException {
+        return connect(address, pipe, Wire.magic());
+    }
+
+    public static Channel connect(String address, SyncPipe pipe, byte[] magic) throws IOException, InterruptedException {
         ChannelFuture future;
         // Upstream's Dialtone session start is not safe to run from two threads at once; status pings
         // take the same lock.
@@ -69,7 +73,7 @@ public final class SyncConnector {
             throw new IOException("Could not connect the sync channel to " + address, future.cause());
         }
         Channel channel = future.channel();
-        channel.writeAndFlush(Unpooled.wrappedBuffer(Wire.magic()));
+        channel.writeAndFlush(Unpooled.wrappedBuffer(magic));
         return channel;
     }
 }

@@ -25,6 +25,26 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PkarrTest {
+    @Test void pairedActivitiesAreDirectionalAndExpire() throws Exception {
+        var a = java.util.UUID.randomUUID();
+        var b = java.util.UUID.randomUUID();
+        var world = java.util.UUID.randomUUID().toString();
+        var relay = new MemoryClient();
+        String code = FriendLink.issue(a, b);
+        var sender = new FriendLink(code, a, b, relay);
+        var receiver = new FriendLink(code, b, a, relay);
+        assertThrows(IllegalArgumentException.class, () -> new FriendLink(code, a, java.util.UUID.randomUUID(), relay));
+        var value = new FriendLink.Activity(100, world, "coop", "private.e4mc.link", "Pack", "Fabric",
+                "a".repeat(64), world, 160);
+        sender.publish(value);
+        assertEquals(value, receiver.read(110).orElseThrow());
+        assertTrue(value.asks(world, 110) && !value.asks(world, 160) && !value.asks("other", 110));
+        assertTrue(sender.read(110).isEmpty() && receiver.read(191).isEmpty());
+        assertTrue(new FriendLink(FriendLink.issue(a,b), b,a,relay).read(110).isEmpty());
+        assertArrayEquals(sender.transfer(true, world).enc(), receiver.transfer(false, world).enc());
+        assertThrows(IOException.class, () -> sender.publish(new FriendLink.Activity(100, world, "coop",
+                "127.0.0.1", "Pack", "Fabric", "", "", 0)));
+    }
     private static final WorldKeys KEYS = WorldKeys.fromSeed(Hkdf.sha256(new byte[]{1}));
 
     private static RendezvousRecord hostRecord() {

@@ -47,6 +47,7 @@ $suites = [ordered]@{
         @{ Id = 'friends-open'; Scenario = 'friends-open'; Roles = @((New-Role 'solo' 'fabric' 'a')) },
         @{ Id = 'friends-open.neoforge'; Scenario = 'friends-open'; Roles = @((New-Role 'solo' 'neoforge' 'a')) },
         @{ Id = 'friends-host'; Scenario = 'friends-host'; Roles = @((New-Role 'solo' 'fabric' 'a')) },
+        @{ Id = 'friends-host.neoforge'; Scenario = 'friends-host'; Roles = @((New-Role 'solo' 'neoforge' 'a')) },
         @{ Id = 'menu'; Scenario = 'menu'; Roles = @((New-Role 'solo' 'fabric' 'a')) },
         @{ Id = 'menu.neoforge'; Scenario = 'menu'; Roles = @((New-Role 'solo' 'neoforge' 'a')) },
         @{ Id = 'import-saves'; Scenario = 'import-saves'; Roles = @((New-Role 'solo' 'fabric' 'a')) },

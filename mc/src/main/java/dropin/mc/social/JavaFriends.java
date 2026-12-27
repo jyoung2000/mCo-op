@@ -34,6 +34,7 @@ final class JavaFriends {
             Friends.status = error == null ? "Java friends" : error;
         }
         if (error != null) {
+            PairedFriends.clear();
             Friends.rows = List.of();
             Friends.HOST.permit(Set.of());
             if (Friends.HOST.temporary()) Friends.HOST.disable();
@@ -81,13 +82,17 @@ final class JavaFriends {
             var account = user.getProfileId();
             boolean ready = refresh(mc);
             java.util.function.Consumer<String> finish = message -> reply.complete(new FriendBridge.Reply(
-                    user.getName(), account, message, ready, Friends.rows));
+                    user.getName(), account, message, ready, Friends.rows, PairedFriends.views()));
             if (!ready) finish.accept(problem);
             else if ("list".equals(request.op())) finish.accept("");
             else if (!account.equals(request.account())) finish.accept("Account changed. Refresh Friends.");
             else if ("accept".equals(request.op()) && Friends.rows.stream().noneMatch(r ->
                     "incoming".equals(r.relation()) && r.id().equals(request.id()) && r.name().equals(request.name())))
                 finish.accept("Request no longer available.");
+            else if (!Set.of("accept","add").contains(request.op())) {
+                try { finish.accept(PairedFriends.act(mc, request)); }
+                catch (Exception ex) { finish.accept("Could not complete this action. Refresh Friends."); }
+            }
             else act(mc, request.op(), request.name(), request.id(), worker, finish);
         });
         return reply;

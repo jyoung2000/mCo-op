@@ -813,3 +813,7 @@ Inspected the 26.3 NeoForm merged sources and authlib 10.0.77 before using the s
 ### Running-game connection and launcher menu
 
 The user approved a protected local connection for sending and accepting in either window. FriendBridge and LocalFriends use a local session capability and the native social actions already listed above. User account fields use the existing getUser().getProfileId() and getUser().getName() calls. JavaFriends is now an inline menu with a separate search popup. Advanced settings are inline. Confirm the correct instance and account before sending. See docs/DESIGN.md for trust boundaries.
+
+### Paired activity and session-only guest mods
+
+User approved encrypted per-friend pkarr exchange with a one-time code, automatic Modrinth lookup and eligible host fallback, and an explicit click before running downloaded code. See docs/FRIEND-EXCHANGE.md. Changes cover FriendLink, SecureChannel visibility, PkarrRendezvous text envelopes, ProtocolSniffer, SyncConnector, PairedFriends, GuestMods, launcher Activity and GuestInstance, plus tests. No tunnel source changes. Verified the integrated server signature `public int getPort()` in 26.3 IntegratedServer (returns publishedPort) for the isolated guest transfer probe. The launcher uses the supported loader pin. The mod list covers jars only. Next live test needs two signed-in Java accounts and a trusted modded host.

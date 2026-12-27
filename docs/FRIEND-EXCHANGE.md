@@ -1,23 +1,23 @@
 # Playing with Java friends without a directory
 
-## Available in 0.1.6
+## Play together
 
-Minecraft handles friend requests, account identity, privacy settings and online status. Its friend list does not supply a private tunnel address or a request-to-join channel. No MCo-op directory or server URL is needed.
+1. Open **Friends** in the Windows launcher. Keep your signed-in 26.3 game open. Use **Add friend** to find a Java name, check the skin and send an invite. Accept in the launcher or the game.
+2. Pair once. One of you clicks **Copy code** next to the friend and sends it privately. The other clicks **Paste code** on the matching row. Only one person creates a code. Both sides save the link on this Windows account across instances. Treat this code as a secret. It is separate from a permanent world invitation.
+3. When your friend is in singleplayer, click **Request to join**. The host can choose **Allow join** to enable temporary hosting for eligible Java friends. The host can also use `/coop enable`. Wait for the tunnel address to be published. Activity updates can take a minute.
+4. Click **Join** at the Minecraft title screen. If the host has different mods, the game downloads and verifies them. You can also choose **Download mods** before joining. Check **Review files**. Only choose **Run & join** if you trust the host. That button authorizes running third-party code in a separate 26.3 instance. The launcher checks the same account, host session and mod list before attempting to connect.
+5. Run `/coop disable` to end guest hosting. To stop exchanging activity, open **… → Unlink**. If both people created different codes, unlink both and have just one person create a new code.
 
-1. Message a friend privately to ask to play. Include your Java name. They can check the name in their Minecraft Friends list.
-2. The host opens the world and runs `/coop enable`. This grants temporary access to eligible Java friends. Once the tunnel is ready, choose **Copy IP** in Friends and send the address privately.
-3. The guest uses Multiplayer → Direct Connection. The host checks the signed-in UUID. The address grants no permanent membership or save synchronization. Run `/coop disable` to close temporary hosting.
+Only the mod jars travel. The launcher uses its supported loader version. Custom configuration, shaders, resource packs, other pack overrides, saves and permanent membership are excluded. Packs that need custom settings may still require manual setup. A published pack name is available for packs installed through this launcher. Other setups show a mod count and loader.
 
-This uses the existing e4mc tunnel and Minecraft services. The host must remain online. Treat the address as private.
+## Implementation and privacy
 
-## Proposed in-game exchange
+Pairing is optional. It shares game activity separately from Minecraft presence, including the pack label, loader, a digest of the mod list, session identifier and, while sharing, the guest tunnel address. Both players must trust the person they give the code to. The code contains two UUIDs and a random 32-byte secret. It is stored privately under the Windows user profile, outside exported instances. Each direction uses a separate derived key with the existing signed and encrypted pkarr transport. Public relays can observe metadata such as timing and source IP. There is no group server to run.
 
-The following design removes manual address entry without adding a directory. Delivery uses the players’ choice of private messenger. Automatic background delivery would require a separate agreed channel. Public usernames, UUIDs and presence cannot serve as secrets.
+The game polls paired friends approximately every 12 seconds, refreshes activity every 40 seconds and ignores activity older than 90 seconds. Requests target one session and expire after 90 seconds. Disabling sharing or changing worlds invalidates a temporary session. Stale listings can remain briefly. Admission checks still use the live Java friend list. A pair link grants no permanent membership or save sync. Existing world guest policy still applies.
 
-- **Ask** generates a short-lived request addressed to the selected friend. Include a random request ID, sender and target UUIDs, and expiration. Copy on explicit action. Never monitor the clipboard.
-- **Review request** imports only on explicit paste. Bound input size and reject unexpected fields, wrong recipients, expired or duplicate IDs, blocked users and nonfriends. Resolve the claimed sender from the current friend list. Show that the sender is unverified until the host confirms the private conversation. Never use the pasted name as identity proof.
-- **Accept** explains the scope of access, rechecks the active world and friend list and enables temporary hosting only with the host’s consent. A response binds the request ID and both UUIDs to the current session and its guest address. Decline discards the pending request. Do not include account tokens, persistent keys or world data.
-- **Join** checks a matching outstanding request, expiry, sender, recipient and the existing tunnel hostname rules. Show the destination and require confirmation at the title screen. Never auto-connect or leave an open world. Host-side Minecraft authentication and the live guest list remain authoritative.
-- Invalidate pending exchanges on logout, removal, disable, world change or timeout. A compromised messenger can spoof messages. Before enabling unattended exchange, require an authenticated transport with explicit device pairing and revocation.
+The guest mod connection uses a separate protocol on the existing game tunnel. The first seven sync marker bytes are followed by 0x47. Session keys derive from the pair secret, host and world session. The guest sends a session key identifier and a fresh client nonce, receives a fresh server nonce and returns the existing sync client proof. Only the guest channel accepts these keys. SecureChannel protects the manifest and file frames. The guest compares the manifest hash to the published value. File requests identify only a listed SHA-512 and an aligned offset. The host sends at most 256 KiB per response and checks the live offer and path policy. No world transfer operations are available.
 
-No new wire format ships here. Before implementation, test two signed-in accounts, stale requests, cross-world replay, forged messages, removed friends, lost connectivity and guest disconnection on both loaders.
+Local copies and Modrinth hash matches are preferred. Host-only jars require a direct path or the host’s existing bulkSyncOverRelay opt-in. Files are verified by size and SHA-512 in the game store, then checked again during instance creation. Verification establishes which bytes were downloaded. It cannot establish whether a mod is safe to run.
+
+If relays are unavailable and both players already have matching mods, the host can use **Copy IP** in game and privately share the address for Multiplayer → Direct Connection.

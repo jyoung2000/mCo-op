@@ -6,7 +6,7 @@
 2. If the game is closed, choose **Open in Minecraft** or create a new instance. Click **Invite** in Minecraft or return to the launcher with that signed-in game running, check the account and choose **Send invite**. The launcher selection expires after ten minutes and cannot send anything by itself.
 3. Use **Accept** beside a name in the launcher Friends menu, or open **Co-op Worlds → Friends** in game. In Minecraft choose **Accept** or **Decline**. Use `/coop friends` while playing. Online status depends on your friends’ privacy settings.
 
-[Hosting and sharing a guest address](../docs/FRIEND-EXCHANGE.md) works without a directory. Automatic **Ask** and **Join** below require the optional directory. If you previously set a URL, close the game and choose **Friends → Advanced → Turn off** to return to Java Friends. Private friendships stay on that server.
+[Pair once to share activity, request to join and download mods](../docs/FRIEND-EXCHANGE.md). Use **Copy code** on one side and **Paste code** on the other. If a URL was configured earlier, close the game and choose **Friends → Advanced → Turn off** to return to Java Friends. Private friendships stay on that server.
 
 ## Optional private directory
 

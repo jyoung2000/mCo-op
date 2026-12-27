@@ -87,10 +87,12 @@ public final class ProtocolSniffer extends ChannelInboundHandlerAdapter {
         int known = Math.min(first.length, held.readableBytes());
         held.getBytes(held.readerIndex(), first, 0, known);
         int match = Wire.matchMagic(first, known);
-        if (match < 0) {
+        if (known == first.length && java.util.Arrays.equals(first, dropin.mc.social.GuestMods.magic())) {
+            sync(ctx, true);
+        } else if (match < 0) {
             vanilla(ctx);
         } else if (match > 0) {
-            sync(ctx);
+            sync(ctx, false);
         }
     }
 
@@ -153,9 +155,9 @@ public final class ProtocolSniffer extends ChannelInboundHandlerAdapter {
         pipeline.remove(this);
     }
 
-    private void sync(ChannelHandlerContext ctx) {
+    private void sync(ChannelHandlerContext ctx, boolean guest) {
         decided = true;
-        SyncPipe pipe = HostSync.accept(ctx.channel());
+        SyncPipe pipe = guest ? dropin.mc.social.GuestMods.accept() : HostSync.accept(ctx.channel());
         if (pipe == null) {
             DropIn.LOGGER.debug("Sync connection refused: no co-op world is hosted");
             release();

@@ -43,6 +43,14 @@ public final class PkarrRendezvous implements Rendezvous {
 
     @Override
     public Optional<RendezvousRecord> lookup() throws IOException {
+        try {
+            return readText().map(RendezvousRecord::fromJson);
+        } catch (IllegalArgumentException e) {
+            throw new IOException("the published rendezvous record cannot be read: " + e.getMessage(), e);
+        }
+    }
+
+    Optional<String> readText() throws IOException {
         Optional<SignedPacket> packet = client.get(keys.sigPublicKey());
         if (packet.isEmpty()) {
             return Optional.empty();
@@ -57,7 +65,7 @@ public final class PkarrRendezvous implements Rendezvous {
             byte[] nonce = Arrays.copyOf(sealed, Aead.NONCE_LEN);
             byte[] plain = Aead.open(keys.enc(), nonce, associatedData(),
                     Arrays.copyOfRange(sealed, Aead.NONCE_LEN, sealed.length));
-            return Optional.of(RendezvousRecord.fromJson(new String(plain, StandardCharsets.UTF_8)));
+            return Optional.of(new String(plain, StandardCharsets.UTF_8));
         } catch (GeneralSecurityException | IllegalArgumentException e) {
             throw new IOException("the published rendezvous record cannot be read: " + e.getMessage(), e);
         }
@@ -65,9 +73,13 @@ public final class PkarrRendezvous implements Rendezvous {
 
     @Override
     public void publish(RendezvousRecord record) throws IOException {
+        publishText(record.toJson());
+    }
+
+    void publishText(String value) throws IOException {
         byte[] nonce = new byte[Aead.NONCE_LEN];
         random.nextBytes(nonce);
-        byte[] cipher = Aead.seal(keys.enc(), nonce, associatedData(), record.toJson().getBytes(StandardCharsets.UTF_8));
+        byte[] cipher = Aead.seal(keys.enc(), nonce, associatedData(), value.getBytes(StandardCharsets.UTF_8));
         byte[] sealed = Arrays.copyOf(nonce, nonce.length + cipher.length);
         System.arraycopy(cipher, 0, sealed, nonce.length, cipher.length);
         String text = Base64.getUrlEncoder().withoutPadding().encodeToString(sealed);

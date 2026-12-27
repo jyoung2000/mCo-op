@@ -78,9 +78,10 @@ public final class Friends {
         HOST.update(mc);
         long now = System.nanoTime();
         if (nativeMode()) {
-            if (now >= next && (mc.gui.screen() instanceof FriendsScreen || HOST.temporary())) {
+            PairedFriends.init(mc);
+            if (now >= next) {
                 next = now + 1_000_000_000L;
-                JavaFriends.refresh(mc);
+                if ((mc.gui.screen() instanceof FriendsScreen || HOST.temporary() || PairedFriends.active()) && JavaFriends.refresh(mc)) PairedFriends.tick(mc);
             }
             return;
         }
