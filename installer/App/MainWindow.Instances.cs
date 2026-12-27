@@ -25,6 +25,20 @@ public partial class MainWindow
     }
 
     private string? prismRoot;
+    private async void ChooseInstanceClick(object sender, RoutedEventArgs e)
+    {
+        if (installing || launching || scanning != null) return;
+        var picker = new InstancePicker();
+        var window = Dialog("New instance", picker, 580, 460);
+        window.SizeToContent = SizeToContent.Height;
+        window.MaxHeight = SystemParameters.WorkArea.Height - 30;
+        window.MinWidth = 550;
+        window.Width = Math.Min(window.Width, SystemParameters.WorkArea.Width - 20);
+        if (window.ShowDialog() != true) return;
+        if (picker.Choice == picker.Create) NewInstanceClick(sender, e);
+        else await ShowPacks(picker.Choice == picker.Import);
+    }
+
     private async void NewInstanceClick(object sender, RoutedEventArgs e)
     {
         if (installing || launching || scanning != null) return;

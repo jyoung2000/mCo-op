@@ -782,3 +782,8 @@ core: `ledger/Deltas.java`, `ledger/Ledger.java` (`entries`, `hasMerged`, `trunc
 - ContentCatalog and ContentInstall handle version matching, required dependencies, staging, verification and scoped installation. Modrinth supports all categories. CurseForge mods use the public Modpacks.ch index. Planet Minecraft and other site downloads use WebView2 or an external browser with explicit file review. The browser does not sign in for users. App includes the WebView2 SDK package notices.
 - Local WPF compilation passed with 461 checks. Live 1.21.1 Fabric trials added Iris with its required Sodium version, AppleSkin, Complementary Reimagined and Faithful 32x to disposable instances. GitHub returned stable installer 0.1.8 and correctly declined a downgrade. Planet Minecraft returned a browser challenge to HTTP requests. Manual validation remains for website downloads, shader rendering, gameplay and an actual newer installer restart.
 - Windows test branch and Actions artifacts only. The live release and updater feed are unchanged.
+
+## Combined instance picker
+
+- Based on integrated Windows preview 4 at 86c5070. MainWindow opens InstancePicker for fresh presets, catalog browsing and link import. PackBrowser still handles the direct search shortcut. Add folder still locates existing installations.
+- Updated the preview and installer instructions and the GameSmoke and LibrarySmoke scripts. Run both full scripts on a disposable Windows Actions runner before release. Local verification is recorded in docs/VERIFICATION.md.

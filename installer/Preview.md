@@ -6,7 +6,7 @@ This unsigned test build includes an instance editor and the official portable P
 
 1. Extract the artifact ZIP and run **MCo-op-Installer.exe**. The executable contains both runtimes. The accompanying source and notice files are for reference.
 2. Choose **Microsoft sign-in** to open the account panel. On a new setup, select **Add Microsoft account**. Complete Microsoft's verification in your browser or on your phone with an account that owns Minecraft Java Edition. Return with **← Instances**. Never send a sign-in code to another person.
-3. Choose **+ New instance** or **Modpacks**. Keep **MCo-op library** selected for the integrated experience. Use the search box to find an instance by name, version, loader or launcher. The colored cards show the game, loader, status and available actions.
+3. Choose **+ New instance**. Pick **Start fresh** to choose a preset, **Modpacks** to browse catalogs, or **Import link** to paste a pack URL. Keep **MCo-op library** selected for the integrated experience. Use the search box to find an instance by name, version, loader or launcher. The colored cards show the game, loader, status and available actions.
 4. Click **Launch**. First play requires internet for game files, loader dependencies and Java if needed. Complete any remaining setup in the panel. If setup returns to the library without launching, click **Launch** again. Minecraft opens in its own game window.
 5. Close Minecraft before making changes. Choose **••• → Edit instance…** to open the editor inside MCo-op. Closing the editor refreshes your cards. Keep MCo-op open during play to use **Stop** or **Force quit**. Force quitting may lose unsaved progress.
 

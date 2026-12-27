@@ -121,7 +121,7 @@ public partial class MainWindow : Window
         Progress.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
         All.IsEnabled = Ready.IsEnabled = Installed.IsEnabled = Incompatible.IsEnabled = !busy;
         CheckUpdates.IsEnabled = SelfUpdate.IsEnabled = Cards.IsEnabled = Add.IsEnabled = Report.IsEnabled = !busy;
-        ImportLink.IsEnabled = FindPacks.IsEnabled = OpenLibrary.IsEnabled = NewInstance.IsEnabled = ProfileSearch.IsEnabled = !busy;
+        OpenLibrary.IsEnabled = NewInstance.IsEnabled = ProfileSearch.IsEnabled = !busy;
         InstallAll.IsEnabled = UpdateAll.IsEnabled = IncludeOther.IsEnabled = false;
         Rescan.IsEnabled = !installing && !launching;
         Rescan.Content = scanning != null ? "Cancel" : "Rescan";

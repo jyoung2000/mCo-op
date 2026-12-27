@@ -13,7 +13,9 @@ Run [MCo-op Installer 0.1.8](https://github.com/jyoung2000/mCo-op/releases/downl
 
 ## New instances and search
 
-Select **+ New instance**, enter a unique name, choose the Prism data folder and click **Create instance**. The default folder is under AppData/Roaming/PrismLauncher. For a portable installation, select its own data folder. Existing instances are left alone. Add a custom folder again if it is outside the default launcher search locations. [Prism Launcher](https://prismlauncher.org/) handles Microsoft sign-in, Java and game downloads. Restart Prism if its instance list was already open.
+In the integrated preview, select **+ New instance** and choose **Start fresh**, **Modpacks** or **Import link**. You can also paste a pack link into the library search box and press Enter.
+
+For a fresh instance, enter a unique name, choose the library folder and click **Create instance**. For a portable Prism installation, select its own data folder. Existing instances are left alone. Add a custom folder again if it is outside the default launcher search locations. [Prism Launcher](https://prismlauncher.org/) handles Microsoft sign-in, Java and game downloads. Restart Prism if its instance list was already open.
 
 | Preset | Contents |
 | --- | --- |

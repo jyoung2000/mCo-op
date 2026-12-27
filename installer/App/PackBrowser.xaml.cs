@@ -248,8 +248,6 @@ public partial class PackBrowser : UserControl
 
 public partial class MainWindow
 {
-    private async void PacksClick(object sender,RoutedEventArgs e) => await ShowPacks(false);
-    private async void ImportLinkClick(object sender,RoutedEventArgs e) => await ShowPacks(true);
     private async void ProfileSearchKey(object sender,KeyEventArgs e)
     {
         if (e.Key!=Key.Enter || !PackCatalog.LooksLikeLink(ProfileSearch.Text)) return;

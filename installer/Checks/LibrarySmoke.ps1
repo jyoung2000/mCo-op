@@ -110,6 +110,11 @@ try {
         !(Test-Path -LiteralPath "$external/minecraft/mods/fabric-api-0.116.7+1.21.1.jar")) { throw "Missing automatic startup install" }
     Write-Host 'PASS automatic MCo-op and Fabric API setup in an existing external instance on startup'
     Click-UI '+ New instance'
+    $null = Find-UI 'Modpacks'
+    $null = Find-UI 'Import link'
+    Click-UI 'Cancel'
+    Click-UI '+ New instance'
+    Click-UI 'Start fresh'
     Type-UI 'Instance name' $profileName
     Click-UI 'MCo-op only'
     Click-UI 'Create instance'
@@ -148,6 +153,7 @@ try {
     Write-Host 'PASS per-instance content dialog, installed files, provider controls, shaders and resource packs'
     $link = 'https://www.technicpack.net/modpack/tekkit-2.1935271'
     Type-UI 'Search profiles' $link
+    Click-UI '+ New instance'
     Click-UI 'Import link'
     $term = Find-UI 'Search modpacks' 15 ([Windows.Automation.ControlType]::Edit)
     if ($term.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).Current.Value -ne $link) {
@@ -155,6 +161,7 @@ try {
     }
     $null = Find-UI 'Open link'
     Click-UI 'Done'
+    Click-UI '+ New instance'
     Click-UI 'Modpacks'
     $null = Find-UI 'Search modpacks'
     $null = Find-UI 'CurseForge'

@@ -655,3 +655,9 @@ These checks used local development clients. Public relays, a full milestone swe
 - JDK 25 compiled the changed production sources against the 26.3 libraries and verified MCo-op 0.1.3. All 14 generated classes matched the JAR. The build uses the same direct compilation method as 0.1.3. A harness exercised menu filters, 20 simulated compatibility states, copying a LAN address and custom port, disabled and starting bridges, unavailable addresses and missing Floodgate.
 - MCo-op-0.1.4.jar SHA-256 `f61b204f9f1af404d15aa0f4a2d404a4db7c0341390cc8797b96bdab0f4a2f8e`
 - The native Prism companion source archive passed its ZIP integrity check. Its native build, signed-in game launch from a new instance, in-game rendering and live Bedrock gameplay on two devices remain unverified.
+
+## Integrated Windows preview 4 — combined instance picker
+
+- Used .NET SDK 10.0.405 and the embedded Editor.zip from the SHA-256 verified preview 4 Actions artifact 17845433263 at 86c5070. The installer build passed 461 checks in disposable profiles.
+- Exercised the published win-x64 executable with UI Automation, an empty folder and manual installation. Checked cancel and reopen, Start fresh with Bedrock LAN available, Modpacks with CurseForge and Technic controls, and Import link preserving a pasted Technic URL. Inspected a capture of the picker.
+- Full Windows Actions smoke scripts, signed-in gameplay and live pack installation were outside this local UI check.

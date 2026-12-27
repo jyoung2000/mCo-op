@@ -124,6 +124,7 @@ public final class TestGame {
     if (!$beta.HasExited) { throw 'Frozen game still running' }
     Write-Output 'PASS two Java windows, launcher handoff, rescan, graceful close, cancellation and force quit'
     Click-UI '+ New instance'
+    Click-UI 'Start fresh'
     Type-UI 'Instance name' 'LAN test'
     Type-UI 'Prism data folder' (Join-Path $work 'PrismLauncher')
     Click-UI 'Bedrock LAN'
