@@ -123,29 +123,37 @@ public partial class JavaFriends : UserControl
         Status.Text = $"{online} online   •   {total} {(total == 1 ? "friend" : "friends")}";
         if (Environment.TickCount64 < expires) Status.Text = notice;
         var requests = list.Rows.Where(r => r.Relation == "incoming").ToArray();
-        Note.Text = requests.Length == 0 ? "No pending invites" : $"Invites ({requests.Length})";
-        foreach (var row in requests.Concat(list.Rows.Where(r => r.Relation == "friend")
-            .OrderByDescending(r => r.State == "online").ThenBy(r => r.Name)))
+        Note.Text = requests.Length == 0 ? "Your friends" : $"Friend requests ({requests.Length})";
+        foreach (var row in requests)
         {
-            var line = new DockPanel { Margin = new Thickness(0,3,0,3), Background = System.Windows.Media.Brushes.Transparent };
-            if (row.Relation == "incoming")
-            {
-                var accept = new Button { Content = "Accept", Width = 106, IsEnabled = !sending,
-                    Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(57,116,49)) };
-                AutomationProperties.SetName(accept, "Accept " + row.Name);
-                accept.Click += async (_,_) => await Perform(row);
-                DockPanel.SetDock(accept, Dock.Right);
-                line.Children.Add(accept);
-            }
-            else
-            {
-                DrawFriend(row, list.Activity?.FirstOrDefault(a => a.Id == row.Id));
-                continue;
-            }
+            var line = new DockPanel { Margin = new Thickness(0,4,0,4), LastChildFill = true };
+            var accept = new Button { Content = "Accept", Width = 198, MinHeight = 40, IsEnabled = !sending,
+                Margin = new Thickness(8,0,48,0),
+                Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(57,116,49)) };
+            AutomationProperties.SetName(accept, "Accept " + row.Name);
+            accept.Click += async (_,_) => await Perform(row);
+            DockPanel.SetDock(accept, Dock.Right);
+            line.Children.Add(accept);
+            line.Children.Add(PixelArt.MenuIcon("person",40));
             line.Children.Add(new TextBlock { Text = row.Name, VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(4,0,0,0), FontWeight = FontWeights.SemiBold, FontSize = 16,
                 Foreground = System.Windows.Media.Brushes.White });
-            Inbox.Children.Add(line);
+            Inbox.Children.Add(new Border { Child = line, Padding = new Thickness(16,4,12,4),
+                Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(39,57,66)) });
         }
+        if (requests.Length > 0 && total > 0)
+            Inbox.Children.Add(new TextBlock { Text = "Your friends", FontSize = 16, FontWeight = FontWeights.SemiBold,
+                Foreground = Note.Foreground, Margin = new Thickness(0,16,0,6) });
+        if (total == 0 && requests.Length == 0)
+            Inbox.Children.Add(new TextBlock { Text = "Use + Add friend to find a player by Java username.",
+                Foreground = Note.Foreground, Margin = new Thickness(0,8,0,0) });
+        var friends = list.Rows.Where(r => r.Relation == "friend")
+            .Select(r => (Row: r, Activity: list.Activity?.FirstOrDefault(a => a.Id == r.Id)));
+        foreach (var friend in friends.OrderByDescending(f => f.Activity?.Asks == true)
+            .ThenByDescending(f => f.Activity?.State == "coop")
+            .ThenByDescending(f => f.Activity?.State == "solo")
+            .ThenByDescending(f => f.Row.State == "online").ThenBy(f => f.Row.Name))
+            DrawFriend(friend.Row,friend.Activity);
     }
 
     private async Task Perform(FriendEntry? incoming)

@@ -7,22 +7,22 @@
     <Button Content="+ Add friend" AutomationProperties.Name="Add friend" DockPanel.Dock="Right" Click="AddClick" Background="#397431" Width="166" Height="44"/>
     <TextBlock Text="Friends" Margin="18,0" Style="{StaticResource Title}" VerticalAlignment="Center" FontSize="23"/>
    </DockPanel>
-   <Border Background="#26363D" BorderBrush="#405662" BorderThickness="1" Padding="14">
+   <Border Background="#26363D" BorderBrush="#405662" BorderThickness="1" Padding="14,10">
     <Grid>
-     <Grid.ColumnDefinitions><ColumnDefinition Width="1.618*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+     <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="3*"/></Grid.ColumnDefinitions>
      <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
       <TextBlock Name="Account" Foreground="#B7EB99" FontSize="17" FontWeight="Bold"/>
       <TextBlock Name="Status" TextWrapping="Wrap" Foreground="#DAE9EF" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite"/>
      </StackPanel>
-     <StackPanel Grid.Column="1">
-      <ComboBox Name="Instances" Height="32" AutomationProperties.Name="Play instance" VerticalContentAlignment="Center"/>
-      <Button Name="Play" Margin="0,8,0,0" Height="38" Background="#365D78" Click="OpenClick" Content="Open in Minecraft"/>
-     </StackPanel>
+     <DockPanel Grid.Column="1" VerticalAlignment="Center">
+      <Button Name="Play" DockPanel.Dock="Right" Margin="10,0,0,0" MinWidth="116" Height="40" Background="#365D78" Click="OpenClick" Content="Open in Minecraft"/>
+      <ComboBox Name="Instances" Height="40" AutomationProperties.Name="Play instance" VerticalContentAlignment="Center"/>
+     </DockPanel>
     </Grid>
    </Border>
-   <DockPanel Margin="0,16,0,8">
+   <DockPanel Margin="0,10,0,4">
     <Button Content="Advanced" DockPanel.Dock="Right" Click="AdvancedClick" Background="#37464D" Padding="8,2" ToolTip="Private directory settings"/>
-    <TextBlock Name="Note" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="#BDCAD3"/>
+    <TextBlock Name="Note" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="#BDCAD3"/>
    </DockPanel>
    <StackPanel Name="Inbox"/>
    <StackPanel Name="SearchPanel" RenderOptions.BitmapScalingMode="NearestNeighbor" UseLayoutRounding="True" Margin="20">

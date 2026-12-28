@@ -749,3 +749,8 @@ Isolated vanilla Java demo clients on a 2560 × 1440 Windows monitor. Called Gam
 ## Paired world names — launcher 0.1.21 and mod 0.1.9
 
 Gradle :core:test --tests dropin.core.pkarr.* :modJar passed with 16 PkarrTest cases and both loader entry points compiled. scripts/jarcheck.ps1 reported no failures. installer/build.ps1 passed 673 checks. A local Java bridge fixture drove the packaged launcher with two simulated paired contacts. Windows UI Automation verified the accessible names and the installed jar SHA-256 matched build/libs/MCo-op-0.1.9.jar. Screenshot inspection confirmed the two highlighted world names above pack and version details with separate join and request actions. No live account pair or in-game visual test.
+
+
+## Friends layout in launcher 0.1.22
+
+Installer build passed 673 checks. Packaged Windows EXE SHA-256 9105AAA64204D235D8D96394EED87C6B47C7985D9139616BB824790B877849F2. Windows UI Automation with a disposable Prism library and simulated bridge contacts verified the incoming accept button, co-op join, solo request, download button, world labels, pairing menu open and close and matching installed 0.1.9 jar hash. Inspected 1152 and 800 pixel wide layouts. No real friend requests sent or live join attempted.

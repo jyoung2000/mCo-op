@@ -870,3 +870,8 @@ Changed installer App, Engine, Checks, version and CI metadata and installer gui
 ## Paired world names — launcher 0.1.21 and mod 0.1.9
 
 Approved optional worldName on encrypted activity and local view for solo and co-op. Read the 26.3 vanilla source jar. Minecraft has public @Nullable IntegratedServer getSingleplayerServer(), MinecraftServer has public WorldData getWorldData(), WorldData has String getLevelName() and Font has public String plainSubstrByWidth(String str, int width). Changed FriendLink, PairedFriends, FriendsScreen, launcher Friends cards and activity mapping, PkarrTest, packaging, catalog and docs. Existing clients can omit the field. Next live check is two signed-in paired accounts.
+
+
+## Launcher 0.1.22 — Friends menu layout
+
+Applied hierarchy, contrast, proximity and consistent target sizing from [Laws of UI](https://www.uilaws.com/) to JavaFriends.xaml and its main and activity code. Separate incoming requests from the roster. Show join requests and co-op hosts first, group world details, align actions, and reserve pairing management for the overflow control. Updated launcher version, workflow and catalog user agent. No activity protocol or mod changes. See docs/VERIFICATION.md for fixture coverage.

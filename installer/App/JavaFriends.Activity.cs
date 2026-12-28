@@ -56,28 +56,40 @@ public partial class JavaFriends
     private void DrawFriend(FriendEntry row, Activity? activity)
     {
         var card = new StackPanel { Background = new SolidColorBrush(Color.FromRgb(34,47,54)),
-            Margin = new Thickness(0,3,0,3) };
-        var line = new DockPanel { Margin = new Thickness(14,10,10,10) };
+            Margin = new Thickness(0,4,0,4) };
+        var line = new DockPanel { Margin = new Thickness(16,10,12,10) };
         Inbox.Children.Add(card);
         card.Children.Add(line);
-        var actions = new WrapPanel { VerticalAlignment = VerticalAlignment.Center, MaxWidth = 476 };
+
+        // Reserve the same action column even when a friend has no pack to download.
+        var more = new StackPanel { Width = 48, VerticalAlignment = VerticalAlignment.Top };
+        DockPanel.SetDock(more,Dock.Right);
+        line.Children.Add(more);
+        var actions = new StackPanel { Width = 198, VerticalAlignment = VerticalAlignment.Center };
         DockPanel.SetDock(actions,Dock.Right);
         line.Children.Add(actions);
-        line.Children.Add(PixelArt.MenuIcon("person",36));
-        var label = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0,0,10,0) };
-        line.Children.Add(label);
-        label.Children.Add(new TextBlock { Text = row.Name, FontSize = 16, FontWeight = FontWeights.Bold, Foreground = Brushes.White });
+        var identity = new DockPanel { Width = 202, VerticalAlignment = VerticalAlignment.Center };
+        identity.Children.Add(PixelArt.MenuIcon("person",40));
+        var player = new StackPanel { Margin = new Thickness(4,0,12,0) };
+        identity.Children.Add(player);
+        line.Children.Add(identity);
+        var label = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14,0,14,0) };
+        line.Children.Add(new Border { Child = label, BorderBrush = new SolidColorBrush(Color.FromRgb(65,83,92)),
+            BorderThickness = new Thickness(1,0,0,0), VerticalAlignment = VerticalAlignment.Center });
+        player.Children.Add(new TextBlock { Text = row.Name, FontSize = 17, FontWeight = FontWeights.Bold,
+            TextWrapping = TextWrapping.Wrap, Foreground = Brushes.White });
         string detail = activity?.State switch {
             "coop" => "Hosting co-op", "solo" => "Singleplayer", "playing" => "Playing",
             "menu" => "Main menu", _ => row.State == "online" ? "Online" : "Offline"
         };
         if (activity?.Asks == true) detail = "Wants to join your world";
-        label.Children.Add(new TextBlock { Text = detail, TextWrapping = TextWrapping.Wrap,
-            Foreground = row.State == "online" || activity?.Pack.Length > 0 ? Brushes.LightGreen : Brushes.LightGray });
+        player.Children.Add(new TextBlock { Text = detail, Margin = new Thickness(0,3,0,0), TextWrapping = TextWrapping.Wrap,
+            Foreground = activity?.Asks == true ? Brushes.Wheat : activity?.State == "coop" ? Brushes.LightGreen :
+                    row.State == "online" || activity?.Pack.Length > 0 ? Brushes.LightSkyBlue : Brushes.LightGray });
         if (activity is { State: "solo" or "coop", WorldName: { } world } && !string.IsNullOrWhiteSpace(world))
         {
-            var name = new TextBlock { Text = "World  •  " + world, FontSize = 16, FontWeight = FontWeights.SemiBold,
-                Foreground = Brushes.LightSkyBlue, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,4,0,0) };
+            var name = new TextBlock { Text = "World  •  " + world, FontSize = 17, FontWeight = FontWeights.SemiBold,
+                Foreground = Brushes.White, TextWrapping = TextWrapping.Wrap };
             AutomationProperties.SetName(name, row.Name + " is playing in " + world);
             label.Children.Add(name);
         }
@@ -87,13 +99,13 @@ public partial class JavaFriends
             string version = activity.Release is { } pack ? $"  •  {pack.Version}" : "";
             label.Children.Add(new TextBlock { Text = activity.Pack + version, FontSize = 15,
                 Foreground = Brushes.Wheat, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,4,0,0) });
-            label.Children.Add(new TextBlock { Text = $"Minecraft {activity.Game}  •  {loader} {activity.Release?.Loader}",
+            label.Children.Add(new TextBlock { Text = $"Minecraft\u00A0{activity.Game}  •  {loader}\u00A0{activity.Release?.Loader}",
                 TextWrapping = TextWrapping.Wrap, Foreground = Brushes.LightGray });
         }
         void ButtonFor(string name, string op, bool primary = false)
         {
-            var button = new Button { Content = name, IsEnabled = !sending && op != "saved", Padding = new Thickness(9,4,9,4),
-                Margin = new Thickness(6,2,0,2), Background = new SolidColorBrush(primary ?
+            var button = new Button { Content = name, MinHeight = 40, IsEnabled = !sending && op != "saved", Padding = new Thickness(9,4,9,4),
+                Margin = new Thickness(op == "more" ? 8 : 0,2,0,2), Background = new SolidColorBrush(primary ?
                     Color.FromRgb(57,116,49) : Color.FromRgb(56,75,89)) };
             AutomationProperties.SetName(button,name+" "+row.Name);
             if (op == "pack") button.ToolTip = activity?.Release is { } source
@@ -106,15 +118,27 @@ public partial class JavaFriends
                 else if (op == "play") RunGuest?.Invoke(Selected!.Profile,row,activity!,list!.Account);
                 else await FriendAction(row,activity,op);
             };
-            actions.Children.Add(button);
+            if (op == "more")
+            {
+                string hint = (expanded == row.Id ? "Hide" : "Show") + " pairing options for " + row.Name;
+                button.ToolTip = hint;
+                AutomationProperties.SetName(button,hint);
+                more.Children.Add(button);
+            }
+            else if (primary && op != "paste") actions.Children.Insert(0,button);
+            else actions.Children.Add(button);
         }
         if (activity == null)
         {
+            label.Children.Add(new TextBlock { Text = "Pair once to share world activity.", Foreground = Brushes.LightGray,
+                TextWrapping = TextWrapping.Wrap });
             ButtonFor("Copy code","pair");
             ButtonFor("Paste code","paste",true);
         }
         else
         {
+            if (label.Children.Count == 0)
+                label.Children.Add(new TextBlock { Text = "No world activity", Foreground = Brushes.LightGray });
             if (activity.Asks) ButtonFor("Allow join","allow",true);
             if (activity.Release != null || activity.State == "coop" && activity.Hash.Length == 64)
             {
