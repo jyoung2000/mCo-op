@@ -74,6 +74,13 @@ public partial class JavaFriends
         if (activity?.Asks == true) detail = "Wants to join your world";
         label.Children.Add(new TextBlock { Text = detail, TextWrapping = TextWrapping.Wrap,
             Foreground = row.State == "online" || activity?.Pack.Length > 0 ? Brushes.LightGreen : Brushes.LightGray });
+        if (activity is { State: "solo" or "coop", WorldName: { } world } && !string.IsNullOrWhiteSpace(world))
+        {
+            var name = new TextBlock { Text = "World  •  " + world, FontSize = 16, FontWeight = FontWeights.SemiBold,
+                Foreground = Brushes.LightSkyBlue, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,4,0,0) };
+            AutomationProperties.SetName(name, row.Name + " is playing in " + world);
+            label.Children.Add(name);
+        }
         if (activity?.Pack.Length > 0)
         {
             string loader = activity.Loader.Equals("neoforge",StringComparison.OrdinalIgnoreCase) ? "NeoForge" : "Fabric";

@@ -9,7 +9,7 @@ namespace MCoop;
 public sealed record FriendEntry(Guid Id, string Name, string Relation, string State);
 public sealed record FriendPack(string Provider, string Project, string Version, string Loader);
 public sealed record Activity(Guid Id, string State, string Pack, string Loader, string Session, bool Asks,
-    string Progress, string Ready, string Hash, FriendPack? Release = null, string Game = "26.3");
+    string Progress, string Ready, string Hash, FriendPack? Release = null, string Game = "26.3", string? WorldName = null);
 public sealed record FriendList(string User, Guid Account, string Message, bool Ready, FriendEntry[] Rows,
     Activity[]? Activity = null);
 

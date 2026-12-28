@@ -27,7 +27,7 @@ Open **+ Content → Datapacks** on a supported Java instance with a saved world
 
 ## Client HUD preview in 0.1.19
 
-Install the bundled MCo-op 0.1.8 on Minecraft Java 26.3 Fabric or NeoForge. **Tweaks → Client HUD** explains the controls. In a world, press **F7** to edit. The HUD starts off. Press F7 again or choose Apply to use your layout for this game session. Escape cancels. F1 hides the HUD with the rest of Minecraft.
+Install the bundled MCo-op 0.1.9 on Minecraft Java 26.3 Fabric or NeoForge. **Tweaks → Client HUD** explains the controls. In a world, press **F7** to edit. The HUD starts off. Press F7 again or choose Apply to use your layout for this game session. Escape cancels. F1 hides the HUD with the rest of Minecraft.
 
 - **Widgets** toggles FPS, XYZ, compass direction, ping, armor points, local time, left/right clicks per second and keystrokes. Drag a widget by its text or keycaps. Switch the toolbar between top and bottom to reach covered widgets. Coordinates and direction respect reduced debug information.
 - **Style** changes scale, color, panel backgrounds and zoom. Choose 2×, 4× or 8× and hold Z while playing. Click the key button and press an unused letter to rebind. Release to restore normal FOV and sensitivity.

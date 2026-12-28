@@ -47,6 +47,18 @@ class PkarrTest {
                 "fabric","b".repeat(64),"",0,pack);
         sender.publish(withPack);
         assertEquals(withPack, receiver.read(110).orElseThrow());
+        var named = withPack.named("Sky Island 🌲");
+        sender.publish(named);
+        assertEquals(named, receiver.read(110).orElseThrow());
+        assertTrue(receiver.read(192).isEmpty());
+        var solo = new FriendLink.Activity(102,world,"solo","","Alpine","fabric","","",0,pack,"  My\nWorld  ");
+        sender.publish(solo);
+        assertEquals("My World", receiver.read(110).orElseThrow().worldName());
+        assertNull(new FriendLink.Activity(103,world,"menu","","Pack","fabric","","",0,pack,"Private").worldName());
+        sender.publish(withPack.named("🌲".repeat(80)));
+        var cropped = receiver.read(110).orElseThrow();
+        assertEquals(pack,cropped.release());
+        assertTrue(cropped.worldName().endsWith("…"));
         assertTrue(!new FriendLink.Pack("Modrinth","../no","1","0.20.1").valid());
         assertThrows(IOException.class, () -> sender.publish(new FriendLink.Activity(100, world, "coop",
                 "127.0.0.1", "Pack", "Fabric", "", "", 0)));

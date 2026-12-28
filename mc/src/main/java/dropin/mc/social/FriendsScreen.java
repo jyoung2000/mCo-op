@@ -18,7 +18,7 @@ public final class FriendsScreen extends Screen {
     private List<Friends.Row> previous;
     private Friends.Row found;
     private EditBox search;
-    private int left, span, page, pages;
+    private int left, span, page, pages, rowHeight = 28;
     private FriendLaunch launch;
     private Button copy;
 
@@ -95,7 +95,8 @@ public final class FriendsScreen extends Screen {
             list.remove(match);
             list.addFirst(match);
         }
-        int size = Math.max(1, (height - 116) / 28);
+        rowHeight = currentRowHeight();
+        int size = Math.max(1, (height - 116) / rowHeight);
         pages = Math.max(1, (list.size() + size - 1) / size);
         page = Math.clamp(page, 0, pages - 1);
         displayed.addAll(list.subList(page * size, Math.min(list.size(), (page + 1) * size)));
@@ -123,14 +124,18 @@ public final class FriendsScreen extends Screen {
                     }
                 }
             }
-            y += 28;
+            y += rowHeight;
         }
+    }
+
+    private int currentRowHeight() {
+        return Friends.rows.stream().anyMatch(r -> r.mutual() && PairedFriends.worldName(r.id()) != null) ? 39 : 28;
     }
 
     @Override public void tick() {
         super.tick();
         if (copy != null) copy.visible = !Friends.HOST.address().isEmpty();
-        if (previous != Friends.rows || found != Friends.result) refresh();
+        if (previous != Friends.rows || found != Friends.result || currentRowHeight() != rowHeight) refresh();
     }
 
     @Override public void onClose() { JavaFriends.clearSearch(); minecraft.gui.setScreen(parent); }
@@ -157,7 +162,14 @@ public final class FriendsScreen extends Screen {
             PlayerFaceExtractor.extractRenderState(g, ResolvableProfile.createUnresolved(row.id()), left + 2, y, 20);
             g.text(font, row.name(), left + 28, y, -1);
             g.text(font, label, left + 28, y + 11, color);
-            y += 28;
+            String world = row.mutual() ? PairedFriends.worldName(row.id()) : null;
+            if (world != null && rowHeight == 39) {
+                String text = "World: " + world;
+                String visible = font.plainSubstrByWidth(text, span - 32);
+                if (!visible.equals(text)) visible = font.plainSubstrByWidth(text, span - 42) + "…";
+                g.text(font, visible, left + 28, y + 22, 0xFFFFDB86);
+            }
+            y += rowHeight;
         }
         String info = (pages > 1 ? (page + 1) + "/" + pages + "  " : "") + Friends.status;
         g.centeredText(font, Component.literal(font.plainSubstrByWidth(info, span - 50)), width / 2, height - 44, 0xFFF5DFA5);

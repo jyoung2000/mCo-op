@@ -865,3 +865,8 @@ Inspected real 26.3 NeoForm merged sources and patched NeoForge 26.3.0.103. Hud 
 Extended the existing opt-in fullscreenModeEnabled preset value with windowed, borderless and exclusive. Legacy booleans still work. The 26.3 Options source has access.process("exclusiveFullscreen", this.exclusiveFullscreen). Window uses private boolean applyBorderlessFullscreenWindow() and private boolean applyBorderlessFullscreen(). The Windows path calls setWindowSizeAndPosition with SDL_Rect.w() + 1. Older Java versions use the verified game window for borderless and vanilla fullscreen for exclusive. Managed 26.3 launches use the existing process-local graphics safeguard.
 
 Changed installer App, Engine, Checks, version and CI metadata and installer guide. The Content browser now targets saved Java worlds and validates data ZIP formats and locks. No game mod changes or publication. See docs/VERIFICATION.md for coverage and remaining live checks.
+
+
+## Paired world names — launcher 0.1.21 and mod 0.1.9
+
+Approved optional worldName on encrypted activity and local view for solo and co-op. Read the 26.3 vanilla source jar. Minecraft has public @Nullable IntegratedServer getSingleplayerServer(), MinecraftServer has public WorldData getWorldData(), WorldData has String getLevelName() and Font has public String plainSubstrByWidth(String str, int width). Changed FriendLink, PairedFriends, FriendsScreen, launcher Friends cards and activity mapping, PkarrTest, packaging, catalog and docs. Existing clients can omit the field. Next live check is two signed-in paired accounts.

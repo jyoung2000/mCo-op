@@ -51,7 +51,7 @@ public sealed partial class PackCatalog
         for (int i=0;i<6;i++)
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, uri);
-            request.Headers.UserAgent.ParseAdd("MCo-op-Launcher/0.1.20 (+https://github.com/jyoung2000/mCo-op)");
+            request.Headers.UserAgent.ParseAdd("MCo-op-Launcher/0.1.21 (+https://github.com/jyoung2000/mCo-op)");
             using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, deadline.Token);
             if ((int)response.StatusCode is >= 300 and < 400 && response.Headers.Location is {} next)
             {

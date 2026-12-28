@@ -184,7 +184,7 @@ public partial class TweakPage : UserControl
         Art.Source=PixelArt.Panorama("Client HUD");
         Emblem.Source=PixelArt.Glyph("hud");
         Hint.Text=Current.Game=="26.3" && Current.Loader is "Fabric" or "NeoForge"
-            ?"Open a world with MCo-op 0.1.8 and press F7 to edit your HUD."
+            ?"Open a world with MCo-op 0.1.9 and press F7 to edit your HUD."
             :"Choose Minecraft 26.3 with Fabric or NeoForge to use these features.";
         ScopeNote.Text="The in-game editor applies changes for this session.";
         void Guide(string icon,string title,string detail)

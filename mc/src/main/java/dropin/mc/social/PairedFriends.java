@@ -17,7 +17,7 @@ import java.util.concurrent.*;
 
 final class PairedFriends {
     record View(UUID id, String state, String pack, String loader, String session, boolean asks,
-                String progress, String ready, String hash, FriendLink.Pack release, String game) {}
+                String progress, String ready, String hash, FriendLink.Pack release, String game, String worldName) {}
     private static final Map<UUID, Pair> pairs = new HashMap<>();
     private static final ExecutorService pool = Executors.newFixedThreadPool(6, Thread.ofPlatform().daemon().factory());
     private static final class Relay {
@@ -108,6 +108,9 @@ final class PairedFriends {
         var offers = new HashMap<String,GuestMods.Offer>();
         String address = Friends.HOST.address();
         String state = !address.isEmpty() ? "coop" : Friends.HOST.solo() ? "solo" : mc.level == null ? "menu" : "playing";
+        var server = mc.getSingleplayerServer();
+        String displayName = server != null && (state.equals("solo") || state.equals("coop"))
+                ? server.getWorldData().getLevelName() : null;
         long time = now();
         for (var entry : pairs.entrySet()) {
             UUID peer = entry.getKey();
@@ -122,9 +125,10 @@ final class PairedFriends {
             if (pair.busy || time < pair.next) continue;
             if (time >= pair.until) { pair.request = ""; pair.until = 0; }
             var send = new Activity(time,world(),state,address,pack,WorldPolicy.loader(),
-                    local == null ? "" : local.hash(),pair.request,pair.until,release);
+                    local == null ? "" : local.hash(),pair.request,pair.until,release,displayName);
             var old = pair.sent;
             boolean update = old == null || time - old.time() >= 40 || !old.session().equals(world())
+                    || !java.util.Objects.equals(old.worldName(),send.worldName())
                     || !old.state().equals(state) || !old.address().equals(address)
                     || !old.request().equals(pair.request) || !old.mods().equals(send.mods());
             pair.busy = true;
@@ -152,6 +156,11 @@ final class PairedFriends {
         GuestMods.available = Map.copyOf(offers);
     }
 
+    static String worldName(UUID id) {
+        Pair pair = pairs.get(id);
+        return pair != null && live(pair) ? pair.remote.worldName() : null;
+    }
+
     static List<View> views() {
         List<View> result = new ArrayList<>();
         pairs.forEach((id,p) -> {
@@ -159,7 +168,7 @@ final class PairedFriends {
             result.add(new View(id, a == null ? "paired" : a.state(), a == null ? "" : a.pack(),
                     a == null ? "" : a.loader(), a == null ? "" : a.session(),
                     a != null && a.asks(world(), now()) && Friends.HOST.solo() && !p.accepted.equals(world()),
-                    p.progress,p.ready,a == null ? "" : a.mods(),a == null ? null : a.release(),"26.3"));
+                    p.progress,p.ready,a == null ? "" : a.mods(),a == null ? null : a.release(),"26.3",a == null ? null : a.worldName()));
         });
         return result;
     }

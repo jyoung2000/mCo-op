@@ -23,7 +23,22 @@ public final class FriendLink {
     }
 
     public record Activity(long time, String session, String state, String address, String pack,
-                           String loader, String mods, String request, long until, Pack release) {
+                           String loader, String mods, String request, long until, Pack release, String worldName) {
+        public Activity(long time, String session, String state, String address, String pack,
+                        String loader, String mods, String request, long until, Pack release) {
+            this(time,session,state,address,pack,loader,mods,request,until,release,null);
+        }
+        public Activity {
+            if (worldName != null) {
+                worldName = worldName.replaceAll("[\\p{Cc}\\p{Zl}\\p{Zp}\\u202a-\\u202e\\u2066-\\u2069]", " ").strip();
+                if (worldName.isEmpty() || !("coop".equals(state) || "solo".equals(state))) worldName = null;
+                else if (worldName.codePointCount(0,worldName.length()) > 64)
+                    worldName = worldName.substring(0,worldName.offsetByCodePoints(0,63)) + "…";
+            }
+        }
+        Activity named(String name) {
+            return new Activity(time,session,state,address,pack,loader,mods,request,until,release,name);
+        }
         public Activity(long time, String session, String state, String address, String pack,
                         String loader, String mods, String request, long until) {
             this(time,session,state,address,pack,loader,mods,request,until,null);
@@ -72,7 +87,14 @@ public final class FriendLink {
 
     public void publish(Activity activity) throws IOException {
         if (!activity.live(activity.time())) throw new IOException("Invalid friend activity");
+        // Keep existing pack and join data intact when space is tight.
         String json = JSON.toJson(activity);
+        String name = activity.worldName;
+        while (name != null && json.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 630) {
+            int count = name.codePointCount(0,name.length());
+            name = count <= 2 ? null : name.substring(0,name.offsetByCodePoints(0,count - 2)) + "…";
+            json = JSON.toJson(activity.named(name));
+        }
         if (json.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 630) {
             json = JSON.toJson(new Activity(activity.time,activity.session,activity.state,activity.address,
                     "Custom mods",activity.loader,activity.mods,activity.request,activity.until));
