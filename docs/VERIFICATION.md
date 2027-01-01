@@ -754,3 +754,11 @@ Gradle :core:test --tests dropin.core.pkarr.* :modJar passed with 16 PkarrTest c
 ## Friends layout in launcher 0.1.22
 
 Installer build passed 673 checks. Packaged Windows EXE SHA-256 9105AAA64204D235D8D96394EED87C6B47C7985D9139616BB824790B877849F2. Windows UI Automation with a disposable Prism library and simulated bridge contacts verified the incoming accept button, co-op join, solo request, download button, world labels, pairing menu open and close and matching installed 0.1.9 jar hash. Inspected 1152 and 800 pixel wide layouts. No real friend requests sent or live join attempted.
+
+## Public downloads for 7c1c6b5
+
+[Windows CI](https://github.com/jyoung2000/mCo-op/actions/runs/53166207869) passed build, first run, native editing, portable launch, UI smoke tests, Stop and Force quit. Public GitHub downloads returned HTTP 200 and matched the local SHA-256 values.
+
+- installer-v0.1.22 MCo-op-Installer.exe 9105AAA64204D235D8D96394EED87C6B47C7985D9139616BB824790B877849F2
+- v0.1.9 MCo-op-0.1.9.jar 1F0B234B7B4DF6586F629BD2382FF6F5FC34C7BF789BF3F3895F6AC7ADED8FBC
+- MCo-op-Launcher-0.1.22-Source-and-Notices.zip C661374BB2498BF16D93C4A47792F3ACB1988644ED99F4A126CB0080DD30CA10

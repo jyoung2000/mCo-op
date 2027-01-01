@@ -875,3 +875,7 @@ Approved optional worldName on encrypted activity and local view for solo and co
 ## Launcher 0.1.22 — Friends menu layout
 
 Applied hierarchy, contrast, proximity and consistent target sizing from [Laws of UI](https://www.uilaws.com/) to JavaFriends.xaml and its main and activity code. Separate incoming requests from the roster. Show join requests and co-op hosts first, group world details, align actions, and reserve pairing management for the overflow control. Updated launcher version, workflow and catalog user agent. No activity protocol or mod changes. See docs/VERIFICATION.md for fixture coverage.
+
+## Published launcher 0.1.22 and Java mod 0.1.9
+
+Published 7c1c6b5 on jyoung2000/mCo-op main and test/integrated-prism-windows. Updated release links in both READMEs and installer/Preview.md. The launcher is Latest and the standalone mod follows the Java prerelease convention. See docs/VERIFICATION.md for public download checks.
