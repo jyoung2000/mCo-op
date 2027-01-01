@@ -6,8 +6,35 @@ namespace MCoop;
 
 public sealed record Payload(string Name, string Source, string Hash, long DownloadSize = 0)
 {
-    internal Stream Open() => typeof(Payload).Assembly.GetManifestResourceStream(Name)
-        ?? throw new IOException($"Installer is missing {Name}. Download a fresh installer.");
+    internal Stream Open()
+    {
+        var assembly=typeof(Payload).Assembly;
+        if(assembly.GetManifestResourceStream(Name) is {} file) return file;
+        if(Name!="MCo-op-Bedrock-26.3-win-x64.zip" || assembly.GetManifestResourceStream("Bedrock.delta") is not {} delta)
+            throw new IOException($"Installer is missing {Name}. Download a fresh installer.");
+        // BedrockHost verifies the SHA-256 of this entire reconstructed ZIP before extracting anything.
+        using var reader=new BinaryReader(delta);
+        if(reader.ReadUInt32()!=0x31444542) throw new InvalidDataException("Invalid Bedrock package.");
+        int size=reader.ReadInt32();
+        if(size<=0 || size>256<<20) throw new InvalidDataException("Invalid Bedrock package size.");
+        var bytes=new byte[size];
+        int cursor=0;
+        while(cursor<size)
+        {
+            int length=reader.ReadInt32();
+            if(length==0 || Math.Abs((long)length)>size-cursor) throw new InvalidDataException("Invalid Bedrock block.");
+            if(length>0) delta.ReadExactly(bytes,cursor,length);
+            else
+            {
+                length=-length;
+                int offset=reader.ReadInt32();
+                if(offset<0 || offset>cursor-length) throw new InvalidDataException("Invalid Bedrock reference.");
+                Buffer.BlockCopy(bytes,offset,bytes,cursor,length);
+            }
+            cursor+=length;
+        }
+        return new MemoryStream(bytes,writable:false);
+    }
 
     internal static string Digest(string path)
     {

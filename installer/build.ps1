@@ -44,6 +44,8 @@ try {
             Write-Host "Verified $($item.name)"
         }
     }
+    python ./pack-bedrock.py
+    if ($LASTEXITCODE) { throw 'Bedrock offline packing failed' }
     if (!$PrepareOnly) {
         if (!(Test-Path 'payload/Editor.zip')) { throw 'Build the native editor using Companion/Build.ps1 and copy Editor.zip to payload first.' }
         dotnet run --project Checks -c Release

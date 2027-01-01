@@ -123,7 +123,10 @@ public sealed partial class PackCatalog
         if(matches.Count==1) return matches[0];
         var latest=versions.Where(v=>Text(v.Data,"version_type")=="release")
             .OrderByDescending(v=>Text(v.Data,"date_published"),StringComparer.Ordinal).FirstOrDefault();
-        return (latest,latest!=null?"Install":versions.Count==0?"Unavailable":"Versions");
+        if(latest!=null) return (latest,"Install");
+        var beta=versions.Where(v=>Text(v.Data,"version_type")=="beta")
+            .OrderByDescending(v=>Text(v.Data,"date_published"),StringComparer.Ordinal).FirstOrDefault();
+        return (beta,beta==null?"Unavailable":"Install beta");
     }
 
     private static bool MatchesMod(string path,AddonRelease file)

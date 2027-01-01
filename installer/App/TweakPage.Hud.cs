@@ -53,7 +53,11 @@ public partial class TweakPage
             Save.Content=$"Save HUD ({hudTargets.Count})";
             Feedback.Text=$"Save copies the layout from {Current.Name} to all {hudTargets.Count} checked instances.";
         }
-        StartDemo(SamplePanel,"hud","F7 in game",104);
+        SamplePanel.Children.Add(Text("Drag widgets to place them. Use arrow keys for fine adjustments."));
+        var shortcut=Text("F7   •   Edit in game");
+        shortcut.Foreground=Brushes.LightGreen;
+        shortcut.FontWeight=FontWeights.Bold;
+        SamplePanel.Children.Add(shortcut);
         PageBanner.Visibility=Visibility.Collapsed;
         // Keep the same virtual game screen and pointer coordinates at every editor size.
         var canvas=new Canvas { Width=640,Height=360,ClipToBounds=true,Background=new ImageBrush(Poster("hud-world")){Stretch=Stretch.Uniform} };
@@ -105,7 +109,7 @@ public partial class TweakPage
                 TextBlock Cap(string text,double width=double.NaN)=>new() {Text=text,Width=width,
                     TextAlignment=TextAlignment.Center,Padding=new Thickness(4,1,4,1),Foreground=accent,
                     Background=h.Background?ColorOf("#DA0D141C"):Brushes.Transparent,FontFamily=new FontFamily("Consolas"),
-                    FontSize=12,FontWeight=FontWeights.Bold,TextTrimming=TextTrimming.CharacterEllipsis };
+                    FontSize=13,FontWeight=FontWeights.Bold,TextTrimming=TextTrimming.CharacterEllipsis };
                 var box=new Border { Focusable=true,Cursor=Cursors.SizeAll,Background=Brushes.Transparent,
                     ToolTip=captions[i]+"  •  Drag or use arrow keys",LayoutTransform=new ScaleTransform(h.Scale/100d,h.Scale/100d) };
                 AutomationProperties.SetName(box,"Move "+captions[i]);

@@ -1,8 +1,8 @@
-# MCo-op Launcher 0.1.22 for Windows x64
+# MCo-op Launcher 0.1.29 for Windows x64
 
-This unsigned build includes MCo-op 0.1.9 for Java 26.3, an instance editor and portable Prism Launcher 12.0.0. There is no separate Prism installation step.
+This unsigned build includes MCo-op 0.1.11 for Java 26.3, an instance editor and portable Prism Launcher 12.0.0. There is no separate Prism installation step.
 
-**Friends** uses Minecraft Java accounts. Update your 26.3 instance first. Keep Minecraft open and signed in. Choose **Friends → Add friend** to search by exact name, preview skins and send invites. Accept from the Friends page or in game. To share activity, one friend clicks **Copy code** and the other clicks **Paste code** once. Check the Minecraft version, loader and modpack on each activity card. **Download modpack** saves the provider release as an instance without playing. For a custom host, it saves the mod jars only. **Download mods & join** matches the active host jars. Use **Request to join** for a solo world. Only approve **Run & join** for a host you trust. This runs their mods in a new instance and excludes saves and custom pack settings. In game, use **Co-op Worlds → Friends**. If you configured a private directory, choose **Advanced → Turn off** to return to Java Friends. [Friends guide](https://github.com/jyoung2000/mCo-op/blob/v0.1.9/friends/README.md).
+**Friends** uses Minecraft Java accounts. Update your 26.3 instance first. Keep Minecraft open and signed in. Choose **Friends → Add friend** to search by exact name, preview skins and send invites. Accept from the Friends page or in game. To share activity, one friend clicks **Copy code** and the other clicks **Paste code** once. Check the Minecraft version, loader and modpack on each activity card. **Download modpack** saves the provider release as an instance without playing. For a custom host, it saves the mod jars only. **Download mods & join** matches the active host jars. Use **Request to join** for a solo world. Only approve **Run & join** for a host you trust. This runs their mods in a new instance and excludes saves and custom pack settings. In game, use **Co-op Worlds → Friends**. If you configured a private directory, choose **Advanced → Turn off** to return to Java Friends. [Friends guide](https://github.com/jyoung2000/mCo-op/blob/v0.1.11/friends/README.md).
 
 **Before opening** close your games and back up any profiles you care about. This launcher automatically installs MCo-op and missing Fabric API dependencies into compatible profiles it discovers, including profiles from other launchers. It skips Vanilla, unsupported or shared directories, disabled copies, profiles with an MCo-op backup folder and games detected as running. The installer checks again after the game closes. To review new installations manually, start `MCo-op-Installer.exe --manual-install`. New packs and new modded instances created here always include MCo-op.
 
@@ -11,6 +11,12 @@ This unsigned build includes MCo-op 0.1.9 for Java 26.3, an instance editor and 
 3. Choose **+ New instance**. Pick **Start fresh** to choose a preset, **Modpacks** to browse catalogs, or **Import link** to paste a pack URL. Keep **MCo-op library** selected for the integrated experience. Use the search box to find an instance by name, version, loader or launcher. The colored cards show the game, loader, status and available actions.
 4. Click **Launch**. First play requires internet for game files, loader dependencies and Java if needed. Complete any remaining setup in the panel. If setup returns to the library without launching, click **Launch** again. Minecraft opens in its own game window.
 5. Close Minecraft before making changes. Choose **••• → Edit instance…** to open the editor inside MCo-op. Closing the editor refreshes your cards. Keep MCo-op open during play to use **Stop** or **Force quit**. Force quitting may lose unsaved progress.
+
+## New in 0.1.29
+
+- Select a Client mods card once to install a matching release with dependencies, disable it or enable it. Beta-only installs are labeled. Only install mods you trust.
+- Client HUD shows the whole game frame inside the launcher. Check compatible instances, arrange 24 widgets and save. F7 edits the same layout in Minecraft.
+- Tweaks includes automatic previews, category wraparound and a separate switch for applying saved keybinds.
 
 ## New in 0.1.22
 

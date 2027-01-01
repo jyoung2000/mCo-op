@@ -122,6 +122,10 @@ internal static class ContentChecks
         check(gallery.Count==2 && gallery[0].Small.EndsWith("/1.jpg"),"Featured screenshot first, external and unrelated images excluded");
         await Denied(()=>catalog.Gallery(mr,new CancellationToken(true)));
         var selected=(await catalog.ContentVersions(main,ContentKind.Mod,mr,ct)).Single();
+        var preview=selected with {Data=System.Text.Json.JsonSerializer.SerializeToElement(new {version_type="beta"})};
+        check(PackCatalog.ModAction(main,[preview]).Action=="Install beta","Label preview-only builds");
+        check(PackCatalog.ModAction(main,[preview,selected]).File==selected,"Prefer stable build over beta");
+        check(PackCatalog.ModAction(main,[]).Action=="Unavailable","Incompatible mods stay disabled");
         var sky=mr with { Id="sky" };
         var shaderRelease=(await catalog.ContentVersions(main,ContentKind.Shader,sky,ct)).Single();
         var match=await catalog.MatchingPack(main with { Game="26.3" },shaderRelease,ct);

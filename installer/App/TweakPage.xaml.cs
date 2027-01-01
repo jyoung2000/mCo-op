@@ -11,6 +11,8 @@ public partial class MainWindow
 {
     private void CloseTweaks()
     {
+        Grid.SetRow(TweakMenu,1);
+        Grid.SetRowSpan(TweakMenu,1);
         TweakMenu.Content=null;
         TweakMenu.Visibility=Visibility.Collapsed;
         LibrarySidebar.Visibility=LibraryBody.Visibility=Visibility.Visible;
@@ -172,6 +174,12 @@ public partial class TweakPage : UserControl
         Fields.Margin=new Thickness(0,0,5,6);
         Scroll.ScrollToHome();
         var p=Current;
+        if(Window.GetWindow(this) is MainWindow window)
+        {
+            bool roomy=tab is "hud" or "mods";
+            Grid.SetRow(window.TweakMenu,roomy?0:1);
+            Grid.SetRowSpan(window.TweakMenu,roomy?3:1);
+        }
         Save.IsEnabled=true;
         StopDemo();
         SamplePanel.Children.Clear();

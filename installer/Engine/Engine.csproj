@@ -1,9 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <EmbeddedResource Include="../catalog.json" LogicalName="catalog.json" />
-    <EmbeddedResource Include="../payload/*.jar" Exclude="../payload/MCo-op-0.1.7.jar" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../payload/*.jar" Exclude="../payload/MCo-op-0.1.7.jar;../payload/MCo-op-0.1.8.jar;../payload/MCo-op-0.1.9.jar" LogicalName="%(Filename)%(Extension)" />
     <EmbeddedResource Include="../bedrock.json" LogicalName="bedrock.json" />
-    <EmbeddedResource Include="../payload/MCo-op-Bedrock-26.3-win-x64.zip" LogicalName="MCo-op-Bedrock-26.3-win-x64.zip" />
+    <EmbeddedResource Include="../payload/MCo-op-Bedrock-26.3-win-x64.delta" LogicalName="Bedrock.delta" Condition="Exists('../payload/MCo-op-Bedrock-26.3-win-x64.delta')" />
+    <EmbeddedResource Include="../payload/MCo-op-Bedrock-26.3-win-x64.zip" LogicalName="MCo-op-Bedrock-26.3-win-x64.zip" Condition="!Exists('../payload/MCo-op-Bedrock-26.3-win-x64.delta')" />
     <EmbeddedResource Include="../payload/PrismPlay.zip" LogicalName="PrismPlay.zip" />
     <EmbeddedResource Include="../payload/Editor.zip" LogicalName="Editor.zip" Condition="Exists('../payload/Editor.zip')" />
     <EmbeddedResource Include="../Notices/LICENSE" LogicalName="Prism.LICENSE" />

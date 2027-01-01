@@ -2,7 +2,7 @@
 
 See the [launcher guide](Preview.md) for installer update checks and per-instance mods, shaders and resource packs. The launcher supports Modrinth, CurseForge and Planet Minecraft alongside the modpack browser. On startup the launcher installs MCo-op in compatible existing profiles across launchers. Use `--manual-install` to review first-time installs yourself.
 
-Run [MCo-op Launcher 0.1.22](https://github.com/jyoung2000/mCo-op/releases/download/installer-v0.1.22/MCo-op-Installer.exe) on Windows 10 or 11 x64. It includes the .NET runtime, [MCo-op 0.1.9 for 26.3 and 0.1.1 for older versions](https://github.com/jyoung2000/mCo-op/releases) and matching Fabric API builds. Bundled installation works offline. Java Friends requires an internet connection. The mod itself can download native libraries when first used.
+Run [MCo-op Launcher 0.1.29](https://github.com/jyoung2000/mCo-op/releases/download/installer-v0.1.29/MCo-op-Installer.exe) on Windows 10 or 11 x64. It includes the .NET runtime, [MCo-op 0.1.11 for 26.3 and 0.1.1 for older versions](https://github.com/jyoung2000/mCo-op/releases) and matching Fabric API builds. Bundled installation works offline. Java Friends requires an internet connection. The mod itself can download native libraries when first used.
 
 1. Close Minecraft and back up your worlds. An existing supported modded profile is enough. For vanilla, follow the listed loader requirements in your launcher, start the profile once and rescan after closing Minecraft.
 2. Check the profile, game version, loader, and game directory. Use **Add folder** to browse or paste a path if your profile is missing. A custom location is remembered until the window closes.
@@ -25,7 +25,7 @@ Open **+ Content → Datapacks** on a supported Java instance with a saved world
 
 **+ Content** starts on the current game version. Check other installed versions to find releases for eligible instances. When choosing a different target, review the version, loader, instance name and file before confirming. Tweaks downloads keep their chosen destinations. Website tabs use each site's own filters and compatibility information.
 
-## Tweaks in local launcher 0.1.28
+## Tweaks in launcher 0.1.29
 
 Use **Apply to** to choose an instance and edit shared defaults or selected versions. For switches, the checkbox and ON/OFF button show the same value. Mixed means the selected versions disagree. Reset removes your saved override. **Auto-apply saved keybinds** is on by default for new presets, independently of settings and packs. Older disabled presets keep keybinds off until you enable them.
 
@@ -33,15 +33,21 @@ Settings show silent, automatic previews recorded in Minecraft Java 26.3 demo mo
 
 In **Game settings**, scroll over the category strip or focus it and press Left or Right to wrap between the first and last categories. Clear a search first.
 
-In **Client mods**, filter optional Modrinth projects by name or group. Cards automatically show gallery images or labeled project icons. Select an image to review releases. **Install** adds the newest matching stable release and required dependencies to the selected instance. Only install code you trust. Preview-only projects offer **Versions** for review. **Disable** keeps the verified file as a .jar.disabled file. **Enable** restores it. Other mods can require a disabled mod. Check dependencies before launching. The controls match compatible published files by filename and checksum, so renamed or modified JARs may require manual review. Availability varies by loader and version. Voice, cross-server chat and other network features may need separate services or server support. This catalog does not connect to Feather accounts or implement the Feather server API.
+In **Client mods**, filter optional Modrinth projects by name or group. Cards automatically show gallery images or labeled project icons. The entire card acts as a single switch. **Install** adds the newest matching stable release and required dependencies to the selected instance. Only install code you trust. When only a compatible beta is available, the switch reads **Install beta**. **Disable** keeps the verified file as a .jar.disabled file. **Enable** restores it. Other mods can require a disabled mod. Check dependencies before launching. The controls match compatible published files by filename and checksum, so renamed or modified JARs may require manual review. Availability varies by loader and version. Voice, cross-server chat and other network features may need separate services or server support. This catalog does not connect to Feather accounts or implement the Feather server API.
 
-In **Tweaks → Client HUD**, try **Starter layout** or select from 24 widgets across Widgets, Combat and Stats. Drag or nudge a widget with the arrow keys. Under **Apply to**, check one or more compatible instances. The first checked layout supplies the preview. Saving copies it to all checked instances and backs up existing layouts. **Expand preview** fills the launcher window with the editor. Done or Escape returns to the tab with the draft intact. Adjust Crosshair or Style & zoom and choose **Save HUD** with Minecraft closed. The preview uses example values. MCo-op 0.1.11 on Java 26.3 Fabric and NeoForge reads the same instance layout. In game, press **F7** to edit, click HUD to cycle the three groups, and press F7 again to save. Escape cancels. F1 hides the HUD with the rest of Minecraft.
+In **Tweaks → Client HUD**, try **Starter layout** or select from 24 widgets across Widgets, Combat and Stats. Drag or nudge a widget with the arrow keys. Under **Apply to**, check one or more compatible instances. The first checked layout supplies the preview. Saving copies it to all checked instances and backs up existing layouts. **Expand preview** fills the launcher window with the editor without opening another window. Done or Escape returns to the tab with the draft intact. Adjust Crosshair or Style & zoom and choose **Save HUD** with Minecraft closed. The preview uses example values. MCo-op 0.1.11 on Java 26.3 Fabric and NeoForge reads the same instance layout. In game, press **F7** to edit, click HUD to cycle the three groups, and press F7 again to save. Escape cancels. F1 hides the HUD with the rest of Minecraft.
 
 - **Widgets** toggles FPS, XYZ, compass direction, ping, armor points, local time, left/right clicks per second and keystrokes. Drag a widget by its text or keycaps. Switch the toolbar between top and bottom to reach covered widgets. Coordinates and direction respect reduced debug information.
 - **Style** changes scale, color, panel backgrounds and zoom. Choose 2×, 4× or 8× and hold Z while playing. Click the key button and press an unused letter to rebind. Release to restore normal FOV and sensitivity.
 - **Aim** cycles between vanilla, plus, dot, ring and corners. Adjust radius, gap, outline and shared accent. The vanilla cooldown indicator remains separate.
 
 [Feather](https://feathermc.com/) advertises an editable HUD, FPS and keystrokes. The [client comparison](https://microcontrollersdev.github.io/Alternatives/latest/feather/) also lists zoom, coordinates, crosshairs and additional combat and server-specific modules. This preview implements the HUD features above. It does not include Feather's full mod collection, server automation or voice chat.
+
+## New in 0.1.29
+
+- Select a Client mods card once to install a matching release with dependencies, disable it or enable it. Beta-only installs are labeled. Only install mods you trust.
+- Client HUD shows the whole game frame inside the launcher. Check compatible instances, arrange 24 widgets and save. F7 edits the same layout in Minecraft.
+- Tweaks includes automatic previews, category wraparound and a separate switch for applying saved keybinds.
 
 ## New in 0.1.22
 
@@ -116,7 +122,7 @@ The installer watches the profile log for up to five minutes after launch, inclu
 
 Tracking continues across rescans in the same installer session. Closing the installer leaves games running. An ambiguous log owner, an older process or an inaccessible game stays outside these controls. Use Minecraft's own quit option in that case.
 
-For Minecraft 26.3, use **Check updates** and **Update** to get MCo-op **0.1.9**. Look for **Co-op Worlds** to the right of **Singleplayer**. Narrow windows may show **Co**.
+For Minecraft 26.3, use **Check updates** and **Update** to get MCo-op **0.1.11**. Look for **Co-op Worlds** to the right of **Singleplayer**. Narrow windows may show **Co**.
 
 ## Optional Bedrock LAN preview
 
