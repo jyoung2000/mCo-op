@@ -189,6 +189,11 @@ internal static class TweakChecks
         var migrated=HudPreferences.Load(fabric);
         check(migrated.Tiles.Count==24 && migrated.Tiles["KEYS"] is {Visible:true,X:417} &&
             HudPreferences.Widgets.Skip(8).All(key=>!migrated.Tiles[key].Visible),"Upgrade eight-widget HUD layout");
+        var copied=migrated.WithLayout(layout);
+        copied.Tiles["XYZ"].X=222;
+        check(layout.Tiles["XYZ"].X==614 && copied.Shape=="RING","Copied HUD layouts are independent");
+        copied.Save(fabric);
+        check(HudPreferences.Load(fabric).Tiles["XYZ"].X==222,"HUD copy retains destination file guard");
         var prior=new Tweaks(Dir("previous-preset"));
         File.WriteAllText(Path.Combine(Dir("previous-preset"),"preset.json"),"{\"Enabled\":false}");
         check(!prior.Load().AutoKeys,"Previous opt-out preserved");

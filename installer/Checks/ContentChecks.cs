@@ -40,7 +40,8 @@ internal static class ContentChecks
             object item=request.RequestUri!.AbsolutePath switch
             {
                 "/v2/search"=>new {hits=new[]{new{project_id="a",project_type="mod",title="Example"}}},
-                "/v2/project/a"=>new {id="a",gallery=new[]{
+                "/v2/project/b"=>new {id="b",icon_url="https://cdn.modrinth.com/data/a/icon.png"},
+                "/v2/project/a"=>new {id="a",icon_url="https://cdn.modrinth.com/data/a/icon.png",gallery=new[]{
                     new {featured=false,url="https://cdn.modrinth.com/data/a/images/2.png"},
                     new {featured=true,url="https://cdn.modrinth.com/data/a/images/1.jpg"},
                     new {featured=false,url="https://example.org/data/a/images/fake.jpg"},
@@ -115,6 +116,8 @@ internal static class ContentChecks
         check(combined is {Items.Length:1} && provider.Facets.Contains("versions:1.21.1") &&
             provider.Facets.Contains("versions:26.3") && provider.Facets.Contains("categories:fabric") &&
             provider.Facets.Contains("categories:neoforge"),"Multiple Minecraft and loader facets reach the chosen mod provider");
+        check((await catalog.ProjectMedia("a",ct)).Icon.EndsWith("/a/icon.png"),"Client mod project icon");
+        check((await catalog.ProjectMedia("b",ct)).Icon=="","Exclude unrelated project icon");
         var gallery=await catalog.Gallery(mr,ct);
         check(gallery.Count==2 && gallery[0].Small.EndsWith("/1.jpg"),"Featured screenshot first, external and unrelated images excluded");
         await Denied(()=>catalog.Gallery(mr,new CancellationToken(true)));
@@ -145,6 +148,14 @@ internal static class ContentChecks
         await Denied(()=>catalog.InstallContent(main,roots,[selected with {Url="https://localhost/demo"}],null,ct));
         check((await catalog.InstallContent(main,roots,batch,null,ct)).Length==2,"dependency installation");
         check((await catalog.InstallContent(main,roots,batch,null,ct)).Length==0,"reinstalled identical file");
+        check(PackCatalog.ModAction(main,[selected]).Action=="Disable","Detect active client mod");
+        PackCatalog.ToggleMod(main,roots,selected,false,ct);
+        check(PackCatalog.ModAction(main,[selected]).Action=="Enable" && File.Exists(Path.Combine(main.Mods,"b.jar")),
+            "Disable preserves dependencies");
+        await Denied(()=>catalog.InstallContent(main,roots,batch,null,ct));
+        await Denied(()=>Task.Run(()=>PackCatalog.ToggleMod(main,roots,selected with { Hash=new string('0',128) },true,ct)));
+        PackCatalog.ToggleMod(main,roots,selected,true,ct);
+        check(PackCatalog.ModAction(main,[selected]).Action=="Disable","Re-enable verified original file");
         check(PackCatalog.InstalledContent(main,ContentKind.Mod).Contains("b.jar") &&
             !PackCatalog.InstalledContent(separate,ContentKind.Mod).Contains("b.jar"),"cross instance writes");
         var cf=(await catalog.SearchContent(separate,ContentKind.Mod,PackCatalog.Curse,"Demo",ct)).Single();

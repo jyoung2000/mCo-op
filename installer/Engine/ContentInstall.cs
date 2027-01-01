@@ -103,6 +103,71 @@ public sealed partial class PackCatalog
         return ids;
     }
 
+    public static (AddonRelease? File,string Action) ModAction(Profile p,IReadOnlyList<AddonRelease> versions)
+    {
+        string folder=ContentDirectory(p,ContentKind.Mod);
+        var matches=new List<(AddonRelease File,string Action)>();
+        foreach(var group in versions.GroupBy(v=>v.Filename,StringComparer.OrdinalIgnoreCase))
+        {
+            var file=Path.Combine(folder,ContentName(group.Key,ContentKind.Mod));
+            foreach(var path in new[]{file,file+".disabled"})
+            {
+                if(!File.Exists(path)) continue;
+                if(File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint)) throw new IOException("Linked mod file detected.");
+                var release=group.FirstOrDefault(v=>MatchesMod(path,v));
+                if(release==null) throw new IOException(group.Key+" differs from the published file. Review installed mods.");
+                matches.Add((release,path==file?"Disable":"Enable"));
+            }
+        }
+        if(matches.Count>1) throw new IOException("Multiple copies found. Review installed mods first.");
+        if(matches.Count==1) return matches[0];
+        var latest=versions.Where(v=>Text(v.Data,"version_type")=="release")
+            .OrderByDescending(v=>Text(v.Data,"date_published"),StringComparer.Ordinal).FirstOrDefault();
+        return (latest,latest!=null?"Install":versions.Count==0?"Unavailable":"Versions");
+    }
+
+    private static bool MatchesMod(string path,AddonRelease file)
+    {
+        using var stream=File.OpenRead(path);
+        if(stream.Length!=file.Size) return false;
+        var bytes=file.Hash.Length switch
+        {
+            128=>System.Security.Cryptography.SHA512.HashData(stream),
+            64=>System.Security.Cryptography.SHA256.HashData(stream),
+            40=>System.Security.Cryptography.SHA1.HashData(stream),
+            _=>throw new IOException("No supported mod checksum.")
+        };
+        return Convert.ToHexString(bytes).Equals(file.Hash,StringComparison.OrdinalIgnoreCase);
+    }
+
+    public static void ToggleMod(Profile p,string[] roots,AddonRelease file,bool enable,CancellationToken token)
+    {
+        if(file.Kind!=ContentKind.Mod || file.Project.Source!=MR || file.Game!=p.Game || file.Loader!=p.Loader)
+            throw new IOException("Choose a compatible Modrinth mod.");
+        Installer.WithInstallerLock(()=>
+        {
+            var current=Scanner.Scan(roots,token,only:p).Plans.SingleOrDefault();
+            if(current==null || current.Profile!=p || current.SharedFolder)
+                throw new IOException("Instance changed. Rescan the library.");
+            Installer.RequireClosed(p);
+            var folder=ContentDirectory(p,ContentKind.Mod);
+            var active=Path.Combine(folder,ContentName(file.Filename,ContentKind.Mod));
+            var disabled=active+".disabled";
+            var source=enable?disabled:active;
+            var target=enable?active:disabled;
+            if(File.Exists(target) || !File.Exists(source) || File.GetAttributes(source).HasFlag(FileAttributes.ReparsePoint) ||
+                !MatchesMod(source,file)) throw new IOException("Mod changed. Refresh Client mods.");
+            var ids=InspectArchive(source,p,ContentKind.Mod);
+            if(ids.Any(id=>id.ToLowerInvariant() is "dropin" or "e4mc" or "e4mc_minecraft" or "fabric-api"))
+                throw new IOException("Manage core files from the instance card.");
+            if(enable && ExistingIds(p,folder).Overlaps(ids)) throw new IOException("Another version is already active.");
+            token.ThrowIfCancellationRequested();
+            Installer.RequireClosed(p);
+            File.Move(source,target);
+            return true;
+        });
+    }
+
     public async Task<string[]> InstallContent(Profile p,string[] roots,IReadOnlyList<AddonRelease> releases,
         IProgress<string>? progress,CancellationToken ct,string? world=null)
     {
@@ -176,6 +241,8 @@ public sealed partial class PackCatalog
                         continue;
                     }
                     if (f.dependency && f.ids.Length!=0 && f.ids.All(installed.Contains)) continue;
+                    if (kind==ContentKind.Mod && File.Exists(target+".disabled"))
+                        throw new IOException($"Enable the disabled file {f.name} first.");
                     if (f.ids.Any(installed.Contains)) throw new IOException($"An existing mod conflicts with {f.name}. No files replaced.");
                     installed.UnionWith(f.ids);
                     pending.Add(f.name);

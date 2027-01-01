@@ -74,7 +74,7 @@ public partial class ContentBrowser
         finally { if(frame==current) frame=null; }
     }
 
-    internal static BitmapSource DecodeScene(byte[] bytes)
+    internal static BitmapSource DecodeScene(byte[] bytes,int maxWidth=1440,int maxHeight=1080)
     {
         using var stream=new MemoryStream(bytes);
         var header=BitmapFrame.Create(stream,BitmapCreateOptions.DelayCreation,BitmapCacheOption.None);
@@ -85,8 +85,8 @@ public partial class ContentBrowser
         image.BeginInit();
         image.StreamSource=input;
         image.CacheOption=BitmapCacheOption.OnLoad;
-        if(header.PixelWidth>=header.PixelHeight) image.DecodePixelWidth=Math.Min(1440,header.PixelWidth);
-        else image.DecodePixelHeight=Math.Min(1080,header.PixelHeight);
+        if(header.PixelWidth>=header.PixelHeight) image.DecodePixelWidth=Math.Min(maxWidth,header.PixelWidth);
+        else image.DecodePixelHeight=Math.Min(maxHeight,header.PixelHeight);
         image.EndInit();
         image.Freeze();
         return image;

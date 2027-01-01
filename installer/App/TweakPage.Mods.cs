@@ -88,13 +88,118 @@ public partial class TweakPage
         new("Utility", "Rendering", "Sodium", "AANobbMI"),
     ];
 
+    private readonly PackCatalog previewCatalog=new();
+    private readonly SemaphoreSlim previewSlots=new(4);
+    private readonly Dictionary<string,(ImageSource? Source,string Label)> modImages=new();
+
+    private async Task<(ImageSource? Source,string Label)> FetchImage(string id,CancellationToken token)
+    {
+        await previewSlots.WaitAsync(token);
+        try
+        {
+            if(modImages.TryGetValue(id,out var cached)) return cached;
+            using var timeout=CancellationTokenSource.CreateLinkedTokenSource(token);
+            timeout.CancelAfter(TimeSpan.FromSeconds(15));
+            var media=await previewCatalog.ProjectMedia(id,timeout.Token);
+            var urls=media.Gallery.Take(2).SelectMany(p=>new[]{p.Small,p.Full}).Append(media.Icon);
+            foreach(var url in urls.Where(u=>u.Length>0).Distinct())
+            {
+                try
+                {
+                    var data=await previewCatalog.Screenshot(url,timeout.Token);
+                    var image=await Task.Run(()=>ContentBrowser.DecodeScene(data,440,280),timeout.Token);
+                    return modImages[id]=(image,url==media.Icon?"Project icon":"Gallery");
+                }
+                catch(Exception) when(!timeout.IsCancellationRequested) { /* Try the original image or project icon. */ }
+            }
+            return modImages[id]=(null,"No preview");
+        }
+        finally { previewSlots.Release(); }
+    }
+
+    private readonly Dictionary<(Profile,string),List<AddonRelease>> modBuilds=new();
+    private readonly SemaphoreSlim versionSlots=new(3);
+    private bool changingMod;
+
+    private async Task SetModAction(Profile profile,ClientAddon addon,Button button,CancellationToken token)
+    {
+        try
+        {
+            await versionSlots.WaitAsync(token);
+            (AddonRelease? File,string Action) state;
+            try
+            {
+                if(!modBuilds.TryGetValue((profile,addon.Id),out var versions))
+                {
+                    var pack=new Pack(PackCatalog.MR,addon.Id,addon.Name,addon.Feature,"",0,default);
+                    versions=await previewCatalog.ContentVersions(profile,ContentKind.Mod,pack,token);
+                    modBuilds[(profile,addon.Id)]=versions;
+                }
+                state=await Task.Run(()=>PackCatalog.ModAction(profile,versions),token);
+            }
+            finally { versionSlots.Release(); }
+            if(token.IsCancellationRequested) return;
+            button.Content=state.Action;
+            button.Tag=state.File;
+            button.ToolTip=state.Action switch {
+                "Disable"=>"Keep this mod on disk. Other mods may need it.",
+                "Enable"=>"Restore this mod for the next launch.",
+                "Install"=>"Install "+state.File?.Filename+" and required dependencies into "+profile.Name,
+                "Versions"=>"Review preview builds before installing.",
+                _=>"No matching build for "+profile.Game+" • "+profile.Loader };
+            button.Background=ColorOf(state.Action switch {"Disable"=>"#75433C","Enable"=>"#22666D","Install"=>"#397431",_=>"#35464E"});
+            button.IsEnabled=state.Action!="Unavailable";
+            AutomationProperties.SetName(button,state.Action+" "+addon.Feature);
+        }
+        catch(Exception ex) when(!token.IsCancellationRequested)
+        {
+            button.Content="Retry";
+            button.ToolTip=ex.Message;
+            button.IsEnabled=true;
+        }
+        catch(Exception) when(token.IsCancellationRequested) { }
+    }
+
+    private async Task QuickMod(ClientAddon addon,Button button,Action refresh)
+    {
+        if(changingMod) return;
+        if(button.Content is "Versions") { browse([Current],ContentKind.Mod,false,addon); refresh(); return; }
+        if(button.Tag is not AddonRelease file) { refresh(); return; }
+        var profile=Current;
+        var action=(string)button.Content;
+        changingMod=true;
+        IsEnabled=false;
+        button.Content="Working…";
+        Feedback.Text=addon.Name+"  •  "+profile.Name+"  •  Checking files…";
+        try
+        {
+            using var timeout=new CancellationTokenSource(TimeSpan.FromMinutes(3));
+            var token=timeout.Token;
+            if(action=="Install")
+            {
+                var batch=await previewCatalog.WithDependencies(profile,file,token);
+                Feedback.Text=$"Installing {addon.Name} and {batch.Count-1} required files into {profile.Name}…";
+                await Task.Run(()=>previewCatalog.InstallContent(profile,scanRoots,batch,null,token),token);
+            }
+            else await Task.Run(()=>PackCatalog.ToggleMod(profile,scanRoots,file,action=="Enable",token),token);
+            Feedback.Text=addon.Name+"  •  "+profile.Name+"  •  "+(action=="Disable"?"Disabled. Dependencies kept.":"Enabled for the next launch.");
+        }
+        catch(Exception ex) { Feedback.Text=addon.Name+"  •  "+ex.Message; }
+        finally
+        {
+            changingMod=false;
+            IsEnabled=true;
+            refresh();
+        }
+    }
+
     private void ModLibrary()
     {
         Heading.Text="Client mods  •  "+Extras.Length+" optional projects";
-        Hint.Text="Open a project to check releases for Minecraft "+Current.Game+" on "+Current.Loader+".";
+        Hint.Text="Install adds a compatible release and required files. Select the image to review versions.";
         Art.Source=PixelArt.Panorama("Client mods");
         Emblem.Source=PixelArt.Glyph("mods");
-        Feedback.Text="Review files and dependencies before installing. Some features also need server support.";
+        Feedback.Text="Only install mods you trust. They run when you start Minecraft. Disabling a shared mod can affect other mods.";
         ScopeNote.Text="Installs apply only to the selected instance.";
         var supported=Current.Loader is "Fabric" or "NeoForge" or "Forge" or "Cleanroom";
         if(!supported) Feedback.Text="Choose a modded instance under Apply to.";
@@ -114,13 +219,44 @@ public partial class TweakPage
         var list=new ScrollViewer {Content=container,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
         body.Children.Add(list);
         Fields.Children.Add(body);
+        var pending=new List<(ClientAddon Mod,Image Picture,TextBlock Caption,Button Action)>();
+        async Task ShowPreview(ClientAddon mod,Image picture,TextBlock caption,CancellationToken token)
+        {
+            try
+            {
+                var (image,label)=await FetchImage(mod.Id,token);
+                if(token.IsCancellationRequested) return;
+                picture.Source=image;
+                caption.Text=label;
+                picture.Stretch=label=="Gallery"?Stretch.UniformToFill:Stretch.Uniform;
+                if(image!=null) picture.ToolTip=new Image { Source=image,MaxWidth=440,MaxHeight=280 };
+            }
+            catch(Exception) { if(!token.IsCancellationRequested) caption.Text="Preview unavailable"; }
+        }
+        void LoadVisible()
+        {
+            if(previewRequest==null || previewRequest.IsCancellationRequested || !list.IsLoaded || tab!="mods") return;
+            foreach(var row in pending.ToArray())
+            {
+                if(!row.Picture.IsLoaded) continue;
+                var y=row.Picture.TranslatePoint(new Point(),list).Y;
+                if(y < -100 || y > list.ActualHeight+40) continue;
+                pending.Remove(row);
+                _=ShowPreview(row.Mod,row.Picture,row.Caption,previewRequest.Token);
+                if(supported) _=SetModAction(Current,row.Mod,row.Action,previewRequest.Token);
+            }
+        }
+        list.ScrollChanged+=(_,_)=>LoadVisible();
         string selected="All";
         void Refresh()
         {
             foreach(Button b in groups.Children)
                 b.Background=ColorOf((string)b.Content==selected?"#37744B":"#35464E");
+            previewRequest?.Cancel();
+            previewRequest=new();
+            pending.Clear();
             container.Children.Clear();
-            list.ScrollToHome();
+            double offset=list.VerticalOffset;
             var filter=query.Text.Trim();
             var items=Extras.Where(a=>(selected=="All" || selected==a.Group) &&
                 (a.Feature+" "+a.Name).Contains(filter,StringComparison.OrdinalIgnoreCase));
@@ -134,32 +270,44 @@ public partial class TweakPage
                 foreach(var addon in group)
                 {
                     var panel=new DockPanel();
-                    panel.Children.Add(PixelArt.MenuIcon(group.Key switch {
-                        "HUD"=>"hud","Gameplay"=>"keys","Visuals"=>"shader",_=>"settings"},24));
-                    var arrow=new TextBlock { Text="›", Margin=new Thickness(10,0,0,0),Foreground=Brushes.LightSkyBlue,VerticalAlignment=VerticalAlignment.Center };
-                    DockPanel.SetDock(arrow,Dock.Right);
-                    panel.Children.Add(arrow);
-                    var labels=new StackPanel();
-                    labels.Children.Add(new TextBlock { Text=addon.Feature,Foreground=Brushes.LightGreen,FontWeight=FontWeights.Bold });
+                    var picture=new Image {Width=116,Height=72};
+                    RenderOptions.SetBitmapScalingMode(picture,BitmapScalingMode.HighQuality);
+                    panel.Children.Add(new Border {Child=picture,ClipToBounds=true,Background=ColorOf("#111C24"),Margin=new Thickness(0,0,12,0)});
+                    var caption=new TextBlock {Text="Loading preview…",Foreground=Brushes.LightSkyBlue,FontSize=12,Margin=new Thickness(0,6,0,0)};
+                    var action=new Button {Content="Checking…",MinHeight=38,Width=98,Padding=new Thickness(2),
+                        Background=ColorOf("#35464E"),FontSize=13,IsEnabled=false,Margin=new Thickness(0,0,6,6)};
+                    ToolTipService.SetShowOnDisabled(action,true);
+                    pending.Add((addon,picture,caption,action));
+                    var labels=new StackPanel { VerticalAlignment=VerticalAlignment.Center };
+                    labels.Children.Add(new TextBlock { Text=addon.Feature,Foreground=Brushes.LightGreen,FontWeight=FontWeights.Bold,
+                        TextWrapping=TextWrapping.Wrap,FontSize=13 });
                     labels.Children.Add(new TextBlock { Text=addon.Name,Foreground=Brushes.White,FontSize=12,TextTrimming=TextTrimming.CharacterEllipsis });
+                    labels.Children.Add(caption);
                     panel.Children.Add(labels);
                     var card=new Button {Content=panel,Margin=new Thickness(0,0,6,6),Background=ColorOf("#293D48"),
                         HorizontalContentAlignment=HorizontalAlignment.Stretch,Padding=new Thickness(10,6,10,6),
-                        IsEnabled=supported,ToolTip="Check "+addon.Name+" on Modrinth"};
+                        IsEnabled=supported};
                     AutomationProperties.SetName(card,addon.Feature);
-                    card.Click+=(_,_)=>browse([Current],ContentKind.Mod,false,addon);
-                    cards.Children.Add(card);
+                    card.Click+=(_,_)=>{ browse([Current],ContentKind.Mod,false,addon); Refresh(); };
+                    action.Click+=async (_,_)=>await QuickMod(addon,action,Refresh);
+                    var pair=new DockPanel();
+                    DockPanel.SetDock(action,Dock.Right);
+                    pair.Children.Add(action);
+                    pair.Children.Add(card);
+                    cards.Children.Add(pair);
                 }
             }
+            list.ScrollToVerticalOffset(offset);
+            list.Dispatcher.InvokeAsync(LoadVisible,System.Windows.Threading.DispatcherPriority.Loaded);
             if(container.Children.Count==0) container.Children.Add(Text("No matches. Try a different name or group."));
         }
         foreach(string name in Extras.Select(a=>a.Group).Distinct().Prepend("All"))
         {
             var b=new Button {Content=name,Margin=new Thickness(0,0,5,0),Padding=new Thickness(8,1,8,1),MinHeight=34};
-            b.Click+=(_,_)=>{selected=name;Refresh();};
+            b.Click+=(_,_)=>{selected=name;list.ScrollToHome();Refresh();};
             groups.Children.Add(b);
         }
-        query.TextChanged+=(_,_)=>Refresh();
+        query.TextChanged+=(_,_)=>{ list.ScrollToHome();Refresh(); };
         Refresh();
     }
 }

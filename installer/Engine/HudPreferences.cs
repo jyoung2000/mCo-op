@@ -62,6 +62,30 @@ public sealed class HudPreferences
         return hud;
     }
 
+    // Keep each destination's original bytes for stale-file detection and backups.
+    public HudPreferences WithLayout(HudPreferences layout)
+    {
+        layout.Validate();
+        var result=(HudPreferences)MemberwiseClone();
+        result.ApplyLayout(layout);
+        return result;
+    }
+
+    private void ApplyLayout(HudPreferences layout)
+    {
+        Tiles=layout.Tiles.ToDictionary(pair=>pair.Key,pair=>new HudTile {
+            X=pair.Value.X,Y=pair.Value.Y,Visible=pair.Value.Visible });
+        Shape=layout.Shape;
+        Color=layout.Color;
+        Scale=layout.Scale;
+        Size=layout.Size;
+        Gap=layout.Gap;
+        Zoom=layout.Zoom;
+        ZoomKey=layout.ZoomKey;
+        Background=layout.Background;
+        Outline=layout.Outline;
+    }
+
     public void Save(Profile p)
     {
         Validate();

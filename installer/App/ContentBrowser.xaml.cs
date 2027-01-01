@@ -327,7 +327,7 @@ public partial class ContentBrowser : UserControl
         details=new();
         var ct=details.Token;
         DetailsPanel.ScrollToTop();
-        if(kind!=ContentKind.Mod) _=LoadGallery(row.Item,ct);
+        if(kind!=ContentKind.Mod || (pinnedDescription!=null && loaderId==row.Item.Id)) _=LoadGallery(row.Item,ct);
         Chosen.Text=row.Item.Name;
         Description.Text=row.Item.Summary;
         Description.ToolTip=Description.Text;

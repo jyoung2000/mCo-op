@@ -219,6 +219,8 @@
     <TextBlock Name="AutoNotice" Text="MCo-op installs automatically on compatible profiles. Vanilla stays unchanged." TextTrimming="CharacterEllipsis" FontSize="13" Foreground="#EBDBCC"/>
    </StackPanel>
   </DockPanel>
+  <Border Name="HudPreviewHost" Grid.RowSpan="3" Grid.ColumnSpan="2" Panel.ZIndex="100"
+          Background="#18232A" Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle"/>
   <ContentControl Name="TweakMenu" Grid.Row="1" Grid.ColumnSpan="2" Visibility="Collapsed" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
   <ContentControl Name="FriendsMenu" Grid.Row="1" Grid.ColumnSpan="2" Visibility="Collapsed" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
   <ContentControl Name="FriendOptions" Grid.Row="1" Grid.ColumnSpan="2" Visibility="Collapsed" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>

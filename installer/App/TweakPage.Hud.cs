@@ -11,11 +11,20 @@ public partial class TweakPage
     private readonly Dictionary<Profile,HudPreferences> drafts=new();
     private void SaveHud()
     {
-        try {
-            drafts[Current].Save(Current);
-            Feedback.Text="HUD saved for "+Current.Name+". Press F7 in a world to adjust it.";
+        if(hudTargets.Count==0 || !drafts.TryGetValue(Current,out var layout)) return;
+        var failures=new List<string>();
+        foreach(var profile in hudTargets)
+        {
+            try {
+                var candidate=profile==Current?layout:drafts[profile].WithLayout(layout);
+                candidate.Save(profile);
+                drafts[profile]=candidate;
+            }
+            catch(Exception ex) { failures.Add(profile.Name+" • "+ex.Message); }
         }
-        catch(Exception ex) { Feedback.Text=ex.Message; }
+        Feedback.Text=failures.Count>0?"Unsaved • "+string.Join(" / ",failures):
+            hudTargets.Count==1?"HUD saved for "+Current.Name+". Press F7 in a world to adjust it.":
+            $"HUD saved for {hudTargets.Count} instances.";
     }
 
     private void HudEditor()
@@ -23,23 +32,31 @@ public partial class TweakPage
         Heading.Text="Client HUD";
         Emblem.Source=PixelArt.Glyph("hud");
         Art.Source=PixelArt.Panorama("Client HUD");
-        ScopeNote.Text="HUD settings belong to this instance only.";
+        ScopeNote.Text=hudTargets.Count==0?"Check a 26.3 Fabric or NeoForge instance.":
+            $"Editing {Current.Name}. Save HUD copies this layout to all checked instances.";
         Hint.Text="Drag widgets or use the arrow keys. Save HUD keeps the layout for this instance.";
         Save.IsEnabled=false;
-        if(Current.Game!="26.3" || Current.Loader is not ("Fabric" or "NeoForge"))
+        if(hudTargets.Count==0)
         {
             Fields.Children.Add(Text("Choose a Minecraft 26.3 Fabric or NeoForge instance under Apply to."));
             return;
         }
         HudPreferences h;
         try {
-            if(!drafts.TryGetValue(Current,out h!)) drafts[Current]=h=HudPreferences.Load(Current);
+            foreach(var profile in hudTargets)
+                if(!drafts.ContainsKey(profile)) drafts[profile]=HudPreferences.Load(profile);
+            h=drafts[Current];
         } catch(Exception ex) { Feedback.Text=ex.Message; return; }
         Save.IsEnabled=true;
+        if(hudTargets.Count>1)
+        {
+            Save.Content=$"Save HUD ({hudTargets.Count})";
+            Feedback.Text=$"Save copies the layout from {Current.Name} to all {hudTargets.Count} checked instances.";
+        }
         StartDemo(SamplePanel,"hud","F7 in game",104);
         PageBanner.Visibility=Visibility.Collapsed;
         // Keep the same virtual game screen and pointer coordinates at every editor size.
-        var canvas=new Canvas { Width=640,Height=360,ClipToBounds=true,Background=new ImageBrush(Poster("shader")){Stretch=Stretch.Uniform} };
+        var canvas=new Canvas { Width=640,Height=360,ClipToBounds=true,Background=new ImageBrush(Poster("hud-world")){Stretch=Stretch.Uniform} };
         var frame=new Viewbox { Child=canvas,Stretch=Stretch.Uniform };
         var editor=new DockPanel { MinHeight=400 };
         var controls=new StackPanel();
@@ -185,27 +202,38 @@ public partial class TweakPage
         var aim=new WrapPanel();
         controls.Children.Add(aim);
         controls.Children.Add(style);
-        var expand=new Button { Content="Full screen",Background=ColorOf("#275E70"),Padding=new Thickness(10,2,10,2),
+        var expand=new Button { Content="Expand preview",Background=ColorOf("#275E70"),Padding=new Thickness(10,2,10,2),
             Margin=new Thickness(0,0,6,3),MinHeight=36,ToolTip="Edit the full frame. Esc returns to Client HUD." };
         tabs.Children.Insert(0,expand);
-        Window? large=null;
+        Border? host=null;
+        void Restore()
+        {
+            if(host==null) return;
+            host.KeyDown-=ExitPreview;
+            host.Child=null;
+            host.Visibility=Visibility.Collapsed;
+            host=null;
+            expand.Content="Expand preview";
+            Embed();
+            expand.Focus();
+        }
+        void ExitPreview(object sender,KeyEventArgs e)
+        {
+            if(e.Key!=Key.Escape) return;
+            e.Handled=true;
+            Restore();
+        }
         expand.Click+=(_,_)=>{
-            if(large!=null) { large.Close(); return; }
+            if(host!=null) { Restore(); return; }
+            if(Window.GetWindow(this) is not MainWindow window) return;
+            host=window.HudPreviewHost;
             Fields.Children.Remove(editor);
             editor.ClearValue(HeightProperty);
             expand.Content="Done";
-            large=new Window { Owner=Window.GetWindow(this),Title="Client HUD • "+Current.Name,
-                WindowStartupLocation=WindowStartupLocation.CenterOwner,WindowStyle=WindowStyle.None,
-                ResizeMode=ResizeMode.NoResize,WindowState=WindowState.Maximized,
-                Background=ColorOf("#18232A"),Content=editor };
-            large.KeyDown+=(_,e)=>{ if(e.Key==Key.Escape) large?.Close(); };
-            try { large.ShowDialog(); }
-            finally {
-                large.Content=null;
-                large=null;
-                expand.Content="Full screen";
-                Embed();
-            }
+            host.Child=editor;
+            host.Visibility=Visibility.Visible;
+            host.KeyDown+=ExitPreview;
+            expand.Focus();
         };
         var sections=new[]{("Widgets",options),("Combat",combat),("Stats",stats),("Crosshair",aim),("Style & zoom",style)};
         void SelectSection(WrapPanel active)

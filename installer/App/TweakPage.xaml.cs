@@ -25,7 +25,7 @@ public partial class MainWindow
         if (profiles.Length==0) { Message("Close Minecraft or create an instance to edit Tweaks."); return; }
         try
         {
-            var page=new TweakPage(profiles,CloseTweaks,(targets,kind,loader,project)=>{
+            var page=new TweakPage(profiles,Roots,CloseTweaks,(targets,kind,loader,project)=>{
                 var profile=targets[0];
                 var browser=new ContentBrowser(profile,Roots,kind,loader,project) { PackTargets=targets };
                 var window=Dialog("MCo-op  •  "+profile.Name,browser,985,795);
@@ -50,7 +50,10 @@ public partial class TweakPage : UserControl
     private readonly TweakPreset preset=Tweaks.Default.Load();
     private string tab="settings";
     private bool ready,updating;
-    private Profile Current=>profiles[Targets.SelectedIndex];
+    private Profile reference;
+    private readonly List<Profile> hudTargets=new();
+    private Profile Current=>tab=="hud" && hudTargets.Count>0 ? hudTargets[0] : reference;
+    private static bool SupportsHud(Profile p)=>p.Game=="26.3" && p.Loader is "Fabric" or "NeoForge";
     private readonly HashSet<string> games=new();
     private bool IsShared=>Shared.IsChecked==true && tab!="texture";
     private Profile[] TargetsForEdit()=>profiles.Prepend(Current).Where(p=>games.Contains(p.Game)).DistinctBy(p=>p.Game).ToArray();
@@ -62,8 +65,10 @@ public partial class TweakPage : UserControl
             if(value==null) group.Values.Remove(key); else group.Values[key]=value;
     }
     private static Brush ColorOf(string hex)=>new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
-    public TweakPage(Profile[] profiles,Action close,Func<Profile[],ContentKind,bool,ClientAddon?,Dictionary<Profile,string>> browse)
+    private readonly string[] scanRoots;
+    public TweakPage(Profile[] profiles,string[] roots,Action close,Func<Profile[],ContentKind,bool,ClientAddon?,Dictionary<Profile,string>> browse)
     {
+        scanRoots=roots;
         this.profiles=profiles;
         this.close=close;
         this.browse=browse;
@@ -80,11 +85,22 @@ public partial class TweakPage : UserControl
             line.Children.Add(new TextBlock { Text=name,VerticalAlignment=VerticalAlignment.Center });
             b.Content=line;
         }
-        foreach(var p in profiles) Targets.Items.Add(new ComboBoxItem {
-            Content=$"{p.Name}  •  Minecraft {p.Game}  •  {p.Loader}", ToolTip=p.Folder });
+        reference=profiles[0];
+        var first=profiles.FirstOrDefault(SupportsHud);
+        if(first!=null) hudTargets.Add(first);
+        foreach(var p in profiles)
+        {
+            var label=$"{p.Name}  •  Minecraft {p.Game}  •  {p.Loader}";
+            var box=MainWindow.VersionCheck(label,label,false);
+            box.Tag=p;
+            box.ToolTip=p.Folder;
+            box.Margin=new Thickness(0,0,4,4);
+            box.Checked+=ChangeTarget;
+            box.Unchecked+=ChangeTarget;
+            Targets.Children.Add(box);
+        }
         Auto.IsChecked=preset.Enabled;
         AutoKeys.IsChecked=preset.AutoKeys;
-        Targets.SelectedIndex=0;
         games.Add(Current.Game);
         foreach(var game in profiles.Select(p=>p.Game).Distinct())
         {
@@ -112,11 +128,27 @@ public partial class TweakPage : UserControl
     private void CloseScope(object sender,RoutedEventArgs e)=>ScopePopup.Visibility=Visibility.Collapsed;
     private void DismissScope(object sender,MouseButtonEventArgs e)=>CloseScope(sender,e);
     private void Back(object sender,RoutedEventArgs e)=>close();
-    private void ChangeTarget(object sender,SelectionChangedEventArgs e)
+    private void ChangeTarget(object sender,RoutedEventArgs e)
     {
-        if(!ready) return;
-        games.Clear();
-        games.Add(Current.Game);
+        if(!ready || updating) return;
+        var box=(CheckBox)sender;
+        var profile=(Profile)box.Tag;
+        if(tab=="hud")
+        {
+            if(box.IsChecked==true) hudTargets.Add(profile);
+            else hudTargets.Remove(profile);
+        }
+        else if(box.IsChecked==true)
+        {
+            reference=profile;
+            games.Clear();
+            games.Add(profile.Game);
+            if(SupportsHud(profile))
+            {
+                hudTargets.Clear();
+                hudTargets.Add(profile);
+            }
+        }
         RenderPage();
     }
     private void SharedClick(object sender,RoutedEventArgs e)
@@ -145,11 +177,21 @@ public partial class TweakPage : UserControl
         SamplePanel.Children.Clear();
         VersionLabel.Visibility=tab is "hud" or "mods"?Visibility.Collapsed:Visibility.Visible;
         string scope=tab is "hud" or "mods"?"This instance":IsShared?"Shared defaults":games.Count==0?"Choose versions":string.Join(" + ",games);
+        if(tab=="hud") scope=hudTargets.Count>1?$"{hudTargets.Count} instances":"This instance";
         ScopeSummary.Text=$"Apply to   •   {scope}   /   {p.Name}  ·  {p.Game} {p.Loader}";
+        if(tab=="hud" && hudTargets.Count==0) ScopeSummary.Text="Apply to   •   Choose HUD instances";
         Scope.ToolTip=ScopeSummary.Text;
         SettingBar.Visibility=tab=="settings"?Visibility.Visible:Visibility.Collapsed;
         Shared.Visibility=tab=="texture"?Visibility.Collapsed:Visibility.Visible;
         updating=true;
+        InstanceLabel.Text=tab=="hud"?"HUD INSTANCES  •  "+hudTargets.Count+" SELECTED":"REFERENCE INSTANCE";
+        foreach(CheckBox box in Targets.Children)
+        {
+            var target=(Profile)box.Tag;
+            box.Visibility=tab=="hud" && !SupportsHud(target)?Visibility.Collapsed:Visibility.Visible;
+            box.IsChecked=tab=="hud"?hudTargets.Contains(target):target==reference;
+            box.Foreground=box.IsChecked==true?Brushes.LightGreen:Brushes.White;
+        }
         foreach(CheckBox box in Games.Children)
         {
             box.IsChecked=!IsShared && games.Contains((string)box.Tag);

@@ -29,16 +29,22 @@ public sealed partial class PackCatalog
             ? list.EnumerateArray() : [];
     public async Task<List<(string Full,string Small)>> Gallery(Pack pack,CancellationToken token)
     {
-        if(pack.Source!=MR || !TechKey(pack.Id)) return [];
-        var data=await Json($"{ModrinthUrl}/project/{Escape(pack.Id)}",token);
-        if(Text(data,"id")!=pack.Id) return [];
-        string Image(string url) => Uri.TryCreate(url,UriKind.Absolute,out var uri) &&
+        return pack.Source==MR ? (await ProjectMedia(pack.Id,token)).Gallery : [];
+    }
+
+    public async Task<(string Icon,List<(string Full,string Small)> Gallery)> ProjectMedia(string id,CancellationToken token)
+    {
+        if(!TechKey(id)) return ("",[]);
+        var data=await Json($"{ModrinthUrl}/project/{Escape(id)}",token);
+        if(Text(data,"id")!=id) return ("",[]);
+        string Image(string url,string folder="images/") => Uri.TryCreate(url,UriKind.Absolute,out var uri) &&
             uri.Scheme=="https" && uri.IsDefaultPort && uri.Host=="cdn.modrinth.com" && uri.UserInfo=="" &&
-            uri.AbsolutePath.StartsWith($"/data/{pack.Id}/images/",StringComparison.Ordinal) ? url : "";
-        return ArrayOf(data,"gallery").Where(x=>x.ValueKind==JsonValueKind.Object)
+            uri.AbsolutePath.StartsWith($"/data/{id}/{folder}",StringComparison.Ordinal) ? url : "";
+        var photos=ArrayOf(data,"gallery").Where(x=>x.ValueKind==JsonValueKind.Object)
             .OrderByDescending(x=>Text(x,"featured")=="True")
             .Select(x=>(Full:Image(Text(x,"raw_url")),Small:Image(Text(x,"url"))))
             .Where(x=>x.Full!="" || x.Small!="").Distinct().Take(24).ToList();
+        return (Image(Text(data,"icon_url"),""),photos);
     }
 
     public async Task<byte[]> Screenshot(string url,CancellationToken token)
