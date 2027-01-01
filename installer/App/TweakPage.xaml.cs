@@ -25,9 +25,9 @@ public partial class MainWindow
         if (profiles.Length==0) { Message("Close Minecraft or create an instance to edit Tweaks."); return; }
         try
         {
-            var page=new TweakPage(profiles,CloseTweaks,(targets,kind,loader)=>{
+            var page=new TweakPage(profiles,CloseTweaks,(targets,kind,loader,project)=>{
                 var profile=targets[0];
-                var browser=new ContentBrowser(profile,Roots,kind,loader) { PackTargets=targets };
+                var browser=new ContentBrowser(profile,Roots,kind,loader,project) { PackTargets=targets };
                 var window=Dialog("MCo-op  •  "+profile.Name,browser,985,795);
                 window.Width=Math.Min(window.Width,SystemParameters.WorkArea.Width-16);
                 window.MinWidth=760;
@@ -46,7 +46,7 @@ public partial class TweakPage : UserControl
 {
     private readonly Profile[] profiles;
     private readonly Action close;
-    private readonly Func<Profile[],ContentKind,bool,Dictionary<Profile,string>> browse;
+    private readonly Func<Profile[],ContentKind,bool,ClientAddon?,Dictionary<Profile,string>> browse;
     private readonly TweakPreset preset=Tweaks.Default.Load();
     private string tab="settings";
     private bool ready,updating;
@@ -62,14 +62,14 @@ public partial class TweakPage : UserControl
             if(value==null) group.Values.Remove(key); else group.Values[key]=value;
     }
     private static Brush ColorOf(string hex)=>new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
-    public TweakPage(Profile[] profiles,Action close,Func<Profile[],ContentKind,bool,Dictionary<Profile,string>> browse)
+    public TweakPage(Profile[] profiles,Action close,Func<Profile[],ContentKind,bool,ClientAddon?,Dictionary<Profile,string>> browse)
     {
         this.profiles=profiles;
         this.close=close;
         this.browse=browse;
         InitializeComponent();
         Unloaded+=(_,_)=>{previewRequest?.Cancel();StopDemo();};
-        foreach(var b in new[]{ClientHud,Settings,Binds,Shaders,Textures})
+        foreach(var b in new[]{ClientHud,Addons,Settings,Binds,Shaders,Textures})
         {
             var name=(string)b.Content;
             AutomationProperties.SetName(b,name);
@@ -136,13 +136,15 @@ public partial class TweakPage : UserControl
         previewRequest?.Cancel();
         SamplePanel.Tag=null;
         Fields.Children.Clear();
+        PageBanner.Visibility=Visibility.Visible;
+        Fields.Margin=new Thickness(0,0,5,6);
         Scroll.ScrollToHome();
         var p=Current;
         Save.IsEnabled=true;
         StopDemo();
         SamplePanel.Children.Clear();
-        VersionLabel.Visibility=tab=="hud"?Visibility.Collapsed:Visibility.Visible;
-        string scope=tab=="hud"?"This instance":IsShared?"Shared defaults":games.Count==0?"Choose versions":string.Join(" + ",games);
+        VersionLabel.Visibility=tab is "hud" or "mods"?Visibility.Collapsed:Visibility.Visible;
+        string scope=tab is "hud" or "mods"?"This instance":IsShared?"Shared defaults":games.Count==0?"Choose versions":string.Join(" + ",games);
         ScopeSummary.Text=$"Apply to   •   {scope}   /   {p.Name}  ·  {p.Game} {p.Loader}";
         Scope.ToolTip=ScopeSummary.Text;
         SettingBar.Visibility=tab=="settings"?Visibility.Visible:Visibility.Collapsed;
@@ -156,23 +158,29 @@ public partial class TweakPage : UserControl
         updating=false;
         ScopeNote.Text=IsShared?"Shared unless a version overrides it. Check versions to edit them separately."
             : games.Count==0?"Check a Minecraft version to edit.":games.Count==1?"Editing Minecraft "+games.First():$"Editing {games.Count} versions together.";
-        foreach(var item in new[]{ClientHud,Settings,Binds,Shaders,Textures})
+        foreach(var item in new[]{ClientHud,Addons,Settings,Binds,Shaders,Textures})
             item.Background=ColorOf((string)item.Tag==tab?"#37744B":"#35464E");
         Heading.Text=tab switch { "keys"=>"Keybinds", "shader"=>"Shaders", "texture"=>"Texture packs", _=>"Game settings" };
         AutoKeys.Visibility=tab=="keys"?Visibility.Visible:Visibility.Collapsed;
-        Auto.Visibility=tab is "keys" or "hud"?Visibility.Collapsed:Visibility.Visible;
+        Auto.Visibility=tab is "keys" or "hud" or "mods"?Visibility.Collapsed:Visibility.Visible;
         Save.Content=tab=="hud"?"Save HUD":tab=="keys"?"Save keybinds":"Save tweaks";
-        Games.Visibility=tab=="hud"?Visibility.Collapsed:Visibility.Visible;
-        if(tab=="hud") Shared.Visibility=Visibility.Collapsed;
+        Games.Visibility=tab is "hud" or "mods"?Visibility.Collapsed:Visibility.Visible;
+        if(tab is "hud" or "mods") Shared.Visibility=Visibility.Collapsed;
         Feedback.Text=tab switch {
-            "hud"=>"Drag a widget to position it. Save with Minecraft closed.",
+            "hud"=>"Preview uses sample stats. Save with Minecraft closed. Requires MCo-op 0.1.11.",
             "keys"=>"Checked keys apply independently of game settings.",
             "settings"=>"ON and OFF show the value. Reset removes your override.",
             _=>"Choose a pack, then save to keep your selection."
         };
+        Save.Visibility=tab=="mods"?Visibility.Collapsed:Visibility.Visible;
+        if(tab=="mods")
+        {
+            ModLibrary();
+            return;
+        }
         if(tab=="hud")
         {
-            HudGuide();
+            HudEditor();
             return;
         }
         if(!IsShared && games.Count==0)
@@ -208,6 +216,32 @@ public partial class TweakPage : UserControl
     }
 
     private string category="Basics";
+    private int categoryWheel;
+    private void CycleCategory(object sender,MouseWheelEventArgs e)
+    {
+        e.Handled=true;
+        if(Math.Sign(e.Delta)!=Math.Sign(categoryWheel)) categoryWheel=0;
+        categoryWheel+=e.Delta;
+        int steps=categoryWheel/Mouse.MouseWheelDeltaForOneLine;
+        categoryWheel%=Mouse.MouseWheelDeltaForOneLine;
+        if(steps!=0) MoveCategory(-steps,false);
+    }
+    private void CategoryKey(object sender,KeyEventArgs e)
+    {
+        if(e.Key is not (Key.Left or Key.Right)) return;
+        e.Handled=true;
+        MoveCategory(e.Key==Key.Right?1:-1,true);
+    }
+    private void MoveCategory(int steps,bool focus)
+    {
+        var buttons=Categories.Children.OfType<Button>().ToArray();
+        if(buttons.Length==0 || SettingQuery.Text.Trim().Length!=0) return;
+        int current=Array.FindIndex(buttons,b=>Equals(b.Content,category));
+        int next=((current+steps)%buttons.Length+buttons.Length)%buttons.Length;
+        category=(string)buttons[next].Content;
+        RenderPage();
+        if(focus) Categories.Children[next].Focus();
+    }
     private void FilterSettings(object sender,TextChangedEventArgs e)
     {
         if(!ready || tab!="settings" || (!IsShared && games.Count==0)) return;
@@ -485,7 +519,7 @@ public partial class TweakPage : UserControl
         void Browse(ContentKind type,Profile? loaderTarget=null)
         {
             try {
-                var files=browse(loaderTarget==null?targets:[loaderTarget],type,loaderTarget!=null);
+                var files=browse(loaderTarget==null?targets:[loaderTarget],type,loaderTarget!=null,null);
                 if(loaderTarget==null && files.Count>0)
                 {
                     foreach(var (target,name) in files)

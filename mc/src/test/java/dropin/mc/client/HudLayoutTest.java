@@ -20,11 +20,27 @@ class HudLayoutTest {
         org.junit.jupiter.api.Assertions.assertThrows(java.io.IOException.class,()->HudFile.load(folder));
     }
 
+    @Test void migrateOriginalWidgets(@org.junit.jupiter.api.io.TempDir java.nio.file.Path folder) throws Exception {
+        var hud = new HudLayout();
+        hud.tiles.keySet().removeIf(w -> w.ordinal()>=8);
+        hud.tiles.get(Widget.KEYS).visible=true;
+        hud.tiles.get(Widget.KEYS).x=310;
+        HudFile.save(folder,hud);
+        var updated=HudFile.load(folder);
+        assertEquals(24,updated.tiles.size());
+        assertTrue(updated.tiles.get(Widget.KEYS).visible);
+        assertEquals(310,updated.tiles.get(Widget.KEYS).x);
+        for(var w: Widget.values()) if(w.ordinal()>=8) assertFalse(updated.tiles.get(w).visible);
+        updated.tiles.get(Widget.TNT).visible=true;
+        HudFile.save(folder,updated);
+        assertTrue(HudFile.load(folder).tiles.get(Widget.TNT).visible);
+    }
+
     @Test void defaultIsVanilla() {
         var layout = new HudLayout();
         assertEquals(1, layout.zoom);
         assertEquals(Shape.VANILLA, layout.shape);
-        assertEquals(8, layout.tiles.size());
+        assertEquals(24, layout.tiles.size());
         assertTrue(layout.tiles.values().stream().noneMatch(tile -> tile.visible));
     }
 

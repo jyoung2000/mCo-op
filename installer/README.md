@@ -25,13 +25,17 @@ Open **+ Content → Datapacks** on a supported Java instance with a saved world
 
 **+ Content** starts on the current game version. Check other installed versions to find releases for eligible instances. When choosing a different target, review the version, loader, instance name and file before confirming. Tweaks downloads keep their chosen destinations. Website tabs use each site's own filters and compatibility information.
 
-## Tweaks in local launcher 0.1.23
+## Tweaks in local launcher 0.1.26
 
 Use **Apply to** to choose an instance and edit shared defaults or selected versions. For switches, the checkbox and ON/OFF button show the same value. Mixed means the selected versions disagree. Reset removes your saved override. **Auto-apply saved keybinds** is on by default for new presets, independently of settings and packs. Older disabled presets keep keybinds off until you enable them.
 
 Settings show silent, automatic previews recorded in Minecraft Java 26.3 demo mode with Iris and Complementary Reimagined r5.10.1. Some settings share a category clip. Point to a row or focus it with the keyboard to change the scene. Pack previews use creator images, local artwork or a matching recording when available. Sample scenes do not represent an unknown pack.
 
-In **Tweaks → Client HUD**, choose widgets, drag them on the preview and save with the game closed. MCo-op 0.1.10 on Java 26.3 Fabric and NeoForge reads the same instance layout. In game, press **F7** to edit and F7 again to save. Escape cancels. F1 hides the HUD with the rest of Minecraft.
+In **Game settings**, scroll over the category strip or focus it and press Left or Right to wrap between the first and last categories. Clear a search first.
+
+In **Client mods**, filter optional Modrinth projects by name or group. Each card opens a specific project for the selected instance. Review the release and dependencies before installing. Availability varies by loader and version. Voice, cross-server chat and other network features may need separate services or server support. This catalog does not connect to Feather accounts or implement the Feather server API.
+
+In **Tweaks → Client HUD**, try **Starter layout** or select from 24 widgets across Widgets, Combat and Stats. Drag or nudge a widget with the arrow keys. **Full screen** expands the entire preview. Done or Escape returns to the tab with the draft intact. Adjust Crosshair or Style & zoom and choose **Save HUD** with Minecraft closed. The preview uses example values. MCo-op 0.1.11 on Java 26.3 Fabric and NeoForge reads the same instance layout. In game, press **F7** to edit, click HUD to cycle the three groups, and press F7 again to save. Escape cancels. F1 hides the HUD with the rest of Minecraft.
 
 - **Widgets** toggles FPS, XYZ, compass direction, ping, armor points, local time, left/right clicks per second and keystrokes. Drag a widget by its text or keycaps. Switch the toolbar between top and bottom to reach covered widgets. Coordinates and direction respect reduced debug information.
 - **Style** changes scale, color, panel backgrounds and zoom. Choose 2×, 4× or 8× and hold Z while playing. Click the key button and press an unused letter to rebind. Release to restore normal FOV and sensitivity.

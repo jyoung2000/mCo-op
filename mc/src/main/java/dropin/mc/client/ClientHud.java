@@ -2,6 +2,13 @@ package dropin.mc.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import java.time.LocalTime;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.PrimedTnt;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayDeque;
 import java.util.Locale;
@@ -114,22 +121,67 @@ public final class ClientHud {
         for (Widget w : Widget.values()) if (layout.tiles.get(w).visible) draw(g, layout, w, false);
     }
 
-    private static String label(Minecraft mc, Widget w) {
-        var p = mc.player;
-        return switch (w) {
-            case FPS -> mc.getFps() + " FPS";
-            case XYZ -> mc.showOnlyReducedInfo() ? "XYZ hidden" :
-                "XYZ  " + (int)Math.floor(p.getX()) + "  " + (int)Math.floor(p.getY()) + "  " + (int)Math.floor(p.getZ());
-            case DIRECTION -> mc.showOnlyReducedInfo() ? "Facing hidden" : "Facing  " + COMPASS[Math.round(p.getYRot()/45f) & 7];
-            case PING -> {
-                var info = mc.getConnection() == null ? null : mc.getConnection().getPlayerInfo(p.getUUID());
-                yield info == null ? "Ping  --" : "Ping  " + info.getLatency() + " ms";
-            }
-            case ARMOR -> "Armor  " + p.getArmorValue();
-            case CLOCK -> LocalTime.now().format(TIME);
-            case CPS -> "CPS  " + cps(left) + " / " + cps(right);
-            case KEYS -> "";
-        };
+    private static final class Labels {
+        private static final EquipmentSlot[] ARMOR_SLOTS = {EquipmentSlot.HEAD,EquipmentSlot.CHEST,EquipmentSlot.LEGS,EquipmentSlot.FEET};
+
+        private static String label(Minecraft mc, Widget w) {
+            var p = mc.player;
+            return switch (w) {
+                case FPS -> mc.getFps() + " FPS";
+                case XYZ -> mc.showOnlyReducedInfo() ? "XYZ hidden" :
+                    "XYZ  " + (int)Math.floor(p.getX()) + "  " + (int)Math.floor(p.getY()) + "  " + (int)Math.floor(p.getZ());
+                case DIRECTION -> mc.showOnlyReducedInfo() ? "Facing hidden" : "Facing  " + COMPASS[Math.round(p.getYRot()/45f) & 7];
+                case PING -> {
+                    var info = mc.getConnection() == null ? null : mc.getConnection().getPlayerInfo(p.getUUID());
+                    yield info == null ? "Ping  --" : "Ping  " + info.getLatency() + " ms";
+                }
+                case ARMOR -> "Armor  " + p.getArmorValue();
+                case CLOCK -> LocalTime.now().format(TIME);
+                case CPS -> "CPS  " + cps(left) + " / " + cps(right);
+                case KEYS -> "";
+                case DURABILITY -> {
+                    var text = new StringBuilder("Armor");
+                    for (var slot : ARMOR_SLOTS) {
+                        var item = p.getItemBySlot(slot);
+                        text.append("  ").append(item.isDamageableItem()
+                                ? 100L*(item.getMaxDamage()-item.getDamageValue())/item.getMaxDamage()+"%" : "–");
+                    }
+                    yield text.toString();
+                }
+                case BLOCK -> mc.hitResult instanceof BlockHitResult b && b.getType()==HitResult.Type.BLOCK
+                        ? "Block  "+p.level().getBlockState(b.getBlockPos()).getBlock().getName().getString(28) : "Block  –";
+                case TARGET -> mc.hitResult instanceof EntityHitResult hit && hit.getEntity() instanceof LivingEntity mob
+                        ? mob.getName().getString(20)+"  "+(int)Math.ceil(mob.getHealth())+"/"+(int)mob.getMaxHealth()+" HP" : "Target  –";
+                case DEATH -> mc.showOnlyReducedInfo() ? "Death hidden" : p.getLastDeathLocation().map(d ->
+                        "Death  "+d.pos().getX()+"  "+d.pos().getY()+"  "+d.pos().getZ()).orElse("Death  –");
+                case EFFECTS -> {
+                    var effects=p.getActiveEffects();
+                    if(effects.isEmpty()) yield "Potions  –";
+                    var effect=effects.stream().skip((System.nanoTime()/3_000_000_000L & Long.MAX_VALUE)%effects.size()).findFirst().orElseThrow();
+                    int seconds=Math.max(0,effect.getDuration()/20);
+                    yield effect.getEffect().value().getDisplayName().getString(22)+" "+(effect.isInfiniteDuration()?"∞":
+                            seconds/60+":"+(seconds%60<10?"0":"")+seconds%60);
+                }
+                case TOTEMS -> "Totems  "+p.getInventory().countItem(Items.TOTEM_OF_UNDYING);
+                case ATTACK -> "Attack  "+Math.round(p.getAttackStrengthScale(0)*100)+"%";
+                case TNT -> {
+                    int fuse=Integer.MAX_VALUE;
+                    for (var t:p.level().getEntitiesOfClass(PrimedTnt.class,p.getBoundingBox().inflate(16)))
+                        if (t.getFuse()<fuse && p.hasLineOfSight(t)) fuse=t.getFuse();
+                    yield fuse==Integer.MAX_VALUE?"TNT  –":"TNT  "+Math.round(fuse/2f)/10f+"s";
+                }
+                case COUNT -> "Held item  "+(p.getMainHandItem().isEmpty()?0:p.getInventory().countItem(p.getMainHandItem().getItem()));
+                case SPEED -> "Speed  "+Math.round(p.getDeltaMovement().horizontalDistance()*200)/10.0+" m/s";
+                case SATURATION -> "Saturation  "+Math.round(p.getFoodData().getSaturationLevel()*10)/10f;
+                case PLAYTIME -> "Session  "+java.lang.management.ManagementFactory.getRuntimeMXBean().getUptime()/60000+"m";
+                case MEMORY -> "Heap  "+(Runtime.getRuntime().totalMemory()-Runtime.getRuntime().freeMemory())/1048576+" MB";
+                case PACK -> "Pack  "+mc.getResourcePackRepository().getSelectedPacks().stream()
+                        .filter(pack->pack.getId().startsWith("file/")).reduce((a,b)->b)
+                        .map(pack->pack.getTitle().getString(26)).orElse("Default");
+                case LIGHT -> mc.showOnlyReducedInfo() ? "Light hidden" : "Light  "+p.level().getMaxLocalRawBrightness(p.blockPosition());
+                case ARROWS -> "Arrows  "+p.getInventory().countItem(Items.ARROW);
+            };
+        }
     }
 
     record Box(int x, int y, int width, int height) {
@@ -139,7 +191,7 @@ public final class ClientHud {
     static Box draw(GuiGraphicsExtractor g, HudLayout layout, Widget w, boolean editing) {
         Minecraft mc = Minecraft.getInstance();
         Tile tile = layout.tiles.get(w);
-        String label = label(mc, w);
+        String label = Labels.label(mc, w);
         int width = w == Widget.KEYS ? 68 : mc.font.width(label) + 13;
         int height = w == Widget.KEYS ? 63 : 15;
         float scale = Math.min(layout.scale / 100f, Math.min(g.guiWidth()/(float)width, g.guiHeight()/(float)height));

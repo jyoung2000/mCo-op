@@ -81,7 +81,8 @@ public partial class ContentBrowser : UserControl
         }
     }
     private string? loaderId;
-    public ContentBrowser(Profile p,string[] scanRoots,ContentKind? initial = null,bool loaderOnly = false)
+    private readonly string? pinnedDescription;
+    public ContentBrowser(Profile p,string[] scanRoots,ContentKind? initial = null,bool loaderOnly = false,ClientAddon? project=null)
     {
         InitializeComponent();
         profile=p;
@@ -99,6 +100,13 @@ public partial class ContentBrowser : UserControl
             source=PackCatalog.MR;
             loaderId=p.Loader=="Forge" ? "GchcoXML" : "YL57xq9U";
             Query.Text=p.Loader=="Forge" ? "Oculus" : "Iris";
+        }
+        if(project!=null)
+        {
+            source=PackCatalog.MR;
+            loaderId=project.Id;
+            Query.Text=project.Name;
+            pinnedDescription=project.Feature+"  •  Optional mod for "+p.Loader;
         }
         if (!modded) Mods.ToolTip=Shaders.ToolTip="Choose a supported modded profile for mods and shaders.";
         Loaded+=async (_,_)=>{
@@ -297,7 +305,7 @@ public partial class ContentBrowser : UserControl
                 return true;
             }
             if(loaderId!=null)
-                results.Show(new([new(PackCatalog.MR,loaderId,Query.Text,"Shader loader for "+profile.Loader,"",0,default)],[],[]));
+                results.Show(new([new(PackCatalog.MR,loaderId,Query.Text,pinnedDescription??"Shader loader for "+profile.Loader,"",0,default)],[],[]));
             else
                 await catalog.SearchAcross(Query.Text,results.Show,ct,targets[0],kind,targets,selectedSources,
                     customized && filters.Narrowed ? Match:null);

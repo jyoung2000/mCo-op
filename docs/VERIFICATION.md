@@ -774,3 +774,10 @@ A real Fabric 26.3 demo client displayed launcher-selected HUD widgets. Saved ex
 
 EXE SHA-256 FAF7C628FA197BF35249C6986775C155E8529F76565762426A7E760AD9E9F323
 JAR SHA-256 90F3079A3255D64188A261958AAF94E189A7CD715DAF5C46F7A6013F367B20EC
+
+### Local launcher 0.1.26 and MCo-op 0.1.11
+
+- Gradle :mc:test --tests dropin.mc.client.HudLayoutTest :assemble succeeded. Five HUD tests passed, including eight-widget import. scripts/jarcheck.ps1 passed all 17 checks. The 26.3 jar SHA-256 is 3c31017481dc01784fb8b1757008e761d14e84af4ac648cfb68224851bd64605.
+- Release installer/Checks passed 682 checks with disposable profiles. Published a self-contained Windows x64 executable locally. UI Automation verified the packaged launcher, Starter layout, full screen, Combat TNT and Stats Speed, crosshair accent and outline, panel state, save and bundled mod hash. Mouse wheel wrapped Skin to Basics and back. Client mods found Glint and the BetterF3 card offered a compatible release. No optional mod was installed. The catalog references 75 projects. Availability and functionality of individual third-party projects are not guaranteed.
+- Ran 26.3 Fabric demo with all 24 widgets, confirmed live rendering, default pack and F7 page switching. Two runs using Prism Minecraft java-runtime-epsilon 25.0.1 with native access enabled exited with status 0. Direct development JDK 25.0.5 launches also showed intermittent Windows native exits 0xc0000374 and 0xc0000005. Cause unresolved. NeoForge compiled without a live client check. No full multiplayer regression suite or exhaustive in-game event coverage.
+- Feature references include https://docs.feathermc.com/server-api/mods/ and the Feather overview https://www.youtube.com/watch?v=yGz6_PApgd0 . The catalog is independent of Feather and does not implement its server API.

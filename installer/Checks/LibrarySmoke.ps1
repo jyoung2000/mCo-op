@@ -119,7 +119,7 @@ try {
     Click-UI 'MCo-op only'
     Click-UI 'Create instance'
     $null = Find-UI "Launch · $profileName"
-    if (!(Test-Path "$profileDir/minecraft/mods/MCo-op-0.1.10.jar")) { throw 'Default library not used' }
+    if (!(Test-Path "$profileDir/minecraft/mods/MCo-op-0.1.11.jar")) { throw 'Default library not used' }
     Click-UI 'Friends'
     Click-UI 'Add friend'
     $null = Find-UI 'Java username'
@@ -174,7 +174,7 @@ try {
     $null = Find-UI 'Import file…'
     Click-UI 'Installed'
     $null = Find-UI 'Installed files'
-    $null = Find-UI 'MCo-op-0.1.10.jar'
+    $null = Find-UI 'MCo-op-0.1.11.jar'
     Click-UI 'Shaders'
     Click-UI 'Modrinth'
     $null = Find-UI 'Find Iris'

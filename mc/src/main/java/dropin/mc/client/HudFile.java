@@ -27,6 +27,9 @@ final class HudFile {
                 || h.size<2 || h.size>10 || h.gap<0 || h.gap>=h.size
                 || h.scale<75 || h.scale>175 || h.scale%25!=0 || h.zoomKey<4 || h.zoomKey>29
                 || !java.util.Set.of(1,2,4,8).contains(h.zoom)) throw new IOException("Invalid HUD settings");
+        // Only complete original eight-widget layouts can migrate.
+        if (h.tiles.size()==8 && h.tiles.keySet().containsAll(java.util.EnumSet.range(Widget.FPS,Widget.KEYS)))
+            for (Widget w : java.util.EnumSet.range(Widget.DURABILITY,Widget.ARROWS)) h.tiles.put(w,new Tile(w));
         for (Widget w : Widget.values()) {
             Tile t = h.tiles.get(w);
             if (t==null || t.x<0 || t.x>1000 || t.y<0 || t.y>1000) throw new IOException("Invalid widget");

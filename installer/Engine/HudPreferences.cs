@@ -10,10 +10,11 @@ public sealed class HudTile
 
 public sealed class HudPreferences
 {
-    public static readonly string[] Widgets=["FPS","XYZ","DIRECTION","PING","ARMOR","CLOCK","CPS","KEYS"];
+    public static readonly string[] Widgets=["FPS","XYZ","DIRECTION","PING","ARMOR","CLOCK","CPS","KEYS",
+        "DURABILITY","BLOCK","TARGET","DEATH","EFFECTS","TOTEMS","ATTACK","TNT","COUNT","SPEED","SATURATION","PLAYTIME","MEMORY","PACK","LIGHT","ARROWS"];
     public static readonly string[] Shapes=["VANILLA","PLUS","DOT","RING","CORNERS"];
     public Dictionary<string,HudTile> Tiles {get;set;} = Widgets.Select((key,i)=>(key,i))
-        .ToDictionary(t=>t.key,t=>new HudTile{Y=t.i==7?970:12+t.i*88});
+        .ToDictionary(t=>t.key,t=>new HudTile{X=t.i<8?8:t.i<16?992:500,Y=t.i==7?970:12+t.i%8*88});
     public string Shape {get;set;}="VANILLA";
     public int Color {get;set;}
     public int Scale {get;set;}=100;
@@ -30,7 +31,7 @@ public sealed class HudPreferences
     {
         if(!Shapes.Contains(Shape) || Color is <0 or >5 || Scale is <75 or >175 || Scale%25!=0
             || Size is <2 or >10 || Gap<0 || Gap>=Size || Zoom is not (1 or 2 or 4 or 8) || ZoomKey is <4 or >29
-            || Tiles==null || Tiles.Count!=8 || Widgets.Any(w=>Tiles.GetValueOrDefault(w) is not {X:>=0 and <=1000,Y:>=0 and <=1000}))
+            || Tiles==null || Tiles.Count!=Widgets.Length || Widgets.Any(w=>Tiles.GetValueOrDefault(w) is not {X:>=0 and <=1000,Y:>=0 and <=1000}))
             throw new IOException("Check config/mcoop-hud.json before editing.");
     }
 
@@ -51,6 +52,11 @@ public sealed class HudPreferences
         var (_,data)=Read(p);
         var hud=data==null?new HudPreferences():JsonSerializer.Deserialize<HudPreferences>(data,Format)
             ?? throw new IOException("Invalid HUD file");
+        if(hud.Tiles is { Count:8 } && Widgets.Take(8).All(hud.Tiles.ContainsKey))
+        {
+            var defaults=new HudPreferences();
+            foreach(var key in Widgets.Skip(8)) hud.Tiles.Add(key,defaults.Tiles[key]);
+        }
         hud.Validate();
         hud.original=data;
         return hud;

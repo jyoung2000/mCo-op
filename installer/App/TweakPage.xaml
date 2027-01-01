@@ -54,6 +54,7 @@
      <StackPanel Margin="10,6,10,0">
       <TextBlock Text="CONTROLS" Style="{DynamicResource Section}"/>
       <Button Name="ClientHud" Content="Client HUD" Tag="hud" Click="Tab" Margin="0,0,0,6"/>
+      <Button Name="Addons" Content="Client mods" Tag="mods" Click="Tab" Margin="0,0,0,6"/>
       <Button Name="Settings" Content="Game settings" Tag="settings" Click="Tab" Margin="0,0,0,6"/>
       <Button Name="Binds" Content="Keybinds" Tag="keys" Click="Tab" Margin="0,0,0,16"/>
       <TextBlock Text="APPEARANCE" Style="{DynamicResource Section}"/>
@@ -65,7 +66,7 @@
    </Border>
    <Grid Grid.Column="1" Margin="16,0,12,0">
     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
-    <Border BorderThickness="2" BorderBrush="#0B151B" Margin="0,0,5,8">
+    <Border Name="PageBanner" BorderThickness="2" BorderBrush="#0B151B" Margin="0,0,5,8">
      <Grid Height="76" ClipToBounds="True">
       <Image Name="Art" Stretch="Fill"/>
       <Border><Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
@@ -84,7 +85,7 @@
       <Button Content="Clear" DockPanel.Dock="Right" Click="ClearSettings" Background="#35464E" Padding="10,1" MinHeight="32" Margin="8,0,0,0"/>
       <TextBox Name="SettingQuery" AutomationProperties.Name="Find a tweak" VerticalContentAlignment="Center" MinHeight="32" Padding="8,1" TextChanged="FilterSettings"/>
      </DockPanel>
-     <WrapPanel Name="Categories"/>
+     <WrapPanel Name="Categories" Background="Transparent" PreviewMouseWheel="CycleCategory" PreviewKeyDown="CategoryKey" ToolTip="Scroll or use Left and Right to cycle through categories"/>
     </StackPanel>
     <ScrollViewer Name="Scroll" Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
      <StackPanel Name="Fields" Margin="0,0,5,6"/>

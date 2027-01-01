@@ -39,10 +39,11 @@ final class HudEditor extends Screen {
     @Override protected void init() {
         boxes.clear();
         drag = null;
-        if (page == 0) {
+        if (page % 3 == 0) {
             for (Widget w : Widget.values()) {
+                if (w.ordinal()/8 != page/3) continue;
                 Tile tile = draft.tiles.get(w);
-                control(w.ordinal()/4,w.ordinal()%4,4,(tile.visible ? "§a+ " : "§7- ") + w.label,
+                control(w.ordinal()%8/4,w.ordinal()%4,4,(tile.visible ? "§a+ " : "§7- ") + w.label,
                         () -> tile.visible = !tile.visible);
             }
         } else if (page == 1) {
@@ -62,7 +63,7 @@ final class HudEditor extends Screen {
             control(1,1,3,"Gap " + draft.gap,() -> draft.gap=(draft.gap+1)%draft.size);
             control(1,2,3,NAMES[draft.color],() -> draft.color=(draft.color+1)%COLORS.length);
         }
-        control(2,0,5,"Widgets",() -> page=0);
+        control(2,0,5,page%3==0?"HUD "+(page/3+1)+"/3":"Widgets",() -> page=page%3==0?(page+3)%9:0);
         control(2,1,5,"Style",() -> page=1);
         control(2,2,5,"Aim",() -> page=2);
         control(2,3,5,top?"Dock low":"Dock high",() -> top=!top);
@@ -133,7 +134,7 @@ final class HudEditor extends Screen {
         g.fill(width/2-half,base()-14,width/2+half,base()+64,0xea101d25);
         g.fill(width/2-half,base()-14,width/2+half,base()-13,draft.accent());
         String tip = saveFailed ? "Save failed. Check config/mcoop-hud.json" : switch(page) {
-            case 0 -> "Drag widgets  |  F7 save  |  Esc cancel";
+            case 0,3,6 -> "HUD: next group  |  F7 save  |  Esc cancel";
             case 1 -> "Style & zoom  |  Choose a free letter";
             default -> "Aim  |  Preview at screen center";
         };

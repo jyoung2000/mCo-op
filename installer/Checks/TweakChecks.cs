@@ -171,6 +171,7 @@ internal static class TweakChecks
         check(File.ReadAllLines(options).Contains("key_key.jump:key.keyboard.space") &&
             File.ReadAllLines(options).Contains("bobView:false"),"Pausing keybinds still applies managed settings");
         var layout=HudPreferences.Load(fabric);
+        check(layout.Tiles.Count==24 && layout.Tiles.Values.All(t=>!t.Visible),"All 24 HUD widgets default off");
         var stale=HudPreferences.Load(fabric);
         layout.Tiles["XYZ"].Visible=true;
         layout.Tiles["XYZ"].X=614;
@@ -179,6 +180,15 @@ internal static class TweakChecks
         check(HudPreferences.Load(fabric).Tiles["XYZ"] is {Visible:true,X:614},"Persistent HUD position");
         reject(()=>stale.Save(fabric),"Changed in game");
         reject(()=>HudPreferences.Load(legacy),"Unsupported HUD profile");
+        var originalLayout=new HudPreferences();
+        foreach(var key in HudPreferences.Widgets.Skip(8)) originalLayout.Tiles.Remove(key);
+        originalLayout.Tiles["KEYS"].Visible=true;
+        originalLayout.Tiles["KEYS"].X=417;
+        File.WriteAllText(Path.Combine(fabric.Folder,"config","mcoop-hud.json"),
+            System.Text.Json.JsonSerializer.Serialize(originalLayout,System.Text.Json.JsonSerializerOptions.Web));
+        var migrated=HudPreferences.Load(fabric);
+        check(migrated.Tiles.Count==24 && migrated.Tiles["KEYS"] is {Visible:true,X:417} &&
+            HudPreferences.Widgets.Skip(8).All(key=>!migrated.Tiles[key].Visible),"Upgrade eight-widget HUD layout");
         var prior=new Tweaks(Dir("previous-preset"));
         File.WriteAllText(Path.Combine(Dir("previous-preset"),"preset.json"),"{\"Enabled\":false}");
         check(!prior.Load().AutoKeys,"Previous opt-out preserved");

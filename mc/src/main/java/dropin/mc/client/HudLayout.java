@@ -8,7 +8,23 @@ final class HudLayout {
     enum Widget {
         FPS("FPS", 8, 12), XYZ("Coordinates", 8, 100), DIRECTION("Direction", 8, 188),
         PING("Ping", 8, 276), ARMOR("Armor", 8, 364), CLOCK("Clock", 8, 452),
-        CPS("Clicks/s", 8, 540), KEYS("Keystrokes", 8, 970);
+        CPS("Clicks/s", 8, 540), KEYS("Keystrokes", 8, 970),
+        DURABILITY("Armor status", 992, 12),
+        BLOCK("Block info", 992, 100),
+        TARGET("Target HP", 992, 188),
+        DEATH("Last death", 992, 276),
+        EFFECTS("Potions", 992, 364),
+        TOTEMS("Totems", 992, 452),
+        ATTACK("Attack", 992, 540),
+        TNT("TNT timer", 992, 628),
+        COUNT("Item count", 500, 12),
+        SPEED("Speed", 500, 100),
+        SATURATION("Saturation", 500, 188),
+        PLAYTIME("Playtime", 500, 276),
+        MEMORY("Memory", 500, 364),
+        PACK("Pack display", 500, 452),
+        LIGHT("Light", 500, 540),
+        ARROWS("Arrows", 500, 628);
         final String label;
         final int x, y;
         Widget(String label, int x, int y) { this.label = label; this.x = x; this.y = y; }
