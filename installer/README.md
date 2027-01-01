@@ -2,7 +2,7 @@
 
 See the [launcher guide](Preview.md) for installer update checks and per-instance mods, shaders and resource packs. The launcher supports Modrinth, CurseForge and Planet Minecraft alongside the modpack browser. On startup the launcher installs MCo-op in compatible existing profiles across launchers. Use `--manual-install` to review first-time installs yourself.
 
-Run [MCo-op Launcher 0.1.18](https://github.com/jyoung2000/mCo-op/releases/download/installer-v0.1.18/MCo-op-Installer.exe) on Windows 10 or 11 x64. It includes the .NET runtime, [MCo-op 0.1.7 for 26.3 and 0.1.1 for older versions](https://github.com/jyoung2000/mCo-op/releases) and matching Fabric API builds. Bundled installation works offline. Java Friends requires an internet connection. The mod itself can download native libraries when first used.
+Run [MCo-op Launcher 0.1.22](https://github.com/jyoung2000/mCo-op/releases/download/installer-v0.1.22/MCo-op-Installer.exe) on Windows 10 or 11 x64. It includes the .NET runtime, [MCo-op 0.1.9 for 26.3 and 0.1.1 for older versions](https://github.com/jyoung2000/mCo-op/releases) and matching Fabric API builds. Bundled installation works offline. Java Friends requires an internet connection. The mod itself can download native libraries when first used.
 
 1. Close Minecraft and back up your worlds. An existing supported modded profile is enough. For vanilla, follow the listed loader requirements in your launcher, start the profile once and rescan after closing Minecraft.
 2. Check the profile, game version, loader, and game directory. Use **Add folder** to browse or paste a path if your profile is missing. A custom location is remembered until the window closes.
@@ -17,7 +17,7 @@ In **Modpacks** and **+ Content**, typing or changing a checkbox refreshes resul
 
 Open **Minecraft**, **Loaders** or **Sources** below the search field. Check multiple choices in any group. For example, Minecraft 1.20.1 with Fabric and Forge shows releases for either loader on that game version. **Reset** restores all available choices. Source buttons are shortcuts for one catalog or all catalogs. Direct modpack links resolve against their original provider.
 
-### Display and datapacks in the local 0.1.20 build
+### Display modes and datapacks
 
 Open **Tweaks → Game settings → Basics → Display mode**. Choose Windowed, Borderless fullscreen or Exclusive fullscreen, save the preset and enable automatic Tweaks. Launch the instance through MCo-op. For Java 1.12.2, 1.20.1 and 1.21.1, leave the launcher open until it detects the game and fits its window to the monitor. Java 26.x uses Minecraft’s native modes. Direct 26.3 launches with a managed mode use the same background thread limit as Iris unless you already specified one.
 
@@ -35,7 +35,13 @@ Install the bundled MCo-op 0.1.9 on Minecraft Java 26.3 Fabric or NeoForge. **Tw
 
 [Feather](https://feathermc.com/) advertises an editable HUD, FPS and keystrokes. The [client comparison](https://microcontrollersdev.github.io/Alternatives/latest/feather/) also lists zoom, coordinates, crosshairs and additional combat and server-specific modules. This preview implements the HUD features above. It does not include Feather's full mod collection, server automation or voice chat.
 
-## New in 0.1.18
+## New in 0.1.22
+
+- Friends shows paired players’ singleplayer and co-op world names. Pairing shares your world display name with that friend.
+- Press F7 in Java 26.3 to customize your HUD. The mod adds zoom, crosshairs, FPS, keystrokes and coordinates.
+- Choose windowed, borderless or exclusive fullscreen in Tweaks. Use **+ Content → Datapacks** to add compatible packs to a closed Java world. Back up your save first.
+
+## Changes in 0.1.18
 
 Search **Tweaks** for 77 game settings across Basics, Controls, Video, HUD, Chat, Sound and Skin. Keybinds and packs have their own tabs. Choose shared defaults or check Minecraft versions for overrides. Enable **Apply automatically before launch** and save to apply the checked settings. Version-specific options are skipped on unsupported versions. Minecraft 26.3 switches to Custom when you manage a setting controlled by a graphics preset.
 
@@ -102,7 +108,7 @@ The installer watches the profile log for up to five minutes after launch, inclu
 
 Tracking continues across rescans in the same installer session. Closing the installer leaves games running. An ambiguous log owner, an older process or an inaccessible game stays outside these controls. Use Minecraft's own quit option in that case.
 
-For Minecraft 26.3, use **Check updates** and **Update** to get MCo-op **0.1.7**. Look for **Co-op Worlds** to the right of **Singleplayer**. Narrow windows may show **Co**.
+For Minecraft 26.3, use **Check updates** and **Update** to get MCo-op **0.1.9**. Look for **Co-op Worlds** to the right of **Singleplayer**. Narrow windows may show **Co**.
 
 ## Optional Bedrock LAN preview
 

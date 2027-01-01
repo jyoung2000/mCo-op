@@ -1,8 +1,8 @@
-# MCo-op Launcher 0.1.18 for Windows x64
+# MCo-op Launcher 0.1.22 for Windows x64
 
-This unsigned build includes MCo-op 0.1.7 for Java 26.3, an instance editor and portable Prism Launcher 12.0.0. There is no separate Prism installation step.
+This unsigned build includes MCo-op 0.1.9 for Java 26.3, an instance editor and portable Prism Launcher 12.0.0. There is no separate Prism installation step.
 
-**Friends** uses Minecraft Java accounts. Update your 26.3 instance first. Keep Minecraft open and signed in. Choose **Friends → Add friend** to search by exact name, preview skins and send invites. Accept from the Friends page or in game. To share activity, one friend clicks **Copy code** and the other clicks **Paste code** once. Check the Minecraft version, loader and modpack on each activity card. **Download modpack** saves the provider release as an instance without playing. For a custom host, it saves the mod jars only. **Download mods & join** matches the active host jars. Use **Request to join** for a solo world. Only approve **Run & join** for a host you trust. This runs their mods in a new instance and excludes saves and custom pack settings. In game, use **Co-op Worlds → Friends**. If you configured a private directory, choose **Advanced → Turn off** to return to Java Friends. [Friends guide](https://github.com/jyoung2000/mCo-op/blob/v0.1.7/friends/README.md).
+**Friends** uses Minecraft Java accounts. Update your 26.3 instance first. Keep Minecraft open and signed in. Choose **Friends → Add friend** to search by exact name, preview skins and send invites. Accept from the Friends page or in game. To share activity, one friend clicks **Copy code** and the other clicks **Paste code** once. Check the Minecraft version, loader and modpack on each activity card. **Download modpack** saves the provider release as an instance without playing. For a custom host, it saves the mod jars only. **Download mods & join** matches the active host jars. Use **Request to join** for a solo world. Only approve **Run & join** for a host you trust. This runs their mods in a new instance and excludes saves and custom pack settings. In game, use **Co-op Worlds → Friends**. If you configured a private directory, choose **Advanced → Turn off** to return to Java Friends. [Friends guide](https://github.com/jyoung2000/mCo-op/blob/v0.1.9/friends/README.md).
 
 **Before opening** close your games and back up any profiles you care about. This launcher automatically installs MCo-op and missing Fabric API dependencies into compatible profiles it discovers, including profiles from other launchers. It skips Vanilla, unsupported or shared directories, disabled copies, profiles with an MCo-op backup folder and games detected as running. The installer checks again after the game closes. To review new installations manually, start `MCo-op-Installer.exe --manual-install`. New packs and new modded instances created here always include MCo-op.
 
@@ -12,7 +12,13 @@ This unsigned build includes MCo-op 0.1.7 for Java 26.3, an instance editor and 
 4. Click **Launch**. First play requires internet for game files, loader dependencies and Java if needed. Complete any remaining setup in the panel. If setup returns to the library without launching, click **Launch** again. Minecraft opens in its own game window.
 5. Close Minecraft before making changes. Choose **••• → Edit instance…** to open the editor inside MCo-op. Closing the editor refreshes your cards. Keep MCo-op open during play to use **Stop** or **Force quit**. Force quitting may lose unsaved progress.
 
-## New in 0.1.18
+## New in 0.1.22
+
+- Friends shows paired players’ singleplayer and co-op world names. Pairing shares your world display name with that friend.
+- Press F7 in Java 26.3 to customize your HUD. The mod adds zoom, crosshairs, FPS, keystrokes and coordinates.
+- Choose windowed, borderless or exclusive fullscreen in Tweaks. Use **+ Content → Datapacks** to add compatible packs to a closed Java world. Back up your save first.
+
+## Changes in 0.1.18
 
 Search **Tweaks** for 77 game settings across Basics, Controls, Video, HUD, Chat, Sound and Skin. Keybinds and packs have their own tabs. Choose shared defaults or check Minecraft versions for overrides. Enable **Apply automatically before launch** and save to apply the checked settings. Version-specific options are skipped on unsupported versions. Minecraft 26.3 switches to Custom when you manage a setting controlled by a graphics preset.
 

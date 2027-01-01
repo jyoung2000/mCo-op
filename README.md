@@ -4,9 +4,9 @@ MCo-op turns a Minecraft Java Edition singleplayer world into a co-op world shar
 
 **[Friends for Java 26.3](friends/README.md)** uses the Minecraft friend list by default. With Minecraft running, use **Friends → Add friend** in the launcher to search, preview skins and send invites. Accept from either window. [Pair once](docs/FRIEND-EXCHANGE.md) for activity, join requests and automatic mod downloads. Choose **Download modpack** to save a separate instance or **Download mods & join** to match the host and connect. Only run mods from hosts you trust. In Minecraft open **Co-op Worlds → Friends** or type `/coop friends`. No directory URL is needed.
 
-**[Download the Windows x64 launcher](https://github.com/jyoung2000/mCo-op/releases/download/installer-v0.1.18/MCo-op-Installer.exe)** · [Installer release notes](https://github.com/jyoung2000/mCo-op/releases/tag/installer-v0.1.18) · [Manual installation](#manual-installation)
+**[Download the Windows x64 launcher](https://github.com/jyoung2000/mCo-op/releases/download/installer-v0.1.22/MCo-op-Installer.exe)** · [Installer release notes](https://github.com/jyoung2000/mCo-op/releases/tag/installer-v0.1.22) · [Manual installation](#manual-installation)
 
-Launcher **0.1.18** includes **MCo-op 0.1.7 for Minecraft Java 26.3**, the existing 0.1.1 builds for older versions and matching Fabric API builds. **Back up your profiles first.** The launcher automatically installs MCo-op on compatible modded profiles. Run `MCo-op-Installer.exe --manual-install` to review new installations first.
+Launcher **0.1.22** includes **MCo-op 0.1.9 for Minecraft Java 26.3**, the existing 0.1.1 builds for older versions and matching Fabric API builds. **Back up your profiles first.** The launcher automatically installs MCo-op on compatible modded profiles. Run `MCo-op-Installer.exe --manual-install` to review new installations first.
 
 **Bedrock LAN preview** on Java 26.3 is optional. Install or update MCo-op on a separate Fabric or NeoForge profile. Open its **…** menu and choose **Enable Bedrock LAN**. A signed-in Bedrock guest on the same network can try joining without a mod. Keep a Java host online. Bedrock players cannot take over hosting or sync the Java save. Co-op Worlds shows vanilla or modded status, estimated compatibility and host availability. See the [setup guide and limitations](docs/bedrock/README.md).
 
@@ -14,7 +14,13 @@ Launcher **0.1.18** includes **MCo-op 0.1.7 for Minecraft Java 26.3**, the exist
 
 Search across profiles by name, version, loader or launcher. Once a launched game is identified, **Stop** requests a normal close. **Force quit** requires confirmation and can lose progress. Keep the installer open to retain control.
 
-## New in 0.1.18
+## New in 0.1.22
+
+- Friends shows paired players’ singleplayer and co-op world names. Pairing shares your world display name with that friend.
+- Press F7 in Java 26.3 to customize your HUD. The mod adds zoom, crosshairs, FPS, keystrokes and coordinates.
+- Choose windowed, borderless or exclusive fullscreen in Tweaks. Use **+ Content → Datapacks** to add compatible packs to a closed Java world. Back up your save first.
+
+## Changes in 0.1.18
 
 Search **Tweaks** for 77 game settings across Basics, Controls, Video, HUD, Chat, Sound and Skin. Keybinds and packs have their own tabs. Choose shared defaults or check Minecraft versions for overrides. Enable **Apply automatically before launch** and save to apply the checked settings. Version-specific options are skipped on unsupported versions. Minecraft 26.3 switches to Custom when you manage a setting controlled by a graphics preset.
 
@@ -51,7 +57,7 @@ Enable **Apply automatically before launch** and click **Save tweaks** to apply 
 
 | Minecraft Java Edition | Supported mod loaders | Java | Manual download |
 | --- | --- | --- | --- |
-| 26.3 | Fabric Loader 0.20.1+ or NeoForge 26.3.0.103+ | 25 | [26.3 jar](https://github.com/jyoung2000/mCo-op/releases/tag/v0.1.7) |
+| 26.3 | Fabric Loader 0.20.1+ or NeoForge 26.3.0.103+ | 25 | [26.3 jar](https://github.com/jyoung2000/mCo-op/releases/tag/v0.1.9) |
 | 1.21.1 | Fabric Loader 0.20.1+ or NeoForge 21.1.200+ | 21 | [1.21.1 jar](https://github.com/jyoung2000/mCo-op/releases/tag/v0.1.1-mc1.21.1) |
 | 1.20.1 | Fabric Loader 0.20.1+ or Forge 47.4.29+ | 17 | [1.20.1 jar](https://github.com/jyoung2000/mCo-op/releases/tag/v0.1.1-mc1.20.1) |
 | 1.12.2 | Forge 14.23.5.2847+ | 8 | [1.12.2 Forge jar](https://github.com/jyoung2000/mCo-op/releases/tag/v0.1.1-mc1.12.2-forge) |
@@ -62,14 +68,14 @@ Choose a loader built for the exact Minecraft version in the table. Fabric also 
 ## Windows installation
 
 1. Close Minecraft. If you already have a supported modded profile, keep your launcher setup. No separate mod or dependency downloads are needed.
-2. Run [MCo-op-Installer.exe](https://github.com/jyoung2000/mCo-op/releases/download/installer-v0.1.18/MCo-op-Installer.exe). The Windows executable includes the .NET runtime.
+2. Run [MCo-op-Installer.exe](https://github.com/jyoung2000/mCo-op/releases/download/installer-v0.1.22/MCo-op-Installer.exe). The Windows executable includes the .NET runtime.
 3. Find your profile in **All**. The installer checks Minecraft Launcher, Prism Launcher, MultiMC, CurseForge, Modrinth and ATLauncher. For other locations, use **Add folder** to pick a folder, paste a path or **Scan drives**. Vanilla profiles show the loader required for a supported version. Set up that loader and Java in your launcher, start the profile once, close the game and click **Rescan**. Give different modded versions separate game directories.
 4. Check the game version, loader and path. If prompted, click **Install** to add MCo-op and any missing Fabric API. If the installer flags e4mc, remove standalone e4mc first. MCo-op already includes its tunnel.
 5. Open **Installed**, choose **Launch** on the profile you want and select **Co-op Worlds** on the title screen. The launcher handles sign-in. For launchers that open their home screen, select the named profile and press **Play**.
 
 ## Updating and managing profiles
 
-The installer checks GitHub on startup and hourly while idle. In 0.1.2 through 0.1.17, click **Check updates** and then **Update installer 0.1.18**. If you have 0.1.1 or earlier, download the latest installer once to get automatic checks.
+The installer checks GitHub on startup and hourly while idle. In 0.1.2 through 0.1.21, click **Check updates** and then **Update installer 0.1.22**. If you have 0.1.1 or earlier, download the latest installer once to get automatic checks.
 
 | Control | What it does |
 | --- | --- |
