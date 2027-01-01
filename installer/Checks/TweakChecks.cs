@@ -150,9 +150,37 @@ internal static class TweakChecks
         File.WriteAllText(Path.Combine(forge.Folder,"shaderpacks","Soft Light.zip"),"other");
         reject(()=>engine.Apply(forge),"Clobbered unrelated shader");
         preset.Enabled=false;
+        check(preset.AutoKeys,"New presets enable saved keys by default");
+        engine.Save(preset);
+        File.WriteAllText(options,original);
+        engine.Apply(fabric);
+        var onlyKeys=File.ReadAllLines(options);
+        check(onlyKeys.Contains("key_key.jump:key.keyboard.g") && onlyKeys.Where(line=>!line.StartsWith("key_key."))
+            .SequenceEqual(original.Split("\r\n",StringSplitOptions.RemoveEmptyEntries).Where(line=>!line.StartsWith("key_key."))),
+            "Keybinds apply independently");
+        preset.AutoKeys=false;
         engine.Save(preset);
         File.WriteAllText(options,original);
         engine.Apply(fabric);
         check(File.ReadAllText(options)==original,"Opt out stops shared changes");
+        var settingsOnly=new TweakPreset{ Enabled=true,AutoKeys=false };
+        settingsOnly.Shared.Values["jump"]="r";
+        settingsOnly.Shared.Values["bobView"]="false";
+        engine.Save(settingsOnly);
+        engine.Apply(fabric);
+        check(File.ReadAllLines(options).Contains("key_key.jump:key.keyboard.space") &&
+            File.ReadAllLines(options).Contains("bobView:false"),"Pausing keybinds still applies managed settings");
+        var layout=HudPreferences.Load(fabric);
+        var stale=HudPreferences.Load(fabric);
+        layout.Tiles["XYZ"].Visible=true;
+        layout.Tiles["XYZ"].X=614;
+        layout.Shape="RING";
+        layout.Save(fabric);
+        check(HudPreferences.Load(fabric).Tiles["XYZ"] is {Visible:true,X:614},"Persistent HUD position");
+        reject(()=>stale.Save(fabric),"Changed in game");
+        reject(()=>HudPreferences.Load(legacy),"Unsupported HUD profile");
+        var prior=new Tweaks(Dir("previous-preset"));
+        File.WriteAllText(Path.Combine(Dir("previous-preset"),"preset.json"),"{\"Enabled\":false}");
+        check(!prior.Load().AutoKeys,"Previous opt-out preserved");
     }
 }

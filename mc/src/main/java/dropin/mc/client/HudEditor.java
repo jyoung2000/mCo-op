@@ -16,7 +16,7 @@ final class HudEditor extends Screen {
     private final EnumMap<Widget, ClientHud.Box> boxes = new EnumMap<>(Widget.class);
     private Widget drag;
     private int dx, dy, page;
-    private boolean top, binding;
+    private boolean top, binding, saveFailed;
 
     static void open() {
         net.minecraft.client.Minecraft.getInstance().gui.setScreen(new HudEditor());
@@ -66,12 +66,12 @@ final class HudEditor extends Screen {
         control(2,1,5,"Style",() -> page=1);
         control(2,2,5,"Aim",() -> page=2);
         control(2,3,5,top?"Dock low":"Dock high",() -> top=!top);
-        control(2,4,5,"§aApply",this::save);
+        control(2,4,5,"§aSave",this::save);
     }
 
     private void save() {
-        ClientHud.apply(draft);
-        onClose();
+        saveFailed = !ClientHud.save(minecraft,draft);
+        if (!saveFailed) onClose();
     }
 
     @Override public boolean keyPressed(KeyEvent event) {
@@ -132,8 +132,8 @@ final class HudEditor extends Screen {
         int half=Math.min(204,width/2);
         g.fill(width/2-half,base()-14,width/2+half,base()+64,0xea101d25);
         g.fill(width/2-half,base()-14,width/2+half,base()-13,draft.accent());
-        String tip = switch(page) {
-            case 0 -> "Drag widgets  |  F7 apply  |  Esc cancel";
+        String tip = saveFailed ? "Save failed. Check config/mcoop-hud.json" : switch(page) {
+            case 0 -> "Drag widgets  |  F7 save  |  Esc cancel";
             case 1 -> "Style & zoom  |  Choose a free letter";
             default -> "Aim  |  Preview at screen center";
         };

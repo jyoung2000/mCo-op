@@ -16,7 +16,22 @@ public final class ClientHud {
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
     private static final String[] COMPASS = {"S","SW","W","NW","N","NE","E","SE"};
     private static HudLayout active = new HudLayout();
-    private static boolean held;
+    private static boolean held, loaded, unreadable;
+
+    static void loadOnce(Minecraft mc) {
+        if (loaded) return;
+        loaded = true;
+        try { active = HudFile.load(mc.gameDirectory.toPath()); }
+        catch (java.io.IOException | RuntimeException e) { unreadable = true; }
+    }
+
+    static boolean save(Minecraft mc,HudLayout draft) {
+        if (unreadable) return false;
+        try { HudFile.save(mc.gameDirectory.toPath(),draft); }
+        catch (java.io.IOException | RuntimeException e) { return false; }
+        apply(draft);
+        return true;
+    }
 
     private ClientHud() {}
 
@@ -50,6 +65,7 @@ public final class ClientHud {
     public static boolean key(long window, int action, int key) {
         Minecraft mc = Minecraft.getInstance();
         if (window == 0 || window != mc.getWindow().handle()) return false;
+        loadOnce(mc);
         if (action == InputConstants.RELEASE && key == active.zoomKey) held = false;
         if (mc.player == null || mc.gui.screen() != null || mc.gui.overlay() != null) return false;
         if (key == InputConstants.KEY_F7 && action == InputConstants.PRESS) {
@@ -91,6 +107,7 @@ public final class ClientHud {
     }
 
     public static void render(GuiGraphicsExtractor g) {
+        loadOnce(Minecraft.getInstance());
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.gui.screen() != null || mc.gui.overlay() != null) return;
         HudLayout layout = settings();

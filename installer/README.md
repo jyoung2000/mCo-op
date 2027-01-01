@@ -25,9 +25,13 @@ Open **+ Content → Datapacks** on a supported Java instance with a saved world
 
 **+ Content** starts on the current game version. Check other installed versions to find releases for eligible instances. When choosing a different target, review the version, loader, instance name and file before confirming. Tweaks downloads keep their chosen destinations. Website tabs use each site's own filters and compatibility information.
 
-## Client HUD preview in 0.1.19
+## Tweaks in local launcher 0.1.23
 
-Install the bundled MCo-op 0.1.9 on Minecraft Java 26.3 Fabric or NeoForge. **Tweaks → Client HUD** explains the controls. In a world, press **F7** to edit. The HUD starts off. Press F7 again or choose Apply to use your layout for this game session. Escape cancels. F1 hides the HUD with the rest of Minecraft.
+Use **Apply to** to choose an instance and edit shared defaults or selected versions. For switches, the checkbox and ON/OFF button show the same value. Mixed means the selected versions disagree. Reset removes your saved override. **Auto-apply saved keybinds** is on by default for new presets, independently of settings and packs. Older disabled presets keep keybinds off until you enable them.
+
+Settings show silent, automatic previews recorded in Minecraft Java 26.3 demo mode with Iris and Complementary Reimagined r5.10.1. Some settings share a category clip. Point to a row or focus it with the keyboard to change the scene. Pack previews use creator images, local artwork or a matching recording when available. Sample scenes do not represent an unknown pack.
+
+In **Tweaks → Client HUD**, choose widgets, drag them on the preview and save with the game closed. MCo-op 0.1.10 on Java 26.3 Fabric and NeoForge reads the same instance layout. In game, press **F7** to edit and F7 again to save. Escape cancels. F1 hides the HUD with the rest of Minecraft.
 
 - **Widgets** toggles FPS, XYZ, compass direction, ping, armor points, local time, left/right clicks per second and keystrokes. Drag a widget by its text or keycaps. Switch the toolbar between top and bottom to reach covered widgets. Coordinates and direction respect reduced debug information.
 - **Style** changes scale, color, panel backgrounds and zoom. Choose 2×, 4× or 8× and hold Z while playing. Click the key button and press an unused letter to rebind. Release to restore normal FOV and sensitivity.
@@ -43,7 +47,7 @@ Install the bundled MCo-op 0.1.9 on Minecraft Java 26.3 Fabric or NeoForge. **Tw
 
 ## Changes in 0.1.18
 
-Search **Tweaks** for 77 game settings across Basics, Controls, Video, HUD, Chat, Sound and Skin. Keybinds and packs have their own tabs. Choose shared defaults or check Minecraft versions for overrides. Enable **Apply automatically before launch** and save to apply the checked settings. Version-specific options are skipped on unsupported versions. Minecraft 26.3 switches to Custom when you manage a setting controlled by a graphics preset.
+Search **Tweaks** for 77 game settings across Basics, Controls, Video, HUD, Chat, Sound and Skin. Keybinds and packs have their own tabs. Choose shared defaults or check Minecraft versions for overrides. Enable **Auto-apply game settings and packs** and save to apply managed settings. Version-specific options are skipped on unsupported versions. Minecraft 26.3 switches to Custom when you manage a setting controlled by a graphics preset.
 
 For direct 26.3 launches with Iris, MCo-op passes `-Dmax.bg.threads=1` through the new launcher process to reduce simultaneous shader compilation. This may slow background loading. If another launcher is already open or ignores inherited Java options, close it first or set the same argument in that instance's Java settings. Explicit thread limits take precedence.
 
@@ -62,7 +66,7 @@ Typing in the library filters installed instances locally. Press **Enter** to se
 - **Library** shows checked Minecraft versions. Search and bulk install/update actions use the same version filter. **Clear** resets both.
 - **New instance → Start fresh → Custom** creates one instance per checked Minecraft and loader combination. Multiple names get the game and loader suffix. Check all names before retrying a partially completed batch.
 - **Tweaks** lets you edit shared defaults or check versions for subsequent changes. Pick a reference instance first. With multiple instances of the same game version, downloads target the reference instance or the first eligible profile shown for that version. Version presets apply to other compatible instances of that version on launch when automatic application is on.
-- **Game settings** reads the reference profile when there is no saved override or shared default. Check the settings and keybinds you want to manage, enable **Apply automatically before launch**, then choose **Save tweaks**. Managing render distance on Minecraft 26.3 also selects Custom graphics so the game keeps the chosen distance.
+- **Game settings** reads the reference profile when there is no saved override or shared default. Set the values you want to manage, enable **Auto-apply game settings and packs**, then choose **Save tweaks**. Managing render distance on Minecraft 26.3 also selects Custom graphics so the game keeps the chosen distance.
 - **Shaders** shows which checked versions need Iris or Oculus. Review and install each required loader before playing. If a loader is missing, the launcher skips shader changes for that instance and reports it on save.
 - **Shaders** and **Texture packs** show the primary release alongside its Minecraft version. For multiple versions, Modrinth downloads prefer the same release ID, then the same version label, then the first compatible release. Review the file and release for every target before confirming. A missing match stops the batch before downloading. Completed installations are kept if a later download fails.
 - From **+ Content**, use **Also install for** to add other Minecraft versions to the current instance's Modrinth shader or resource pack download. Local imports, other providers and executable mods use a single instance.
@@ -79,7 +83,7 @@ Open **Tweaks** and choose a closed instance. Pick **Shared defaults** for commo
 
 In **Shaders** or **Texture packs**, download a compatible ZIP or select one already installed. Texture choices apply to the selected Minecraft version and replace external packs in the active list. Review Iris or Oculus and any required dependencies before installing. Without a supported loader the launcher leaves shader settings alone.
 
-Enable **Apply automatically before launch** and click **Save tweaks** to apply the selection now and on subsequent launches through MCo-op. The preset and cached packs stay under `%LOCALAPPDATA%\MCo-op\Tweaks`. Existing settings files are backed up under `mcoop-tweaks-backups` inside each changed instance. Turning automatic application off stops future changes and leaves existing settings in place.
+Enable **Auto-apply game settings and packs** and click **Save tweaks** to apply the selection now and on subsequent launches through MCo-op. The preset and cached packs stay under `%LOCALAPPDATA%\MCo-op\Tweaks`. Existing settings files are backed up under `mcoop-tweaks-backups` inside each changed instance. Turning automatic application off stops future changes and leaves existing settings in place.
 
 ## New instances and search
 

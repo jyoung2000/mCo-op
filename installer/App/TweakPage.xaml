@@ -40,13 +40,18 @@
    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="1.618*"/></Grid.ColumnDefinitions>
    <Button Content="← Instances" Click="Back" Background="#37464D" Padding="12,4"/>
    <TextBlock Text="Tweaks" Grid.Column="1" FontSize="23" VerticalAlignment="Center" Style="{StaticResource Title}" Margin="16,0"/>
-   <ComboBox Name="Targets" Grid.Column="2" VerticalContentAlignment="Center" AutomationProperties.Name="Tweaks instance" SelectionChanged="ChangeTarget"/>
+   <Button Name="Scope" Grid.Column="2" Click="ShowScope" AutomationProperties.Name="Apply to" HorizontalContentAlignment="Stretch" Background="#304958" MinHeight="38" Padding="10,2">
+    <DockPanel><TextBlock DockPanel.Dock="Right" Text=" ▼" Foreground="#FFDB87"/><TextBlock Name="ScopeSummary" TextTrimming="CharacterEllipsis"/></DockPanel>
+   </Button>
+
   </Grid>
   <Grid Grid.Row="1">
    <Grid.ColumnDefinitions><ColumnDefinition Width="2*" MinWidth="218" MaxWidth="245"/><ColumnDefinition Width="7*"/></Grid.ColumnDefinitions>
    <Border Background="#202E35" BorderBrush="#0B1114" BorderThickness="0,0,3,0">
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-     <StackPanel Margin="12">
+    <DockPanel>
+     <StackPanel DockPanel.Dock="Bottom" Name="SamplePanel" Margin="10,0,10,4"/>
+     <ScrollViewer VerticalScrollBarVisibility="Auto">
+     <StackPanel Margin="10,6,10,0">
       <TextBlock Text="CONTROLS" Style="{DynamicResource Section}"/>
       <Button Name="ClientHud" Content="Client HUD" Tag="hud" Click="Tab" Margin="0,0,0,6"/>
       <Button Name="Settings" Content="Game settings" Tag="settings" Click="Tab" Margin="0,0,0,6"/>
@@ -54,13 +59,9 @@
       <TextBlock Text="APPEARANCE" Style="{DynamicResource Section}"/>
       <Button Name="Shaders" Content="Shaders" Tag="shader" Click="Tab" Margin="0,0,0,6"/>
       <Button Name="Textures" Content="Texture packs" Tag="texture" Click="Tab" Margin="0,0,0,16"/>
-      <TextBlock Text="MINECRAFT VERSIONS" Style="{DynamicResource Section}"/>
-      <CheckBox Name="Shared" Content="Shared defaults" Foreground="#FFE09A" Padding="4,0" Margin="2,2,0,6"
-                IsChecked="True" Style="{StaticResource VersionBox}" Checked="SharedClick" Unchecked="SharedClick" VerticalContentAlignment="Center"/>
-      <WrapPanel Name="Games"/>
-      <TextBlock Name="ScopeNote" TextWrapping="Wrap" Margin="1,10,1,0" Foreground="#C4D3DB" FontSize="13"/>
      </StackPanel>
     </ScrollViewer>
+    </DockPanel>
    </Border>
    <Grid Grid.Column="1" Margin="16,0,12,0">
     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
@@ -90,11 +91,27 @@
     </ScrollViewer>
    </Grid>
   </Grid>
+  <Grid Name="ScopePopup" Grid.Row="1" Panel.ZIndex="10" Visibility="Collapsed">
+   <Border Background="#88051016" MouseDown="DismissScope"/>
+    <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,0,17,0" BorderThickness="2" BorderBrush="#7393A2" Background="#182830" Padding="14" Width="{Binding ActualWidth,ElementName=Scope}">
+     <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel>
+      <TextBlock Text="INSTANCE" Foreground="#ACE0FB" Margin="0,0,0,6"/>
+   <ComboBox Name="Targets" Height="38" VerticalContentAlignment="Center" AutomationProperties.Name="Tweaks instance" SelectionChanged="ChangeTarget"/>
+      <TextBlock Name="VersionLabel" Text="MINECRAFT VERSIONS" Foreground="#ACE0FB" Margin="0,12,0,6"/>
+      <CheckBox Name="Shared" Content="Shared defaults" Foreground="#FFE09A" Padding="4,0" Margin="2,2,0,6"
+                IsChecked="True" Style="{StaticResource VersionBox}" Checked="SharedClick" Unchecked="SharedClick" VerticalContentAlignment="Center"/>
+      <WrapPanel Name="Games"/>
+      <TextBlock Name="ScopeNote" TextWrapping="Wrap" Margin="1,10,1,0" Foreground="#C4D3DB" FontSize="13"/>
+      <Button Content="Done" Click="CloseScope" HorizontalAlignment="Right" MinWidth="96" Background="#397431"/>
+     </StackPanel></ScrollViewer>
+    </Border>
+  </Grid>
   <Border Name="SaveBar" Grid.Row="2" Background="#111B20" Padding="16,10" BorderThickness="0,2,0,0" BorderBrush="#070F12">
    <DockPanel>
     <Button Name="Save" Content="Save tweaks" DockPanel.Dock="Right" Padding="18,4" Height="46" Click="SaveClick" Background="#397431"/>
     <StackPanel VerticalAlignment="Center" Margin="0,0,10,0">
-     <CheckBox Name="Auto" Content="Apply automatically before launch" Foreground="White" FontWeight="Bold" VerticalContentAlignment="Center"/>
+     <CheckBox Name="Auto" Content="Auto-apply game settings and packs" Foreground="White" FontWeight="Bold" VerticalContentAlignment="Center"/>
+     <CheckBox Name="AutoKeys" Content="Auto-apply saved keybinds" Foreground="White" FontWeight="Bold" VerticalContentAlignment="Center" Visibility="Collapsed"/>
      <TextBlock Name="Feedback" Text="Only selected options change. Original settings are backed up." TextWrapping="Wrap" Foreground="#CDDCE6" FontSize="13" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite"/>
     </StackPanel>
    </DockPanel>

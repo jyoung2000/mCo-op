@@ -488,3 +488,10 @@ Names below are from memory of earlier versions; 26.x is unobfuscated, so read t
 A Bedrock guest uses the existing unmodded guest role. The Java profile supplies optional Geyser and Floodgate builds. The four reviewed host binaries are recognized by content hash and exempt from the shared manifest and mod swap. The normal owner policy still governs other files. The optional discovery helper is profile-local. It runs for the host session only and its digest is pinned in the mod.
 
 The optional host record field `br` carries the live built-in Bedrock listener port. A value of -1 means no detected bridge. An omitted or invalid value means unknown. This is a UI hint only, never a destination to dial, an authorization or an election signal. Strip the field at handoff and shutdown. For zero-prefix player UUIDs, use the full UUID in the status sample to avoid conflating distinct Bedrock guests. The existing signed mod manifest drives compatibility estimates independently of the active session. See [preview documentation](bedrock/README.md).
+
+
+## Client HUD and visual Tweaks
+
+The Java 26.3 client and Windows launcher share config/mcoop-hud.json in the selected game instance. The approved layout stores tiles keyed by widget, with visible, x and y in thousandths of the available widget travel. Shape, color, scale, size, gap, zoom, zoomKey, background and outline use the HudLayout ranges and defaults. The game saves from the editor. The launcher requires a closed profile and refuses stale edits. This file is local to the instance.
+
+AutoKeys in the existing launcher preset controls only saved bindings, independently of Enabled for settings and packs. New presets default to automatic saved keys. For older files without AutoKeys, inherit the previous Enabled value.

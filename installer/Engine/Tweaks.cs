@@ -16,6 +16,7 @@ public sealed class TweakSet
 public sealed class TweakPreset
 {
     public bool Enabled { get; set; }
+    public bool AutoKeys { get; set; } = true;
     public TweakSet Shared { get; set; } = new();
     public Dictionary<string,TweakSet> Versions { get; set; } = new();
     public TweakSet For(string game)
@@ -123,7 +124,11 @@ public sealed class Tweaks
         Installer.CheckDirectory(home);
         if (!File.Exists(PresetFile)) return new();
         CheckFile(PresetFile);
-        var data = JsonSerializer.Deserialize<TweakPreset>(File.ReadAllBytes(PresetFile));
+        var bytes=File.ReadAllBytes(PresetFile);
+        var data = JsonSerializer.Deserialize<TweakPreset>(bytes);
+        // Older saved presets used one master switch. Keep a prior opt-out.
+        using var json=JsonDocument.Parse(bytes);
+        if(data!=null && !json.RootElement.TryGetProperty("AutoKeys",out _)) data.AutoKeys=data.Enabled;
         return data is { Shared.Values: not null, Versions: not null } ? data : throw new IOException("Check the Tweaks preset.");
     }
 
@@ -142,7 +147,7 @@ public sealed class Tweaks
             throw new IOException("Check the settings file " + file.Name);
     }
 
-    private static void Atomic(string path,byte[] bytes)
+    internal static void Atomic(string path,byte[] bytes)
     {
         var temp = path+"."+Guid.NewGuid().ToString("N")+".tmp";
         try { File.WriteAllBytes(temp,bytes); File.Move(temp,path,true); }
@@ -292,7 +297,9 @@ public sealed class Tweaks
         warning=null;
         borderlessWindow=false;
         var data=Load();
-        if (!data.Enabled) return "Automatic Tweaks are off.";
+        var custom=data.For(p.Game);
+        bool applyKeys=data.AutoKeys && (custom.Values.Keys.Any(Bindings.ContainsKey) || data.Shared.Values.Keys.Any(Bindings.ContainsKey));
+        if (!data.Enabled && !applyKeys) return "Preset saved. No automatic changes.";
         if (p.SetupIssue!=null || !Directory.Exists(p.Folder)) throw new IOException("Check the selected game folder.");
         Installer.RequireClosed(p);
         Installer.CheckDirectory(p.Folder);
@@ -300,13 +307,14 @@ public sealed class Tweaks
         CheckFile(options);
         int version=p.Game switch {"1.12.2"=>1343,"1.20.1"=>3465,"1.21.1"=>3955,"26.3"=>5023,"26.4.1"=>5141,_=>0};
         if (version==0 && !File.Exists(options)) return warning="Start this version once to create options.txt.";
-        var custom=data.For(p.Game);
         var patch=Encode(data.Shared,p.Game);
         foreach(var (k,v) in Encode(custom,p.Game)) patch[k]=v;
+        foreach(string key in patch.Keys.ToArray())
+            if(!(key.StartsWith("key_key.",StringComparison.Ordinal) ? applyKeys : data.Enabled)) patch.Remove(key);
         // Old boolean presets continue to manage fullscreen alone. Explicit modes also select the backend.
         const string modeKey="fullscreenModeEnabled";
         string? mode=custom.Values.GetValueOrDefault(modeKey) ?? data.Shared.Values.GetValueOrDefault(modeKey);
-        if(mode is "windowed" or "borderless" or "exclusive")
+        if(data.Enabled && mode is ("windowed" or "borderless" or "exclusive"))
         {
             managedDisplay=true;
             borderlessWindow=mode=="borderless" && !NativeBorderless(p.Game);
@@ -316,8 +324,8 @@ public sealed class Tweaks
         // 26.3 reapplies the graphics preset after loading options, overriding the chosen distance.
         if(p.Game=="26.3" && (patch.ContainsKey("renderDistance") ||
             GameSetting.Extra.Values.Any(s=>s.Graphics && patch.ContainsKey(s.Key)))) patch["graphicsPreset"]="\"custom\"";
-        var shader=custom.Shader ?? data.Shared.Shader;
-        var texture=custom.Texture;
+        var shader=data.Enabled ? custom.Shader ?? data.Shared.Shader : null;
+        var texture=data.Enabled ? custom.Texture : null;
         var created=new List<string>();
         var changes=new List<(string path,byte[]? before,byte[] after)>();
         bool skipped=false;

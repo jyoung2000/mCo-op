@@ -11,6 +11,7 @@
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4443.33" GeneratePathProperty="true" />
     <None Include="$(PkgMicrosoft_Web_WebView2)/LICENSE.txt" Link="WebView2-LICENSE.txt" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true"/>
     <None Include="$(PkgMicrosoft_Web_WebView2)/NOTICE.txt" Link="WebView2-NOTICE.txt" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true"/>
+    <EmbeddedResource Include="Demos/*.png;Demos/*.mp4" LogicalName="Demo.%(Filename)%(Extension)" />
     <ProjectReference Include="../Engine/Engine.csproj" />
     <EmbeddedResource Include="../../LICENSE" LogicalName="LICENSE" />
   </ItemGroup>

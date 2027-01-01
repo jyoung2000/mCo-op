@@ -68,6 +68,7 @@ public partial class TweakPage : UserControl
         this.close=close;
         this.browse=browse;
         InitializeComponent();
+        Unloaded+=(_,_)=>{previewRequest?.Cancel();StopDemo();};
         foreach(var b in new[]{ClientHud,Settings,Binds,Shaders,Textures})
         {
             var name=(string)b.Content;
@@ -82,6 +83,7 @@ public partial class TweakPage : UserControl
         foreach(var p in profiles) Targets.Items.Add(new ComboBoxItem {
             Content=$"{p.Name}  •  Minecraft {p.Game}  •  {p.Loader}", ToolTip=p.Folder });
         Auto.IsChecked=preset.Enabled;
+        AutoKeys.IsChecked=preset.AutoKeys;
         Targets.SelectedIndex=0;
         games.Add(Current.Game);
         foreach(var game in profiles.Select(p=>p.Game).Distinct())
@@ -106,6 +108,9 @@ public partial class TweakPage : UserControl
         RenderPage();
     }
 
+    private void ShowScope(object sender,RoutedEventArgs e)=>ScopePopup.Visibility=Visibility.Visible;
+    private void CloseScope(object sender,RoutedEventArgs e)=>ScopePopup.Visibility=Visibility.Collapsed;
+    private void DismissScope(object sender,MouseButtonEventArgs e)=>CloseScope(sender,e);
     private void Back(object sender,RoutedEventArgs e)=>close();
     private void ChangeTarget(object sender,SelectionChangedEventArgs e)
     {
@@ -129,9 +134,17 @@ public partial class TweakPage : UserControl
     private void RenderPage()
     {
         previewRequest?.Cancel();
+        SamplePanel.Tag=null;
         Fields.Children.Clear();
         Scroll.ScrollToHome();
         var p=Current;
+        Save.IsEnabled=true;
+        StopDemo();
+        SamplePanel.Children.Clear();
+        VersionLabel.Visibility=tab=="hud"?Visibility.Collapsed:Visibility.Visible;
+        string scope=tab=="hud"?"This instance":IsShared?"Shared defaults":games.Count==0?"Choose versions":string.Join(" + ",games);
+        ScopeSummary.Text=$"Apply to   •   {scope}   /   {p.Name}  ·  {p.Game} {p.Loader}";
+        Scope.ToolTip=ScopeSummary.Text;
         SettingBar.Visibility=tab=="settings"?Visibility.Visible:Visibility.Collapsed;
         Shared.Visibility=tab=="texture"?Visibility.Collapsed:Visibility.Visible;
         updating=true;
@@ -146,7 +159,17 @@ public partial class TweakPage : UserControl
         foreach(var item in new[]{ClientHud,Settings,Binds,Shaders,Textures})
             item.Background=ColorOf((string)item.Tag==tab?"#37744B":"#35464E");
         Heading.Text=tab switch { "keys"=>"Keybinds", "shader"=>"Shaders", "texture"=>"Texture packs", _=>"Game settings" };
-        SaveBar.Visibility=tab=="hud"?Visibility.Collapsed:Visibility.Visible;
+        AutoKeys.Visibility=tab=="keys"?Visibility.Visible:Visibility.Collapsed;
+        Auto.Visibility=tab is "keys" or "hud"?Visibility.Collapsed:Visibility.Visible;
+        Save.Content=tab=="hud"?"Save HUD":tab=="keys"?"Save keybinds":"Save tweaks";
+        Games.Visibility=tab=="hud"?Visibility.Collapsed:Visibility.Visible;
+        if(tab=="hud") Shared.Visibility=Visibility.Collapsed;
+        Feedback.Text=tab switch {
+            "hud"=>"Drag a widget to position it. Save with Minecraft closed.",
+            "keys"=>"Checked keys apply independently of game settings.",
+            "settings"=>"ON and OFF show the value. Reset removes your override.",
+            _=>"Choose a pack, then save to keep your selection."
+        };
         if(tab=="hud")
         {
             HudGuide();
@@ -169,41 +192,19 @@ public partial class TweakPage : UserControl
         {
             if(tab=="settings")
             {
-                profileSettings=Tweaks.ProfileSettings(IsShared?Current:TargetsForEdit()[0]);
+                sources=(IsShared?[Current]:TargetsForEdit()).Select(t=>(t,Tweaks.ProfileSettings(t))).ToArray();
+                profileSettings=sources[0].Values;
                 RenderSettings();
             }
-            else if(tab=="keys") KeyFields();
+            else if(tab=="keys")
+            {
+                StartDemo(SamplePanel,"toggleSprint","Keybinds in game",104);
+                Hint.Text="Choose a key or mouse button. Checked actions apply automatically unless paused.";
+                KeyFields();
+            }
             else Packs(tab=="shader"?ContentKind.Shader:ContentKind.ResourcePack);
         }
         catch(Exception ex) { Feedback.Text=ex.Message; }
-    }
-
-    private void HudGuide()
-    {
-        Heading.Text="Client HUD  •  Java 26.3";
-        Art.Source=PixelArt.Panorama("Client HUD");
-        Emblem.Source=PixelArt.Glyph("hud");
-        Hint.Text=Current.Game=="26.3" && Current.Loader is "Fabric" or "NeoForge"
-            ?"Open a world with MCo-op 0.1.9 and press F7 to edit your HUD."
-            :"Choose Minecraft 26.3 with Fabric or NeoForge to use these features.";
-        ScopeNote.Text="The in-game editor applies changes for this session.";
-        void Guide(string icon,string title,string detail)
-        {
-            var row=Row();
-            row.Children.Add(PixelArt.MenuIcon(icon,32));
-            var column=new StackPanel();
-            var label=Text(title);
-            label.Foreground=Brushes.LightGreen;
-            label.FontWeight=FontWeights.Bold;
-            column.Children.Add(label);
-            column.Children.Add(Text(detail));
-            row.Children.Add(column);
-        }
-        Guide("hud","F7   •   Edit in game","Switch widgets on, drag them into place and press F7 to apply. Use Dock high or Dock low to move the toolbar. Escape cancels.");
-        Guide("maxFps","Widgets   •   Live stats","FPS, coordinates, direction, ping, armor and a clock. Server restrictions on coordinates still apply.");
-        Guide("keys","Keystrokes   •   Clicks per second","Show movement, jump, attack and use with your current bindings. Clicks/s tracks the left and right mouse buttons separately.");
-        Guide("fov","Style   •   Zoom and layout","Choose a scale, accent and background. Enable 2×, 4× or 8× zoom. Hold Z to zoom or choose an unused letter.");
-        Guide("mouseSensitivity","Aim   •   Custom crosshair","Pick a plus, dot, ring or corners. Adjust radius, gap, outline and color while previewing the result in your world.");
     }
 
     private string category="Basics";
@@ -225,6 +226,8 @@ public partial class TweakPage : UserControl
         var sections=available.Select(s=>s.Section).Distinct().Prepend("Basics").ToArray();
         if(!sections.Contains(category)) category="Basics";
         Categories.Children.Clear();
+        StopDemo();
+        SamplePanel.Children.Clear();
         foreach(string section in sections)
         {
             var button=new Button { Content=section,Padding=new Thickness(10,2,10,2),FontSize=13,
@@ -237,7 +240,7 @@ public partial class TweakPage : UserControl
             };
             Categories.Children.Add(button);
         }
-        Hint.Text=$"{9+available.Length} settings  •  Search all categories. Only checked options apply to compatible versions.";
+        Hint.Text=$"{9+available.Length} settings  •  Point to a setting for a demo. Save to keep changes.";
         if(Matches("Basics","Display mode Windowed Borderless Fullscreen Exclusive")) DisplaySelector();
         if(Matches("Basics","Field of view")) SliderField("fov","Field of view",30,110,70,1,"°");
         if(Matches("Basics","Mouse sensitivity")) SliderField("mouseSensitivity","Mouse sensitivity",0,100,50,1,"%");
@@ -253,7 +256,10 @@ public partial class TweakPage : UserControl
             if(item.Max==0) Switch(item.Key,item.Title,item.Default==1);
             else SliderField(item.Key,item.Title,item.Min,item.Max,item.Default,1,item.Percent?"%":"");
         }
-        if(Fields.Children.Count==0) Fields.Children.Add(Text("No matching tweaks. Try another name or clear the search."));
+        if(Fields.Children.Count==0) {
+            SamplePanel.Tag=null;
+            Fields.Children.Add(Text("No matching tweaks. Try another name or clear the search."));
+        }
     }
 
     private DockPanel Row()
@@ -270,19 +276,17 @@ public partial class TweakPage : UserControl
         var row=Row();
         if(tab=="settings")
         {
-            var icon=GameSetting.Extra.GetValueOrDefault(key)?.Section switch {
-                "Controls"=>"keys","Sound"=>"sound","Video"=>"maxFps","Skin"=>"person","HUD"=>"fov","Chat"=>"chat",_=>key
-            };
-            row.Children.Add(PixelArt.MenuIcon(icon,22));
+            PreviewButton(row,key,title);
         }
         var use=new CheckBox { Content=title,Foreground=Brushes.White,IsChecked=groups.All(g=>g.Values.ContainsKey(key))?true:groups.Any(g=>g.Values.ContainsKey(key))?null:false,
             VerticalAlignment=VerticalAlignment.Center, VerticalContentAlignment=VerticalAlignment.Center,
-            Width=184,FontWeight=FontWeights.SemiBold, ToolTip="Manage "+title };
+            Width=tab=="settings"?160:184,FontWeight=FontWeights.SemiBold, ToolTip="Manage "+title };
         use.Checked+=(_,_)=>SetValue(key,value());
         use.Unchecked+=(_,_)=>SetValue(key,null);
         row.Children.Add(use);
         return (row,use);
     }
+    private (Profile Profile,Dictionary<string,string> Values)[] sources=[];
     private Dictionary<string,string> profileSettings=new();
     private string? Initial(string key)=>Group.Values.GetValueOrDefault(key)??preset.Shared.Values.GetValueOrDefault(key)
         ??profileSettings.GetValueOrDefault(key);
@@ -294,7 +298,7 @@ public partial class TweakPage : UserControl
         AutomationProperties.SetName(control,title+" value");
         string Value()=>((int)control.Value).ToString();
         var (row,use)=Choice(key,title,Value);
-        var text=new TextBlock { Text=Value()+suffix,Width=102,TextAlignment=TextAlignment.Right,
+        var text=new TextBlock { Text=Value()+suffix,Width=75,TextAlignment=TextAlignment.Right,
             VerticalAlignment=VerticalAlignment.Center,Foreground=Brushes.Wheat,MinHeight=22 };
         DockPanel.SetDock(text,Dock.Right);
         row.Children.Add(text);
@@ -330,18 +334,45 @@ public partial class TweakPage : UserControl
 
     private void Switch(string key,string title,bool fallback)
     {
-        bool value=bool.TryParse(Initial(key),out var v)?v:fallback;
-        var (row,use)=Choice(key,title,()=>value?"true":"false");
-        var button=new Button { HorizontalAlignment=HorizontalAlignment.Right,Width=118,MinHeight=32,Padding=new Thickness(6,1,6,1) };
+        var row=Row();
+        PreviewButton(row,key,title);
+        var use=new CheckBox { Content=title,Foreground=Brushes.White,FontWeight=FontWeights.SemiBold,
+            VerticalAlignment=VerticalAlignment.Center,VerticalContentAlignment=VerticalAlignment.Center };
+        var reset=new Button { Content="Reset",MinWidth=66,MinHeight=32,Padding=new Thickness(4,1,4,1),
+            Margin=new Thickness(4,0,8,0),Background=ColorOf("#384B58"),ToolTip="Remove this override and inherit the saved value" };
+        var button=new Button { Width=90,MinHeight=36,Padding=new Thickness(4,1,4,1) };
+        AutomationProperties.SetName(reset,"Reset "+title);
         AutomationProperties.SetName(button,title+" toggle");
-        void Show() { button.Content=value?"ON":"OFF"; button.Background=ColorOf(value?"#397431":"#475561"); }
-        Show();
-        button.Click+=(_,_)=>{ value=!value; Show(); use.IsChecked=true; SetValue(key,value?"true":"false"); };
+        DockPanel.SetDock(button,Dock.Right);
+        DockPanel.SetDock(reset,Dock.Right);
         row.Children.Add(button);
+        row.Children.Add(reset);
+        row.Children.Add(use);
+        bool refreshing=false;
+        void Show()
+        {
+            var values=sources.Where(s=>IsShared || !GameSetting.Extra.TryGetValue(key,out var setting) || setting.Supports(s.Profile.Game))
+                .Select(s=> (IsShared?null:preset.For(s.Profile.Game).Values.GetValueOrDefault(key))
+                    ??preset.Shared.Values.GetValueOrDefault(key)??s.Values.GetValueOrDefault(key)??(fallback?"true":"false")).Distinct().ToArray();
+            bool? value=values.Length==1?values[0]=="true":null;
+            refreshing=true;
+            use.IsChecked=value;
+            refreshing=false;
+            button.Content=value switch {true=>"ON",false=>"OFF",null=>"Mixed"};
+            button.Background=ColorOf(value switch {true=>"#397431",false=>"#475561",null=>"#755029"});
+            reset.Visibility=Groups.Any(g=>g.Values.ContainsKey(key))?Visibility.Visible:Visibility.Collapsed;
+        }
+        void Set(bool value) { SetValue(key,value?"true":"false"); Show(); }
+        use.Checked+=(_,_)=>{ if(!refreshing) Set(true); };
+        use.Unchecked+=(_,_)=>{ if(!refreshing) Set(false); };
+        button.Click+=(_,_)=>Set(use.IsChecked!=true);
+        reset.Click+=(_,_)=>{SetValue(key,null);Show();};
+        Show();
     }
 
     private void KeyFields()
     {
+        profileSettings.Clear();
         var defaults=Tweaks.ProfileKeys(IsShared?Current:TargetsForEdit()[0]);
 
         foreach(var (action,title) in Tweaks.Bindings)
@@ -410,19 +441,25 @@ public partial class TweakPage : UserControl
         TextWrapping=TextWrapping.Wrap,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,4,6,4) };
 
     private CancellationTokenSource? previewRequest;
-    private static (ImageSource Image,string Label) InstalledScene(Profile p,ContentKind kind,string name)
+    private static (ImageSource? Image,string Label) InstalledScene(Profile p,ContentKind kind,string name)
     {
         string cache=Tweaks.Default.PreviewFile(p,kind,name);
+        // Only label the recorded shader footage as a match for the exact ZIP used to capture it.
+        if(kind==ContentKind.Shader && Path.GetFileNameWithoutExtension(cache)=="f40440916515ce17ce51f86a974b3fcbf40b29a776138ab2d31d3a2a6cc5a928")
+            return (null,"Complementary Reimagined r5.10.1");
         if(new FileInfo(cache) is { Exists:true,LinkTarget:null,Length:>0 and <8388608 })
             return (ContentBrowser.DecodeScene(File.ReadAllBytes(cache)),"Creator screenshot · project preview");
         using var zip=System.IO.Compression.ZipFile.OpenRead(Path.Combine(PackCatalog.ContentDirectory(p,kind),name));
-        foreach(string path in new[]{"preview.jpg","preview.png","screenshot.png","pack.png"})
+        foreach(string path in new[]{"preview.jpg","preview.png","screenshot.png","screenshot.jpg","screenshots/preview.png","pack.png"})
         {
+            if(path=="pack.png" && kind==ContentKind.ResourcePack && TextureSamples(zip) is {} blocks)
+                return (blocks,"Block textures from this ZIP");
             if(zip.GetEntry(path) is not {Length:>0 and <8388608} entry) continue;
             using var input=entry.Open();
             byte[] bytes=new byte[entry.Length];
             input.ReadExactly(bytes);
-            return (ContentBrowser.DecodeScene(bytes),path=="pack.png"?"Pack icon · no screenshot available":"Preview included in this pack");
+            try { return (ContentBrowser.DecodeScene(bytes),path=="pack.png"?"Pack icon · no screenshot available":"Preview included in this pack"); }
+            catch(Exception e) when(e is InvalidDataException or NotSupportedException or FileFormatException or IOException) { continue; }
         }
         throw new InvalidDataException();
     }
@@ -511,14 +548,23 @@ public partial class TweakPage : UserControl
             installed.Clear();
         }
         else if(installed.Count>0) Fields.Children.Add(Text((shader?"Shader file":"Texture pack file")+"   •   Minecraft "+p.Game+"   /   "+p.Name));
+        var examplePanel=new StackPanel {Visibility=Visibility.Collapsed};
+        void Example()
+        {
+            if(examplePanel.Children.Count==0)
+                StartDemo(examplePanel,shader?"shader":"texture",shader?"Shader demo":"Default textures",156);
+            examplePanel.Visibility=Visibility.Visible;
+        }
+        if(installed.Count==0) Example();
+        Fields.Children.Insert(0,examplePanel);
         var viewer=new StackPanel();
-        Fields.Children.Add(viewer);
+        Fields.Children.Insert(1,viewer);
         if(installed.Count>0)
         {
             var picker=new ComboBox { Height=38,Margin=new Thickness(0,0,0,6) };
             AutomationProperties.SetName(picker,shader?"Shader preview":"Texture preview");
             foreach(var file in installed) picker.Items.Add(file);
-            var picture=new Image { Height=152,Stretch=Stretch.Uniform,Visibility=Visibility.Collapsed };
+            var picture=new Image { Height=168,Stretch=Stretch.Uniform,Visibility=Visibility.Collapsed };
             var status=Text("");
             var use=new Button { Content="Use",MinWidth=96,Background=ColorOf("#397348"),Margin=new Thickness(8,0,0,6) };
             var bar=new DockPanel();
@@ -548,6 +594,9 @@ public partial class TweakPage : UserControl
                 previewRequest?.Cancel();
                 previewRequest=new();
                 var token=previewRequest.Token;
+                examplePanel.Visibility=Visibility.Collapsed;
+                StopDemo();
+                examplePanel.Children.Clear();
                 picture.Source=null;
                 picture.Visibility=enlarge.Visibility=Visibility.Collapsed;
                 status.Text="Loading preview…";
@@ -556,11 +605,21 @@ public partial class TweakPage : UserControl
                 {
                     var sample=await Task.Run(()=>InstalledScene(p,kind,name),token);
                     if(token.IsCancellationRequested) return;
+                    if(sample.Image==null) {
+                        StartDemo(examplePanel,"shader",sample.Label,160);
+                        examplePanel.Visibility=Visibility.Visible;
+                        status.Text="In-game recording of this shader • Minecraft 26.3";
+                        return;
+                    }
                     picture.Source=sample.Image;
                     picture.Visibility=enlarge.Visibility=Visibility.Visible;
                     status.Text=sample.Label;
                 }
-                catch(Exception) { if(!token.IsCancellationRequested) status.Text="No local preview. Browse downloads for creator screenshots."; }
+                catch(Exception) {
+                    if(token.IsCancellationRequested) return;
+                    Example();
+                    status.Text="This ZIP has no local screenshot. Browse downloads for creator images.";
+                }
             };
             use.Click+=(_,_)=>{
                 try { Select(Tweaks.Default.Remember(p,kind,(string)picker.SelectedItem)); RenderPage(); }
@@ -593,13 +652,14 @@ public partial class TweakPage : UserControl
     private async void SaveClick(object sender,RoutedEventArgs e)
     {
         var apply=IsShared?new[]{Current}:TargetsForEdit();
+        if(tab=="hud") { SaveHud(); return; }
         preset.Enabled=Auto.IsChecked==true;
+        preset.AutoKeys=AutoKeys.IsChecked==true;
         IsEnabled=false;
         try
         {
             var result=await Task.Run(()=>{
                 Tweaks.Default.Save(preset);
-                if(!preset.Enabled) return "Preset saved. Automatic application is off.";
                 if(apply.Length==0) return "Preset saved.";
                 if(apply.Length==1) return Tweaks.Default.Apply(apply[0]);
                 var issues=new List<string>();
@@ -614,7 +674,8 @@ public partial class TweakPage : UserControl
                 }
                 return issues.Count==0?$"Preset saved for {apply.Length} Minecraft versions.":"Preset saved. Check "+string.Join(" • ",issues);
             });
-            Feedback.Text=result;
+            Feedback.Text=result+(tab=="keys" && !preset.AutoKeys?"  Keybinds are paused.":
+                tab!="keys" && !preset.Enabled?"  Game settings and packs are paused.":"");
         }
         catch(Exception ex) { Feedback.Text="Check Tweaks. "+ex.Message; }
         finally { IsEnabled=true; }

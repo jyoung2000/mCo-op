@@ -1,0 +1,71 @@
+using System.Text.Json;
+namespace MCoop;
+
+public sealed class HudTile
+{
+    public bool Visible {get;set;}
+    public int X {get;set;} = 8;
+    public int Y {get;set;}
+}
+
+public sealed class HudPreferences
+{
+    public static readonly string[] Widgets=["FPS","XYZ","DIRECTION","PING","ARMOR","CLOCK","CPS","KEYS"];
+    public static readonly string[] Shapes=["VANILLA","PLUS","DOT","RING","CORNERS"];
+    public Dictionary<string,HudTile> Tiles {get;set;} = Widgets.Select((key,i)=>(key,i))
+        .ToDictionary(t=>t.key,t=>new HudTile{Y=t.i==7?970:12+t.i*88});
+    public string Shape {get;set;}="VANILLA";
+    public int Color {get;set;}
+    public int Scale {get;set;}=100;
+    public int Size {get;set;}=4;
+    public int Gap {get;set;}=1;
+    public int Zoom {get;set;}=1;
+    public int ZoomKey {get;set;}=29;
+    public bool Background {get;set;}=true;
+    public bool Outline {get;set;}=true;
+    private static readonly JsonSerializerOptions Format=new(){PropertyNamingPolicy=JsonNamingPolicy.CamelCase};
+    private byte[]? original;
+
+    private void Validate()
+    {
+        if(!Shapes.Contains(Shape) || Color is <0 or >5 || Scale is <75 or >175 || Scale%25!=0
+            || Size is <2 or >10 || Gap<0 || Gap>=Size || Zoom is not (1 or 2 or 4 or 8) || ZoomKey is <4 or >29
+            || Tiles==null || Tiles.Count!=8 || Widgets.Any(w=>Tiles.GetValueOrDefault(w) is not {X:>=0 and <=1000,Y:>=0 and <=1000}))
+            throw new IOException("Check config/mcoop-hud.json before editing.");
+    }
+
+    private static (string Path,byte[]? Data) Read(Profile p)
+    {
+        if(p.Game!="26.3" || p.Loader is not ("Fabric" or "NeoForge") || !Directory.Exists(p.Folder) || p.SetupIssue!=null)
+            throw new IOException("Choose a Java 26.3 Fabric or NeoForge instance.");
+        var folder=Path.Combine(p.Folder,"config");
+        Installer.CheckDirectory(folder);
+        var file=new FileInfo(Path.Combine(folder,"mcoop-hud.json"));
+        if(file.LinkTarget!=null || file.Exists && (file.Length>16384 || file.Attributes.HasFlag(FileAttributes.ReparsePoint)))
+            throw new IOException("Check the HUD file.");
+        return (file.FullName,file.Exists?File.ReadAllBytes(file.FullName):null);
+    }
+
+    public static HudPreferences Load(Profile p)
+    {
+        var (_,data)=Read(p);
+        var hud=data==null?new HudPreferences():JsonSerializer.Deserialize<HudPreferences>(data,Format)
+            ?? throw new IOException("Invalid HUD file");
+        hud.Validate();
+        hud.original=data;
+        return hud;
+    }
+
+    public void Save(Profile p)
+    {
+        Validate();
+        Installer.RequireClosed(p);
+        var (path,data)=Read(p);
+        if(!(data??[]).SequenceEqual(original??[])) throw new IOException("HUD changed in Minecraft. Reopen Tweaks to refresh.");
+        var bytes=JsonSerializer.SerializeToUtf8Bytes(this,Format);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        if(data!=null) File.Copy(path,path+"."+Guid.NewGuid().ToString("N")+".bak");
+        Tweaks.Atomic(path,bytes);
+        original=bytes;
+    }
+}

@@ -879,3 +879,12 @@ Applied hierarchy, contrast, proximity and consistent target sizing from [Laws o
 ## Published launcher 0.1.22 and Java mod 0.1.9
 
 Published 7c1c6b5 on jyoung2000/mCo-op main and test/integrated-prism-windows. Updated release links in both READMEs and installer/Preview.md. The launcher is Latest and the standalone mod follows the Java prerelease convention. See docs/VERIFICATION.md for public download checks.
+
+
+## Visual Tweaks — launcher 0.1.23 and mod 0.1.10
+
+Approved per-instance HUD JSON and independent opt-out for saved keys. The merged Apply to menu selects a reference instance and version overrides. Changed TweakPage, Tweaks, HUD editors, checks, packaging and guide. Demo assets are 16 silent recordings and still frames captured in Java 26.3 demo mode using a disposable Fabric client with Iris, Sodium and Complementary Reimagined r5.10.1. No capture helper or external mods are bundled in the JAR.
+
+Read vanilla-26.3-1-sources.jar. Minecraft exposes public final File gameDirectory and public static Minecraft getInstance(). For capture only, Gui has public void setScreen(@Nullable Screen screen), Hud has public void toggle(), KeyMapping has public void setDown(boolean down), OptionInstance has public void set(T value), and Entity has public void setYRot(float yRot) and public void setXRot(float xRot).
+
+The previous launcher was running. Output is installer/publish/0.1.23/MCo-op-Installer.exe. Local commit only. Publish mod first for CI payload acquisition if requested later.

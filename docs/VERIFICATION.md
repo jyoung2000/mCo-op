@@ -762,3 +762,15 @@ Installer build passed 673 checks. Packaged Windows EXE SHA-256 9105AAA64204D235
 - installer-v0.1.22 MCo-op-Installer.exe 9105AAA64204D235D8D96394EED87C6B47C7985D9139616BB824790B877849F2
 - v0.1.9 MCo-op-0.1.9.jar 1F0B234B7B4DF6586F629BD2382FF6F5FC34C7BF789BF3F3895F6AC7ADED8FBC
 - MCo-op-Launcher-0.1.22-Source-and-Notices.zip C661374BB2498BF16D93C4A47792F3ACB1988644ED99F4A126CB0080DD30CA10
+
+
+## Visual Tweaks — launcher 0.1.23 and mod 0.1.10
+
+Gradle :mc:test --tests dropin.mc.client.HudLayoutTest :modJar passed 4 tests, compiled both loaders and produced one JAR. scripts/jarcheck.ps1 passed. Launcher checks passed 680 checks. Default publish destination locked by the open previous EXE. Repeated the same win-x64 single-file publish to installer/publish/0.1.23 successfully.
+
+Packaged Windows UI Automation used disposable Fabric 26.3 and 1.21.1 profiles. Verified a checked sprint setting, toggling both ways, the combined instance and versions panel, Mixed auto-jump switching to ON, automatic keys ON, preview pause/resume, HUD widget saves and bundled JAR hash. Inspected both 1152 and 800 pixel widths. Comparing successive captured video areas showed changing frames in both Controls and Shaders. Verified all 16 MP4 assets are 640 × 360 silent H.264 and inspected sample frames. Pack gallery fallback coverage varies with supplied art. Category previews do not simulate every setting.
+
+A real Fabric 26.3 demo client displayed launcher-selected HUD widgets. Saved extra widgets in HudEditor and observed them after restarting. A separate round-trip read launcher JSON with the packaged Java HudFile class and verified its edited position, zoom and ring in the .NET engine. No live NeoForge run or exhaustive test of every pack.
+
+EXE SHA-256 FAF7C628FA197BF35249C6986775C155E8529F76565762426A7E760AD9E9F323
+JAR SHA-256 90F3079A3255D64188A261958AAF94E189A7CD715DAF5C46F7A6013F367B20EC
